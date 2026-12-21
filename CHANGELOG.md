@@ -10,6 +10,10 @@
 - Take the Go version for release builds from `go.mod` (hivebus/WO-222)
 - Name the work order behind each declaration in comments; no code changes. Packages: internal/store, internal/runtime, internal/cli, internal/model (hivebus/WO-218)
 
+### Fixed
+
+- Isolate git-backed CLI test helper subprocesses from host global and system git configuration and hooks so local test runs do not depend on machine git settings. (hivebus/WO-201)
+
 ## [0.3.3] - 2026-12-22
 
 ### Security

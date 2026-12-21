@@ -735,6 +735,7 @@ func requireAnswerAuth(t *testing.T, request *http.Request, want string) {
 }
 
 // WO-95: prepares a real git repository
+// WO-201: isolate git test subprocesses from host global/system config and hooks.
 func runGitTestCommand(t *testing.T, repoPath string, args ...string) string {
 	t.Helper()
 
@@ -743,12 +744,87 @@ func runGitTestCommand(t *testing.T, repoPath string, args ...string) string {
 		commandArgs = append([]string{"-C", repoPath}, args...)
 	}
 	command := exec.Command("git", commandArgs...)
+	// WO-201: scrub inherited git config/template env vars and disable host config lookup.
+	command.Env = isolatedGitTestEnv(os.Environ())
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %s error = %v\n%s", strings.Join(commandArgs, " "), err, strings.TrimSpace(string(output)))
 	}
 
 	return strings.TrimSpace(string(output))
+}
+
+// WO-201: build a subprocess environment that ignores host global, system, and env git config.
+func isolatedGitTestEnv(base []string) []string {
+	filtered := make([]string, 0, len(base)+4)
+	for _, entry := range base {
+		key, _, hasSep := strings.Cut(entry, "=")
+		if !hasSep {
+			filtered = append(filtered, entry)
+			continue
+		}
+		upper := strings.ToUpper(key)
+		if upper == "GIT_CONFIG_GLOBAL" ||
+			upper == "GIT_CONFIG_SYSTEM" ||
+			upper == "GIT_CONFIG_NOSYSTEM" ||
+			upper == "GIT_CONFIG_PARAMETERS" ||
+			upper == "GIT_CONFIG_COUNT" ||
+			strings.HasPrefix(upper, "GIT_CONFIG_KEY_") ||
+			strings.HasPrefix(upper, "GIT_CONFIG_VALUE_") ||
+			upper == "GIT_TEMPLATE_DIR" {
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+	return append(filtered,
+		"GIT_CONFIG_GLOBAL="+os.DevNull,
+		"GIT_CONFIG_SYSTEM="+os.DevNull,
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_TEMPLATE_DIR=",
+	)
+}
+
+// WO-201: verify the shared git test helper stays isolated when a global pre-commit hook rejects commits.
+func TestRunGitTestCommandIgnoresGlobalGitHooks(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+
+	fakeHome := t.TempDir()
+	hooksDir := filepath.Join(fakeHome, "hooks")
+	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
+		t.Fatalf("MkdirAll(hooks) error = %v", err)
+	}
+	hookPath := filepath.Join(hooksDir, "pre-commit")
+	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\necho 'rejected by global hook' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatalf("WriteFile(pre-commit) error = %v", err)
+	}
+	globalConfig := filepath.Join(fakeHome, ".gitconfig")
+	if err := os.WriteFile(globalConfig, []byte("[core]\n\thooksPath = "+hooksDir+"\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(.gitconfig) error = %v", err)
+	}
+
+	t.Setenv("HOME", fakeHome)
+	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	t.Setenv("GIT_CONFIG_SYSTEM", globalConfig)
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.hooksPath")
+	t.Setenv("GIT_CONFIG_VALUE_0", hooksDir)
+
+	repoPath := t.TempDir()
+	runGitTestCommand(t, "", "init", repoPath)
+	runGitTestCommand(t, repoPath, "checkout", "-b", "main")
+	runGitTestCommand(t, repoPath, "config", "user.email", "test@example.com")
+	runGitTestCommand(t, repoPath, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoPath, "README.md"), []byte("isolated\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(README.md) error = %v", err)
+	}
+	runGitTestCommand(t, repoPath, "add", "README.md")
+	runGitTestCommand(t, repoPath, "commit", "-m", "initial")
+
+	if got := runGitTestCommand(t, repoPath, "rev-parse", "--short", "HEAD"); got == "" {
+		t.Fatal("rev-parse --short HEAD returned empty SHA")
+	}
 }
 
 // WO-95: a fixed clock for repeatable answers
