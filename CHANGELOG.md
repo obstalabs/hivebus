@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- Isolate git-backed CLI test helper subprocesses from host global and system git configuration and hooks so local test runs do not depend on machine git settings.
 - Conformance raw JSON comparisons now reject trailing data after the single JSON document, and inbox fixtures are verified against the real runtime HTTP response.
 
 ## [0.3.2] - 2026-06-17
