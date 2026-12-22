@@ -1843,7 +1843,7 @@ func buildDeterministicAskExchange(t *testing.T) askExchange {
 }
 
 // WO-84: pins clock and randomness for one test
-// WO-201: keep ask runtime tests deterministic and isolated from host git config.
+// WO-201: isolate ask tests from host git config
 func withDeterministicAskRuntime(t *testing.T) {
 	t.Helper()
 

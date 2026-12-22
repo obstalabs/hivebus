@@ -506,7 +506,7 @@ func TestDispatchResumeCapsuleForCompletedTask(t *testing.T) {
 	}
 }
 
-// WO-41: dispatches and returns the thread id
+// WO-41: dispatches for the resume tests and returns the thread id
 func mustDispatchTask(t *testing.T, handler http.Handler, request dispatchRequest) string {
 	t.Helper()
 
@@ -514,7 +514,7 @@ func mustDispatchTask(t *testing.T, handler http.Handler, request dispatchReques
 	return threadID
 }
 
-// WO-41: dispatches and returns both ids
+// WO-41: dispatches for the resume tests and returns both ids
 func mustDispatchTaskWithMessageID(t *testing.T, handler http.Handler, request dispatchRequest) (string, string) {
 	t.Helper()
 
