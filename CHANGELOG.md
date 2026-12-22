@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-22
+
+### Security
+
+- `GET /v0/threads/{threadID}/watch` and `hivebus watch` now require an operator token. Worker tokens could previously read thread history through watch. Affected versions: v0.2.0 to v0.3.2. Anyone tailing threads with a worker token must switch to an operator token.
+
 ## [0.3.2] - 2026-06-17
 
 ### Added
