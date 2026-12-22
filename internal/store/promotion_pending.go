@@ -67,7 +67,7 @@ func (r promotionPendingResolution) Validate() error {
 	return nil
 }
 
-// WO-54: a failed promotion is kept apart from verified envelopes
+// WO-54: records a pending or failed promotion apart from verified envelopes
 func (s *Store) RecordPromotionPending(ctx context.Context, record PromotionPendingRecord) error {
 	if err := record.Validate(); err != nil {
 		return err

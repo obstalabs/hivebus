@@ -61,7 +61,7 @@ func (s *server) handleNullbotIntake(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// WO-2: the pieces must agree before anything is stored
+// WO-2: the intake pieces must be valid and agree with each other
 func validateNullbotIntake(request nullbotIntakeRequest) error {
 	if err := request.Thread.Validate(); err != nil {
 		return err

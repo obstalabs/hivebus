@@ -431,7 +431,7 @@ func buildLiveAskExchange(
 	return exchange, nil
 }
 
-// WO-84: queries are signed, read-only and expiring
+// WO-84: builds a signed, read-only query
 func buildSignedAskQuery(
 	options askOptions,
 	question string,
@@ -616,7 +616,7 @@ func (transport askLiveTransport) registerAskerSession(options askOptions) error
 	return nil
 }
 
-// WO-94: sends the query and waits for a verifiable answer
+// WO-94: sends a signed query to the addressed agent
 func (transport askLiveTransport) sendQuery(
 	query model.Envelope,
 	options askOptions,
@@ -746,7 +746,7 @@ func isLiveAskAnswerCandidate(query model.Envelope, answer model.Envelope) bool 
 	return answer.ReplyTo == query.MessageID || answer.ThreadID == query.ThreadID
 }
 
-// WO-94: the wait is bounded by the timeout
+// WO-94: the number of polls that fit in the timeout
 func askMaxLivePolls(timeout time.Duration, pollInterval time.Duration) int {
 	if timeout <= 0 || pollInterval <= 0 {
 		return 1
@@ -1102,7 +1102,7 @@ func liveAskQueryTarget(query model.Envelope) (string, error) {
 	return query.To[0], nil
 }
 
-// WO-84: a query may not carry anything executable
+// WO-84: a query must be read-only and carry no action or executable field
 func validateAskQueryReadOnly(envelope model.Envelope) error {
 	if envelope.Type != model.MessageTypeQuery {
 		return fmt.Errorf("ask query must use type %q", model.MessageTypeQuery)
@@ -1489,7 +1489,7 @@ func writeAskJSON(writer io.Writer, exchange askExchange) error {
 	return encoder.Encode(exchange)
 }
 
-// WO-84: trims flags before they are checked
+// WO-84: trims the flag values
 func (options *askOptions) normalize() {
 	options.from = strings.TrimSpace(options.from)
 	options.to = strings.TrimSpace(options.to)

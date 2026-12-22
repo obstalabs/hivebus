@@ -13,7 +13,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-22: every error has the same JSON shape
+// WO-22: the JSON shape of an error reply
 type errorResponse struct {
 	Error string `json:"error"`
 }
@@ -218,7 +218,7 @@ func writeError(w http.ResponseWriter, status int, err error) {
 	writeJSON(w, status, errorResponse{Error: err.Error()})
 }
 
-// WO-22: sets the content type for every reply
+// WO-22: writes a JSON reply with its content type
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

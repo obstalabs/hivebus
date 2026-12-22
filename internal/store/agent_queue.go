@@ -143,7 +143,7 @@ func (s *Store) UpsertChannel(
 	return s.LoadChannel(ctx, channel.ChannelID)
 }
 
-// WO-21: reads a channel's access rules before they are applied
+// WO-21: reads a channel's access rules
 func (s *Store) LoadChannel(ctx context.Context, channelID string) (model.Channel, error) {
 	if s == nil || s.db == nil {
 		return model.Channel{}, errors.New("store is not initialized")
@@ -757,7 +757,7 @@ func (s *Store) GetAgentMessage(
 	return record, nil
 }
 
-// WO-20: overdue queued messages become expired before anyone reads them
+// WO-20: marks overdue queued messages as expired
 func expireQueuedAgentMessagesTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT message_id
@@ -1040,7 +1040,7 @@ func loadChannelRow(row *sql.Row) (model.Channel, error) {
 	return channel, nil
 }
 
-// WO-21: a restricted channel admits only listed participants or roles
+// WO-21: a restricted channel admits listed participants, agents or roles
 func channelAllowsSession(channel *model.Channel, session AgentSession) bool {
 	if channel == nil || !channel.Restricted {
 		return true

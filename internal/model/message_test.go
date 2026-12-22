@@ -346,7 +346,7 @@ func TestEnvelopeValidateAcceptsBroadcastCollectWithoutLegacyRecipients(t *testi
 	}
 }
 
-// WO-92: each collection mode passes
+// WO-82: each collection mode passes
 func TestEnvelopeValidateAcceptsCollectionModes(t *testing.T) {
 	t.Helper()
 

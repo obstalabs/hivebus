@@ -141,7 +141,7 @@ func (c AuthorizationContext) Validate(expectedClass AuthorizationRequestClass) 
 	return nil
 }
 
-// WO-10: a question, its round and who may answer it
+// WO-10: a question, its round and the requester's authorization
 type ClarificationRequestPayload struct {
 	Question      string               `json:"question"`
 	Round         int                  `json:"round"`

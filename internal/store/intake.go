@@ -142,7 +142,7 @@ func validateReferencedArtifacts(artifacts []model.Artifact, referenced []string
 	return nil
 }
 
-// WO-2: intake senders must be participants of the thread
+// WO-2: reports whether an id is among the participants
 func participantExists(participants []model.Participant, participantID string) bool {
 	for _, participant := range participants {
 		if participant.ID == participantID {

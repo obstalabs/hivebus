@@ -62,7 +62,7 @@ type deliverAgentMessageResponse struct {
 	Receipt model.DeliveryReceiptPayload `json:"receipt"`
 }
 
-// WO-20: agents announce themselves before they can be addressed
+// WO-20: registers an agent session
 func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Request) {
 	var payload model.AgentSessionPayload
 	if err := decodeJSON(r.Body, &payload); err != nil {
@@ -253,7 +253,7 @@ func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// WO-20: senders check what happened to a message
+// WO-20: returns one agent message and its state
 func (s *server) handleGetAgentMessage(w http.ResponseWriter, r *http.Request) {
 	record, err := s.store.GetAgentMessage(r.Context(), r.PathValue("messageID"), currentTime())
 	switch {

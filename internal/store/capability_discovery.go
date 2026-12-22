@@ -91,7 +91,7 @@ func (s *Store) ListDiscoveredCapabilities(
 	return records, nil
 }
 
-// WO-35: an operator promotes an observed capability before it routes work
+// WO-35: records an operator's approval of an observed capability
 func (s *Store) ApproveDiscoveredCapability(
 	ctx context.Context,
 	workerID string,
@@ -153,7 +153,7 @@ func (s *Store) ApproveDiscoveredCapability(
 	return model.DiscoveredCapability{}, ErrDiscoveredCapabilityNotFound
 }
 
-// WO-35: only approved, undecayed capabilities influence polling
+// WO-35: lists the trusted, undecayed capabilities of a worker
 func trustedCapabilitiesTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -488,7 +488,7 @@ func scanDiscoveredCapability(scanner interface {
 	return record, nil
 }
 
-// WO-35: decay is computed when read, not written on a timer
+// WO-35: derives the pending and decayed flags when a record is read
 func withDerivedCapabilityState(
 	record model.DiscoveredCapability,
 	now time.Time,

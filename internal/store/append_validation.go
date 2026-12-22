@@ -22,7 +22,7 @@ func ValidateThreadAppendEnvelope(envelope model.Envelope) error {
 	}
 }
 
-// WO-64: passed promotion envelopes may only be written by finalization
+// WO-64: identifies an envelope that claims passed promotion truth
 func isAuthoritativePromotionEnvelope(envelope model.Envelope) bool {
 	if !isPromotionRecoveryEnvelopeType(envelope.Type) {
 		return false

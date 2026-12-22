@@ -23,7 +23,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// WO-95: answer loop timings and size limits, kept small and bounded
+// WO-95: answer loop timings, size limits and fixed answer codes
 const (
 	defaultAnswerPollInterval      = 500 * time.Millisecond
 	defaultAnswerHeartbeatInterval = 15 * time.Second
@@ -182,7 +182,7 @@ type repoStatusAnswerPayload struct {
 	Nonce          string    `json:"nonce"`
 }
 
-// WO-95: a signed refusal for questions it does not answer
+// WO-95: refusal payload for questions it does not answer
 type unsupportedAnswerPayload struct {
 	UnsupportedQueryClass string    `json:"unsupported_query_class"`
 	QuestionType          string    `json:"question_type"`
@@ -396,7 +396,7 @@ func (runner *answerRunner) run(ctx context.Context, out io.Writer) error {
 	}
 }
 
-// WO-95: announces the answerer before it can receive queries
+// WO-95: registers the answerer's session
 func (runner *answerRunner) register(ctx context.Context) error {
 	return runner.transport.RegisterSession(ctx, runner.sessionPayload())
 }
@@ -438,7 +438,7 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	return nil
 }
 
-// WO-95: answers only verified queries addressed to this agent
+// WO-95: refuses messages that are not verified queries, and answers the rest
 func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgentMessageRecord) error {
 	recordID := strings.TrimSpace(record.Message.MessageID)
 	var query model.Envelope
@@ -503,7 +503,7 @@ func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgen
 	return runner.deliverIfPossible(ctx, recordID)
 }
 
-// WO-95: only verified queries get a signed answer
+// WO-95: builds the signed answer to a query
 func (runner *answerRunner) buildAnswer(
 	ctx context.Context,
 	query model.Envelope,
@@ -711,7 +711,7 @@ func marshalBoundedAnswerPayload(payload any) ([]byte, error) {
 	return data, nil
 }
 
-// WO-95: checks the query signature before acting on it
+// WO-95: reads the query payload and the asker's key
 func verifiedAnswerQuery(query model.Envelope) (askQueryPayload, ed25519.PublicKey, error) {
 	queryPayload, err := decodeAskQueryPayload(query.Payload)
 	if err != nil {
@@ -742,7 +742,7 @@ func parseAnswerQueryPublicKey(encoded string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(decoded), nil
 }
 
-// WO-95: the only question kinds answered from the repository
+// WO-95: reports whether a question asks about repository status
 func isRepoStatusQuestionType(questionType string) bool {
 	switch strings.TrimSpace(questionType) {
 	case "repo_status", "canonical_worktree_status":
@@ -841,7 +841,7 @@ func answerRandomToken(random io.Reader) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(token), nil
 }
 
-// WO-95: trims flags before they are checked
+// WO-95: trims the flag values
 func (options *answerOptions) normalize() {
 	options.agentID = strings.TrimSpace(options.agentID)
 	options.serverURL = strings.TrimRight(strings.TrimSpace(options.serverURL), "/")
@@ -1066,7 +1066,7 @@ func validateAnswerStatus(responseBody []byte) error {
 	}
 }
 
-// WO-95: facts are read from disk when asked, not cached
+// WO-95: reads repository facts from git when asked
 func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, request repoStatusRequest) (repoStatusFacts, error) {
 	repoPath, err := canonicalRepoPath(request.RepoPath)
 	if err != nil {

@@ -13,7 +13,7 @@ func signalNotify(parent context.Context, signals ...os.Signal) (context.Context
 	return signal.NotifyContext(parent, signals...)
 }
 
-// WO-22: Windows delivers only the interrupt signal
+// WO-22: on Windows only the interrupt signal is watched
 func signalNotifyContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()

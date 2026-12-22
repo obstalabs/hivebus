@@ -811,7 +811,7 @@ func appendLeaseReceiptTx(ctx context.Context, tx *sql.Tx, receipt LeaseReceipt)
 	return nil
 }
 
-// WO-23: reads a lease before acting on it
+// WO-23: reads one lease inside a transaction
 func loadLeaseTx(ctx context.Context, tx *sql.Tx, leaseID string) (Lease, error) {
 	row := tx.QueryRowContext(
 		ctx,

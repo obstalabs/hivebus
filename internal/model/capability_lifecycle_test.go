@@ -19,7 +19,7 @@ func TestCapabilityLifecyclePayloadValidateAcceptsVerifiedInstall(t *testing.T) 
 	}
 }
 
-// WO-7: a failed task does not undo attestation
+// WO-7: a task outcome is recorded apart from the attestation state
 func TestCapabilityLifecyclePayloadValidateSeparatesTaskOutcomeFromAttestation(t *testing.T) {
 	t.Helper()
 

@@ -28,7 +28,7 @@ const (
 const signedTokenPrefix = "hbk1."
 
 // BuiltInAPIVerifyKey is set at build time via -ldflags for release builds.
-// WO-17: release builds embed the key that verifies signed API keys
+// WO-17: a key a build may embed to verify signed API keys
 var BuiltInAPIVerifyKey string
 
 // WO-27: one credential, stored as a hash with its role
@@ -105,7 +105,7 @@ func NewSignedKeyStore(encodedPublicKey string) (*KeyStore, error) {
 	return &KeyStore{publicKey: publicKey}, nil
 }
 
-// WO-27: raw tokens are never stored
+// WO-27: tokens are looked up by their hash
 func HashToken(raw string) string {
 	hash := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(hash[:])
@@ -133,7 +133,7 @@ func (ks *KeyStore) LookupAt(rawToken string, now time.Time) *TokenEntry {
 	return ks.keys[HashToken(rawToken)]
 }
 
-// WO-27: guards an endpoint with the role it needs
+// WO-27: requires a role for an endpoint when auth is on
 func withAuth(ks *KeyStore, required Role, next http.HandlerFunc) http.HandlerFunc {
 	if ks == nil {
 		return next

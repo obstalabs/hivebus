@@ -231,7 +231,7 @@ func recoveryDiagnosisFromEnvelope(envelope model.Envelope) (model.Diagnosis, er
 	return diagnosis, nil
 }
 
-// WO-61: a receipt counts only when it names this thread and work order
+// WO-61: a receipt must name this thread; passed ones need full work order fields
 func recoveryPromotionReceiptFromEnvelope(
 	threadID string,
 	envelope model.Envelope,
@@ -394,7 +394,7 @@ func rejectedOrStaleFacts(envelopes []model.Envelope) []model.RecoveryFact {
 	return facts
 }
 
-// WO-44: says whether open questions were answered before promotion
+// WO-44: notes that the promoted diagnosis had no open questions
 func missingInfoResolution(envelopes []model.Envelope) model.MissingInfoResolution {
 	notes := []string{"verified promoted diagnosis has no unresolved missing_info entries"}
 	for _, envelope := range envelopes {

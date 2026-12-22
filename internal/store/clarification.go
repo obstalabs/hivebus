@@ -157,7 +157,7 @@ func (s *Store) AppendClarificationResponse(
 	return nil
 }
 
-// WO-26: checks pending state against the thread inside the transaction
+// WO-26: loads a thread snapshot inside a transaction
 func loadThreadSnapshotTx(ctx context.Context, tx *sql.Tx, threadID string) (ThreadSnapshot, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT event_kind, payload_json

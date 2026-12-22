@@ -522,7 +522,7 @@ func execIgnoreDuplicateColumn(ctx context.Context, db *sql.DB, statement string
 	return nil
 }
 
-// WO-22: duplicate messages are rejected before insert
+// WO-22: reports whether a matching event is already stored
 func (s *Store) eventExists(ctx context.Context, predicate string, args ...any) (bool, error) {
 	query := "SELECT 1 FROM thread_events WHERE " + predicate + " LIMIT 1"
 

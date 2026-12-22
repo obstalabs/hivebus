@@ -385,7 +385,7 @@ func promotedRetryReceiptMatchesDraft(receipt promotedRetryReceipt, draft work.D
 		slices.Equal(receipt.OptionalSyncTargets, draft.OptionalSyncTargets)
 }
 
-// WO-2: incomplete promotions fail before anything is written
+// WO-2: rejects incomplete promotion requests
 func validatePromoteThreadRequest(request promoteThreadRequest) error {
 	if strings.TrimSpace(request.RequestedBy) == "" {
 		return errors.New("requested_by is required")
