@@ -39,7 +39,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          # WO-222: go.mod is the one place the Go version is set.
+          go-version-file: go.mod
       # WO-216@v3: the release body is the version's CHANGELOG section; one with no entries stops here.
       - name: Take release notes from CHANGELOG.md
         run: |
