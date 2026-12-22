@@ -38,7 +38,8 @@ func newWatchCommand() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&addr, "addr", "http://127.0.0.1:7081", "Hivebus base URL")
-	cmd.Flags().StringVar(&token, "token", "", "Bearer token for the Hivebus runtime")
+	// WO-206@v2: the server refuses worker tokens on watch, so the help names the role it needs.
+	cmd.Flags().StringVar(&token, "token", "", "Bearer token for the Hivebus runtime; watch needs an operator token")
 	cmd.Flags().StringVar(&lastEventID, "last-event-id", "", "Resume from a previously seen SSE event ID")
 
 	return cmd

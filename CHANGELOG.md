@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- `GET /v0/threads/{threadID}/watch` and `hivebus watch` now require an operator token. Worker tokens could previously read thread history through watch. Affected versions: v0.2.0 to v0.3.2. Anyone tailing threads with a worker token must switch to an operator token.
+
 ### Added
 
 - Public embedding surface for the agent-message runtime: `embed.ServeLocal` serves Hivebus over a caller-provided local listener so another product can host the bus in-process without reimplementing the protocol.

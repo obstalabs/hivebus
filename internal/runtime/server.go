@@ -71,7 +71,8 @@ func NewHandlerWithOptions(
 	mux.HandleFunc("GET /v0/threads/{threadID}/recovery", withAuth(keys, RoleOperator, srv.handleThreadRecovery))
 	mux.HandleFunc("POST /v0/threads/{threadID}/promote", withAuth(keys, RoleOperator, srv.handlePromoteThread))
 	mux.HandleFunc("POST /v0/threads/{threadID}/clarifications/response", withAuth(keys, RoleOperator, srv.handleClarificationResponse))
-	mux.HandleFunc("GET /v0/threads/{threadID}/watch", withAuth(keys, RoleWorker, srv.handleWatchThread))
+	// WO-206@v2: watch streams the same thread the GET above returns, so it needs the same operator role.
+	mux.HandleFunc("GET /v0/threads/{threadID}/watch", withAuth(keys, RoleOperator, srv.handleWatchThread))
 	mux.HandleFunc("POST /v0/threads/{threadID}/artifacts", withAuth(keys, RoleWorker, srv.handlePutArtifact))
 	mux.HandleFunc("POST /v0/threads/{threadID}/messages", withAuth(keys, RoleOperator, srv.handleAppendEnvelope))
 	mux.HandleFunc("GET /v0/workers/{workerID}/capabilities", withAuth(keys, RoleOperator, srv.handleListWorkerCapabilities))
