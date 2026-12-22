@@ -587,12 +587,12 @@ func stableDigest(parts ...string) string {
 	return hex.EncodeToString(hash[:8])
 }
 
-// WO-73: different diagnoses get different work order keys
+// WO-72: digest of thread, project and problem, used in diagnosis message ids
 func promotionDiagnosisDigest(threadID string, request promoteThreadRequest) string {
 	return stableDigest(threadID, request.WorkledgerProject, request.Diagnosis.Problem)
 }
 
-// WO-73: the diagnosis message id follows its content
+// WO-72: the diagnosis message id is derived from that digest
 func promotionDiagnosisMessageID(threadID string, request promoteThreadRequest) string {
 	return "msg_diagnosis_" + promotionDiagnosisDigest(threadID, request)
 }

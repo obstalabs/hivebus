@@ -269,7 +269,7 @@ func (t Thread) PendingClarification(
 	return pending, nil
 }
 
-// WO-26: completion checks for an open question
+// WO-26: reports whether a task still has an open question
 func (t Thread) HasPendingClarification(
 	taskMessageID string,
 	envelopes []Envelope,

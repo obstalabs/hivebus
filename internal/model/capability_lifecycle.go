@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// WO-7: whether an installed capability was verified
+// WO-7: the attestation state of an installed capability
 type CapabilityAttestationState string
 
 // WO-7: the attestation states

@@ -49,7 +49,7 @@ func SignEnvelope(envelope Envelope, privateKey ed25519.PrivateKey) (Envelope, e
 }
 
 // VerifyEnvelope verifies an envelope signed by SignEnvelope.
-// WO-87: any change to a signed envelope fails verification
+// WO-87: checks the signature against the canonical envelope bytes
 func VerifyEnvelope(envelope Envelope, publicKey ed25519.PublicKey) error {
 	if len(publicKey) != ed25519.PublicKeySize {
 		return fmt.Errorf("ed25519 public key must be %d bytes", ed25519.PublicKeySize)

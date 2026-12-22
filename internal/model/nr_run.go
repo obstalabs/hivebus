@@ -57,7 +57,7 @@ type NRRunPolicyResult struct {
 }
 
 // NRRunCostSummary stores bounded metering metadata without provider transcripts. // WO-47
-// WO-47: bounded usage and cost figures for a run
+// WO-47: usage and cost figures for a run
 type NRRunCostSummary struct {
 	Currency     string  `json:"currency"`      // WO-47: ISO-like display currency
 	InputTokens  int64   `json:"input_tokens"`  // WO-47: prompt-side metering total

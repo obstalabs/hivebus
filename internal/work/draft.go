@@ -26,7 +26,7 @@ type Draft struct {
 }
 
 // DraftFromThread refuses to generate a WO until the diagnostic thread is structurally ready.
-// WO-1: no work order without a ready thread and verified diagnosis
+// WO-1: no work order without a ready or done thread and verified diagnosis
 func DraftFromThread(workledgerProject string, thread model.Thread, diagnosis model.Diagnosis) (Draft, error) {
 	if err := thread.Validate(); err != nil {
 		return Draft{}, err

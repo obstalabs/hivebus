@@ -98,7 +98,7 @@ func TestVerifyEnvelopeRejectsPostSignMutation(t *testing.T) {
 	}
 }
 
-// WO-87: invalid envelopes are never signed
+// WO-87: an invalid envelope is not signed
 func TestSignEnvelopeRejectsInvalidEnvelope(t *testing.T) {
 	_, privateKey := deterministicSigningKey()
 	envelope := signedEnvelopeFixtures(t)[0]

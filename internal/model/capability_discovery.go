@@ -90,7 +90,7 @@ func (p TaskResultFinalPayload) NormalizedTools() []string {
 	return normalized
 }
 
-// WO-35: only successful results count as evidence
+// WO-35: a result counts as success unless its status says it failed
 func (p TaskResultFinalPayload) Successful() bool {
 	switch strings.ToLower(strings.TrimSpace(p.Status)) {
 	case "", "done", "success", "succeeded", "completed", "ok":

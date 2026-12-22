@@ -191,7 +191,7 @@ type Trace struct {
 // WO-54: marks whether promotion truth is pending, passed or failed
 type PromotionStatus string
 
-// WO-54: only passed counts as recovered truth
+// WO-54: the promotion states of an envelope
 const (
 	PromotionStatusPending PromotionStatus = "pending"
 	PromotionStatusPassed  PromotionStatus = "passed"
@@ -246,7 +246,7 @@ type Artifact struct {
 }
 
 // Validate applies structural checks that must hold before any routing.
-// WO-1: structural checks before any routing
+// WO-1: structural checks on an envelope
 func (e Envelope) Validate() error {
 	return e.validate(true)
 }
@@ -469,7 +469,7 @@ func IsSHA256Hex(value string) bool {
 }
 
 // ValidateTaskRequest applies runtime checks for a claimable task envelope.
-// WO-23: only a well-formed task can be claimed
+// WO-23: checks that an envelope is a well-formed task request
 func (e Envelope) ValidateTaskRequest() error {
 	if err := e.Validate(); err != nil {
 		return err
