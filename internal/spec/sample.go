@@ -10,6 +10,7 @@ import (
 )
 
 // CaseBundle demonstrates the intended nullbot -> agents -> workledger flow.
+// WO-1: one worked example from report to work order
 type CaseBundle struct {
 	Thread    model.Thread     `json:"thread"`
 	Messages  []model.Envelope `json:"messages"`
@@ -17,6 +18,7 @@ type CaseBundle struct {
 	WorkOrder work.Draft       `json:"work_order"`
 }
 
+// WO-7: a worked example of a temporary capability
 type CapabilityLifecycleSample struct {
 	ThreadID     string           `json:"thread_id"`
 	WorkOrderID  string           `json:"work_order_id"`
@@ -33,21 +35,25 @@ type NeuroRouterRunSample struct {
 	Messages     []model.Envelope `json:"messages"`       // WO-47: nine typed nr.run.* envelopes
 }
 
+// WO-9: a worked example of queued delivery
 type EdgeRoutingSample struct {
 	Thread   model.Thread     `json:"thread"`
 	Messages []model.Envelope `json:"messages"`
 }
 
+// WO-11: a worked example of a clarification loop
 type ClarificationLifecycleSample struct {
 	Thread   model.Thread     `json:"thread"`
 	Messages []model.Envelope `json:"messages"`
 }
 
+// WO-12: a worked example mixing humans, agents and services
 type ParticipantModelSample struct {
 	Thread   model.Thread     `json:"thread"`
 	Messages []model.Envelope `json:"messages"`
 }
 
+// WO-12: a person for the samples
 func sampleHumanParticipant(
 	id string,
 	displayName string,
@@ -69,6 +75,7 @@ func sampleHumanParticipant(
 	}
 }
 
+// WO-12: an agent for the samples
 func sampleAgentParticipant(
 	id string,
 	displayName string,
@@ -90,6 +97,7 @@ func sampleAgentParticipant(
 	}
 }
 
+// WO-12: a service for the samples
 func sampleServiceParticipant(
 	id string,
 	displayName string,
@@ -112,6 +120,7 @@ func sampleServiceParticipant(
 }
 
 // SampleCase returns a fully verified sample ready for WO creation.
+// WO-1: a verified case ready to become a work order
 func SampleCase() CaseBundle {
 	createdAt := time.Date(2026, 3, 31, 8, 0, 0, 0, time.UTC)
 	readyAt := createdAt.Add(45 * time.Minute)
@@ -353,6 +362,7 @@ func SampleCase() CaseBundle {
 
 // SampleCapabilityLifecycle returns a deterministic event stream proving
 // install, verification, use, and teardown of a temporary capability.
+// WO-7: install, verify, use and remove, as fixed events
 func SampleCapabilityLifecycle() CapabilityLifecycleSample {
 	baseTime := time.Date(2026, 4, 17, 6, 0, 0, 0, time.UTC)
 	threadID := "thr_capability_smokevm"
@@ -670,6 +680,7 @@ func SampleNeuroRouterRunLifecycle() NeuroRouterRunSample {
 
 // SampleEdgeRouting returns a deterministic session-registration and receipt
 // flow showing how Hivebus routes by participant identity and explicit queueing.
+// WO-9: registration and receipts, as fixed events
 func SampleEdgeRouting() EdgeRoutingSample {
 	baseTime := time.Date(2026, 4, 17, 8, 0, 0, 0, time.UTC)
 
@@ -868,6 +879,7 @@ func SampleEdgeRouting() EdgeRoutingSample {
 
 // SampleClarificationLifecycle returns a deterministic clarification loop with
 // explicit receipt states and a terminal outcome.
+// WO-11: a question, its receipts and its outcome
 func SampleClarificationLifecycle() ClarificationLifecycleSample {
 	baseTime := time.Date(2026, 4, 17, 8, 0, 0, 0, time.UTC)
 
@@ -1055,6 +1067,7 @@ func SampleClarificationLifecycle() ClarificationLifecycleSample {
 
 // SampleParticipantModel demonstrates that human, agent, and service actors
 // share the same thread and envelope model, including human-to-human traffic.
+// WO-12: every actor type uses the same envelope
 func SampleParticipantModel() ParticipantModelSample {
 	baseTime := time.Date(2026, 4, 17, 9, 0, 0, 0, time.UTC)
 

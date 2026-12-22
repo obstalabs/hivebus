@@ -28,6 +28,7 @@ type Document struct {
 	RecoveryCapsule        RecoveryCapsuleContract        `json:"recovery_capsule"`
 }
 
+// WO-7: publishes the lifecycle message types and required fields
 type CapabilityLifecycleContract struct {
 	MessageTypes   []model.MessageType `json:"message_types"`
 	RequiredFields []string            `json:"required_fields"`
@@ -37,6 +38,7 @@ type CapabilityLifecycleContract struct {
 	Consumers      map[string][]string `json:"consumers"`
 }
 
+// WO-12: publishes the participant types and their fields
 type ParticipantContract struct {
 	Types              []string            `json:"types"`
 	SharedFields       []string            `json:"shared_fields"`
@@ -46,6 +48,7 @@ type ParticipantContract struct {
 	AuthorizationRules map[string][]string `json:"authorization_rules"`
 }
 
+// WO-9: publishes the session and receipt fields
 type EdgeRoutingContract struct {
 	MessageTypes  []model.MessageType `json:"message_types"`
 	SessionFields []string            `json:"session_fields"`
@@ -57,6 +60,7 @@ type EdgeRoutingContract struct {
 	Consumers     map[string][]string `json:"consumers"`
 }
 
+// WO-10: publishes the request classes and approval states
 type AuthorizationContract struct {
 	RequiredFields   []string            `json:"required_fields"`
 	RequestClasses   []string            `json:"request_classes"`
@@ -67,6 +71,7 @@ type AuthorizationContract struct {
 	Consumers        map[string][]string `json:"consumers"`
 }
 
+// WO-11: publishes the clarification states and outcomes
 type ClarificationLifecycleContract struct {
 	ReceiptStates    []string            `json:"receipt_states"`
 	FailureStates    []string            `json:"failure_states"`
@@ -75,6 +80,7 @@ type ClarificationLifecycleContract struct {
 	Consumers        map[string][]string `json:"consumers"`
 }
 
+// WO-44: publishes the recovery endpoint and capsule fields
 type RecoveryCapsuleContract struct {
 	Endpoint          string   `json:"endpoint"`
 	Type              string   `json:"type"`
@@ -97,6 +103,7 @@ type NeuroRouterRunContract struct {
 }
 
 // V0 returns the initial protocol contract for Hivebus.
+// WO-1: the one place the v0 protocol contract is assembled
 func V0() Document {
 	return Document{
 		Name:        "hivebus",
