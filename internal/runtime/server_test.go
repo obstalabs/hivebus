@@ -14,6 +14,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-22: create, append and read back over HTTP
 func TestThreadLifecycleOverHTTP(t *testing.T) {
 	t.Helper()
 
@@ -75,6 +76,7 @@ func TestThreadLifecycleOverHTTP(t *testing.T) {
 	}
 }
 
+// WO-22: an envelope cannot be posted to another thread
 func TestAppendEnvelopeRejectsThreadPathMismatch(t *testing.T) {
 	t.Helper()
 
@@ -104,6 +106,7 @@ func TestAppendEnvelopeRejectsThreadPathMismatch(t *testing.T) {
 	}
 }
 
+// WO-22: health fails when the store is closed
 func TestHealthzReportsStoreAvailability(t *testing.T) {
 	t.Helper()
 
@@ -119,6 +122,7 @@ func TestHealthzReportsStoreAvailability(t *testing.T) {
 	}
 }
 
+// WO-22: a fresh database per test
 func openTestStore(t *testing.T) *store.Store {
 	t.Helper()
 
@@ -134,6 +138,7 @@ func openTestStore(t *testing.T) *store.Store {
 	return st
 }
 
+// WO-24: a temporary artifact directory
 func openTestArtifactStore(t *testing.T) *artifact.Store {
 	t.Helper()
 
@@ -145,6 +150,7 @@ func openTestArtifactStore(t *testing.T) *artifact.Store {
 	return st
 }
 
+// WO-22: stores a thread before a test
 func mustSeedThread(t *testing.T, st *store.Store, thread model.Thread) {
 	t.Helper()
 
@@ -153,6 +159,7 @@ func mustSeedThread(t *testing.T, st *store.Store, thread model.Thread) {
 	}
 }
 
+// WO-22: a valid thread for HTTP tests
 func sampleThread() model.Thread {
 	now := time.Date(2026, 4, 15, 7, 0, 0, 0, time.UTC)
 
@@ -179,6 +186,7 @@ func sampleThread() model.Thread {
 	}
 }
 
+// WO-22: a valid envelope for HTTP tests
 func sampleEnvelope(threadID string, messageID string, idempotencyKey string) model.Envelope {
 	now := time.Date(2026, 4, 15, 7, 1, 0, 0, time.UTC)
 

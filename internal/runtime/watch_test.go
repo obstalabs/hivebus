@@ -16,6 +16,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-25: events arrive in order and the stream ends
 func TestWatchThreadStreamsOrderedEventsAndClosesOnFinal(t *testing.T) {
 	t.Helper()
 
@@ -111,6 +112,7 @@ func TestWatchThreadStreamsOrderedEventsAndClosesOnFinal(t *testing.T) {
 	}
 }
 
+// WO-25: a resume skips events already seen
 func TestWatchThreadResumesAfterLastEventID(t *testing.T) {
 	t.Helper()
 
@@ -317,6 +319,7 @@ func getWithBearerToken(t *testing.T, handler http.Handler, path string, token s
 	return rec
 }
 
+// WO-108: collects a whole stream for assertions
 func mustCollectWatchEvents(t *testing.T, handler http.Handler, threadID string, lastEventID string) []store.ThreadEvent {
 	t.Helper()
 
@@ -342,10 +345,12 @@ func mustCollectWatchEvents(t *testing.T, handler http.Handler, threadID string,
 	return events
 }
 
+// WO-25: formats a sequence for the resume header
 func jsonNumberString(value int64) string {
 	return strconv.FormatInt(value, 10)
 }
 
+// WO-25: parses the event stream in tests
 func readSSEEvents(body io.Reader, target *[]store.ThreadEvent) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)

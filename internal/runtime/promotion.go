@@ -17,11 +17,13 @@ import (
 	"github.com/obstalabs/hivebus/internal/work"
 )
 
+// WO-2: the service identities that sign promotion envelopes
 const (
 	workledgerParticipantID = "service.workledger"
 	hivebusParticipantID    = "service.hivebus"
 )
 
+// WO-2: a verified diagnosis and where to file its work order
 type promoteThreadRequest struct {
 	RequestedBy         string          `json:"requested_by"`
 	WorkledgerProject   string          `json:"workledger_project"`
@@ -29,6 +31,7 @@ type promoteThreadRequest struct {
 	OptionalSyncTargets []string        `json:"optional_sync_targets,omitempty"`
 }
 
+// WO-2: the draft, its reference and sync receipts
 type promoteThreadResponse struct {
 	Status    string               `json:"status"`
 	WorkOrder work.Draft           `json:"work_order"`
@@ -37,6 +40,7 @@ type promoteThreadResponse struct {
 	Snapshot  store.ThreadSnapshot `json:"snapshot"`
 }
 
+// WO-2: only a verified diagnosis becomes a work order
 func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 	if s.workOrders == nil {
 		writeError(w, http.StatusServiceUnavailable, errors.New("workledger bridge is not configured"))
@@ -282,6 +286,7 @@ func legacyPromotedDiagnosisCandidate(envelope model.Envelope) bool {
 	return diagnosis.Verified && len(diagnosis.MissingInfo) == 0
 }
 
+// WO-62: a retry must repeat the same diagnosis
 func promotedDiagnosisMatchesRetry(envelope model.Envelope, expected model.Envelope) bool {
 	return envelope.ThreadID == expected.ThreadID &&
 		envelope.MessageID == expected.MessageID &&
@@ -291,6 +296,7 @@ func promotedDiagnosisMatchesRetry(envelope model.Envelope, expected model.Envel
 		string(envelope.Payload) == string(expected.Payload)
 }
 
+// WO-72: a retry reuses only the receipt bound to its diagnosis
 func promotedWorkOrderMatchesRetry(
 	envelope model.Envelope,
 	diagnosisEnvelope model.Envelope,
@@ -357,6 +363,7 @@ func promotedWorkOrderCandidate(
 	return receipt, true, true
 }
 
+// WO-74: a receipt must describe the same work as the retry
 func promotedRetryReceiptMatchesDraft(receipt promotedRetryReceipt, draft work.Draft) bool {
 	if strings.TrimSpace(receipt.TrackingSystem) != "workledger" {
 		return false
@@ -375,6 +382,7 @@ func promotedRetryReceiptMatchesDraft(receipt promotedRetryReceipt, draft work.D
 		slices.Equal(receipt.OptionalSyncTargets, draft.OptionalSyncTargets)
 }
 
+// WO-2: incomplete promotions fail before anything is written
 func validatePromoteThreadRequest(request promoteThreadRequest) error {
 	if strings.TrimSpace(request.RequestedBy) == "" {
 		return errors.New("requested_by is required")
@@ -490,6 +498,7 @@ func buildWorkOrderEnvelope(
 	}, nil
 }
 
+// WO-54: an attempt is recorded as pending first
 func buildPendingPromotionRecord(
 	envelope model.Envelope,
 	at time.Time,
@@ -505,6 +514,7 @@ func buildPendingPromotionRecord(
 	}
 }
 
+// WO-54: a failure is kept as evidence, not as truth
 func recordFailedPendingPromotion(
 	ctx context.Context,
 	st *store.Store,
@@ -524,6 +534,7 @@ func recordFailedPendingPromotion(
 	return err
 }
 
+// WO-2: sync failures are reported without undoing the work order
 func (s *server) runSyncHooks(
 	ctx context.Context,
 	draft work.Draft,
@@ -565,19 +576,23 @@ func (s *server) runSyncHooks(
 	return receipts
 }
 
+// WO-2: the same inputs give the same ids
 func stableDigest(parts ...string) string {
 	hash := sha256.Sum256([]byte(strings.Join(parts, "|")))
 	return hex.EncodeToString(hash[:8])
 }
 
+// WO-73: different diagnoses get different work order keys
 func promotionDiagnosisDigest(threadID string, request promoteThreadRequest) string {
 	return stableDigest(threadID, request.WorkledgerProject, request.Diagnosis.Problem)
 }
 
+// WO-73: the diagnosis message id follows its content
 func promotionDiagnosisMessageID(threadID string, request promoteThreadRequest) string {
 	return "msg_diagnosis_" + promotionDiagnosisDigest(threadID, request)
 }
 
+// WO-72: binds a receipt to the exact diagnosis payload
 func promotionPayloadSHA256(payload []byte) string {
 	hash := sha256.Sum256(payload)
 	return "sha256:" + hex.EncodeToString(hash[:])

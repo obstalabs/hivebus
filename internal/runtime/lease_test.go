@@ -9,6 +9,7 @@ import (
 	"time"
 )
 
+// WO-23: renewal then completion succeeds
 func TestLeaseRenewAndCompleteOverHTTP(t *testing.T) {
 	t.Helper()
 
@@ -92,6 +93,7 @@ func TestLeaseRenewAndCompleteOverHTTP(t *testing.T) {
 	}
 }
 
+// WO-23: a lease completes only once
 func TestLeaseCompleteRejectsDuplicateCompletion(t *testing.T) {
 	t.Helper()
 

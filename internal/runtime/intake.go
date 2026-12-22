@@ -9,18 +9,21 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-2: a collector submits thread, evidence and first task at once
 type nullbotIntakeRequest struct {
 	Thread      model.Thread     `json:"thread"`
 	Artifacts   []model.Artifact `json:"artifacts,omitempty"`
 	InitialTask model.Envelope   `json:"initial_task"`
 }
 
+// WO-2: returns the created thread
 type nullbotIntakeResponse struct {
 	Status   string               `json:"status"`
 	ThreadID string               `json:"thread_id"`
 	Snapshot store.ThreadSnapshot `json:"snapshot"`
 }
 
+// WO-2: turns collected evidence into a claimable thread
 func (s *server) handleNullbotIntake(w http.ResponseWriter, r *http.Request) {
 	var request nullbotIntakeRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -58,6 +61,7 @@ func (s *server) handleNullbotIntake(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-2: the pieces must agree before anything is stored
 func validateNullbotIntake(request nullbotIntakeRequest) error {
 	if err := request.Thread.Validate(); err != nil {
 		return err

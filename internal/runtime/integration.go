@@ -13,19 +13,23 @@ import (
 	"github.com/obstalabs/hivebus/internal/work"
 )
 
+// WO-2: work order creation and sync are optional collaborators
 type HandlerOptions struct {
 	WorkOrders WorkOrderBridge
 	SyncHooks  map[string]ExecutionSyncHook
 }
 
+// WO-2: promotion depends on an interface, not one tracker
 type WorkOrderBridge interface {
 	CreateWorkOrder(context.Context, work.Draft) (WorkOrderRef, error)
 }
 
+// WO-2: optional targets receive a copy of the work order
 type ExecutionSyncHook interface {
 	SyncWorkOrder(context.Context, work.Draft, WorkOrderRef) (SyncReceipt, error)
 }
 
+// WO-2: identifies the created work order
 type WorkOrderRef struct {
 	Project string `json:"project"`
 	ID      int    `json:"id"`
@@ -33,18 +37,21 @@ type WorkOrderRef struct {
 	URL     string `json:"url,omitempty"`
 }
 
+// WO-2: reports how each optional sync went
 type SyncReceipt struct {
 	Target string `json:"target"`
 	Status string `json:"status"`
 	Detail string `json:"detail,omitempty"`
 }
 
+// WO-2: creates work orders in workledger over HTTP
 type WorkledgerHTTPBridge struct {
 	baseURL string
 	apiKey  string
 	client  *http.Client
 }
 
+// WO-2: the create call's fields
 type workledgerCreateRequest struct {
 	Project        string            `json:"project"`
 	Title          string            `json:"title"`
@@ -54,6 +61,7 @@ type workledgerCreateRequest struct {
 	IdempotencyKey string            `json:"idempotency_key,omitempty"`
 }
 
+// WO-2: the part of the reply needed for the reference
 type workledgerCreateResponse struct {
 	WO struct {
 		ID      int    `json:"id"`
@@ -63,6 +71,7 @@ type workledgerCreateResponse struct {
 	} `json:"wo"`
 }
 
+// WO-2: refuses a missing address or key
 func NewWorkledgerHTTPBridge(baseURL string, apiKey string) (*WorkledgerHTTPBridge, error) {
 	baseURL = strings.TrimSpace(baseURL)
 	apiKey = strings.TrimSpace(apiKey)
@@ -82,6 +91,7 @@ func NewWorkledgerHTTPBridge(baseURL string, apiKey string) (*WorkledgerHTTPBrid
 	}, nil
 }
 
+// WO-2: sends the draft and returns the new reference
 func (b *WorkledgerHTTPBridge) CreateWorkOrder(ctx context.Context, draft work.Draft) (WorkOrderRef, error) {
 	if b == nil {
 		return WorkOrderRef{}, errors.New("workledger bridge is not configured")

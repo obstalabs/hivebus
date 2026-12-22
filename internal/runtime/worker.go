@@ -9,13 +9,16 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-23: a claim lasts five minutes unless stated
 const defaultLeaseDuration = 5 * time.Minute
 
+// WO-23: a worker says who it is and what it can do
 type workerPollRequest struct {
 	WorkerID     string   `json:"worker_id"`
 	Capabilities []string `json:"capabilities,omitempty"`
 }
 
+// WO-23: names the task to take and for how long
 type workerClaimRequest struct {
 	WorkerID         string         `json:"worker_id"`
 	TaskMessageID    string         `json:"task_message_id"`
@@ -23,17 +26,20 @@ type workerClaimRequest struct {
 	LeaseSeconds     int            `json:"lease_seconds,omitempty"`
 }
 
+// WO-23: a task, an existing lease, or nothing
 type workerPollResponse struct {
 	Status string            `json:"status"`
 	Task   *store.WorkerTask `json:"task,omitempty"`
 	Lease  *store.Lease      `json:"lease,omitempty"`
 }
 
+// WO-23: returns the new lease
 type workerClaimResponse struct {
 	Status string      `json:"status"`
 	Lease  store.Lease `json:"lease"`
 }
 
+// WO-23: workers fetch work without accepting connections
 func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request) {
 	var request workerPollRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -56,6 +62,7 @@ func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-23: accepts a task and opens a lease
 func (s *server) handleWorkerClaim(w http.ResponseWriter, r *http.Request) {
 	var request workerClaimRequest
 	if err := decodeJSON(r.Body, &request); err != nil {

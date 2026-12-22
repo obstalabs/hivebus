@@ -13,8 +13,10 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-35: the success count the test must reach
 const testCapabilityValidationThreshold = 3
 
+// WO-35: approval changes which tasks a worker receives
 func TestCapabilityDiscoveryEndpointsAndTrustedRouting(t *testing.T) {
 	t.Helper()
 

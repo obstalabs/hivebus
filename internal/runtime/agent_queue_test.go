@@ -13,6 +13,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-20: register, send, peek and deliver work end to end
 func TestAgentMessagingLifecycleOverHTTP(t *testing.T) {
 	t.Helper()
 
@@ -196,6 +197,7 @@ func TestAgentMessagingAcceptsSignedAskQueryBodyOverHTTP(t *testing.T) {
 	}
 }
 
+// WO-20: only the addressed session may acknowledge
 func TestAgentMessagingRequiresMatchingQueueOnDeliver(t *testing.T) {
 	t.Helper()
 
@@ -222,6 +224,7 @@ func TestAgentMessagingRequiresMatchingQueueOnDeliver(t *testing.T) {
 	}
 }
 
+// WO-21: outsiders cannot see restricted channel traffic
 func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 	t.Helper()
 
@@ -300,6 +303,7 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 	}
 }
 
+// WO-21: workers cannot change channel rules
 func TestChannelEndpointsRequireOperator(t *testing.T) {
 	t.Helper()
 
@@ -336,6 +340,7 @@ func TestChannelEndpointsRequireOperator(t *testing.T) {
 	}
 }
 
+// WO-20: registers a session for HTTP tests
 func mustRegisterAgentSession(
 	t *testing.T,
 	handler http.Handler,
@@ -366,6 +371,7 @@ func mustRegisterAgentSession(
 	}
 }
 
+// WO-21: sends a message for HTTP tests
 func mustSendAgentMessage(
 	t *testing.T,
 	handler http.Handler,

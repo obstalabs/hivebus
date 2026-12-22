@@ -13,6 +13,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-24: artifact name, type and body as uploaded
 type putArtifactRequest struct {
 	ArtifactID  string `json:"artifact_id"`
 	Name        string `json:"name"`
@@ -22,6 +23,7 @@ type putArtifactRequest struct {
 	Redacted    bool   `json:"redacted"`
 }
 
+// WO-24: returns the stored manifest
 type putArtifactResponse struct {
 	Status   string                 `json:"status"`
 	ThreadID string                 `json:"thread_id"`
@@ -29,11 +31,13 @@ type putArtifactResponse struct {
 	Manifest artifactstore.Manifest `json:"manifest"`
 }
 
+// WO-24: manifest and body returned together
 type getArtifactResponse struct {
 	Manifest   artifactstore.Manifest `json:"manifest"`
 	BodyBase64 string                 `json:"body_base64"`
 }
 
+// WO-24: stores the body and records it as thread evidence
 func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request) {
 	if s.artifacts == nil {
 		writeError(w, http.StatusInternalServerError, errors.New("artifact store is not configured"))
@@ -103,6 +107,7 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-24: serves a recorded artifact back
 func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request) {
 	if s.artifacts == nil {
 		writeError(w, http.StatusInternalServerError, errors.New("artifact store is not configured"))
@@ -125,6 +130,7 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-24: bodies travel as base64 and may not be empty
 func decodeArtifactBody(bodyBase64 string) ([]byte, error) {
 	if strings.TrimSpace(bodyBase64) == "" {
 		return nil, errors.New("body_base64 is required")

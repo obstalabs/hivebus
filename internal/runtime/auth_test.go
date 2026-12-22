@@ -12,6 +12,7 @@ import (
 	"time"
 )
 
+// WO-27: worker tokens cannot use operator endpoints
 func TestAuthAllowsWorkerOnWorkerEndpointsOnly(t *testing.T) {
 	t.Helper()
 
@@ -38,6 +39,7 @@ func TestAuthAllowsWorkerOnWorkerEndpointsOnly(t *testing.T) {
 	}
 }
 
+// WO-17: a valid signed key is accepted
 func TestAuthAllowsSignedOperatorToken(t *testing.T) {
 	t.Helper()
 
@@ -61,6 +63,7 @@ func TestAuthAllowsSignedOperatorToken(t *testing.T) {
 	}
 }
 
+// WO-27: missing or wrong tokens are refused
 func TestAuthRequiresValidBearerToken(t *testing.T) {
 	t.Helper()
 
@@ -76,6 +79,7 @@ func TestAuthRequiresValidBearerToken(t *testing.T) {
 	}
 }
 
+// WO-17: expired keys are refused
 func TestAuthRejectsExpiredSignedToken(t *testing.T) {
 	t.Helper()
 
@@ -96,6 +100,7 @@ func TestAuthRejectsExpiredSignedToken(t *testing.T) {
 	}
 }
 
+// WO-17: tampered keys are refused
 func TestAuthRejectsSignedTokenWithInvalidSignature(t *testing.T) {
 	t.Helper()
 
@@ -121,6 +126,7 @@ func TestAuthRejectsSignedTokenWithInvalidSignature(t *testing.T) {
 	}
 }
 
+// WO-27: operators reach thread endpoints
 func TestOperatorCanAccessThreadEndpoints(t *testing.T) {
 	t.Helper()
 
@@ -140,6 +146,7 @@ func TestOperatorCanAccessThreadEndpoints(t *testing.T) {
 	}
 }
 
+// WO-27: operator and worker credentials for tests
 func mustTestKeyStore(t *testing.T) *KeyStore {
 	t.Helper()
 
@@ -161,6 +168,7 @@ func mustTestKeyStore(t *testing.T) *KeyStore {
 	return keys
 }
 
+// WO-17: a fresh signing pair for tests
 func mustSignedTestKeyStore(t *testing.T) (*KeyStore, ed25519.PrivateKey) {
 	t.Helper()
 
@@ -177,6 +185,7 @@ func mustSignedTestKeyStore(t *testing.T) (*KeyStore, ed25519.PrivateKey) {
 	return keys, privateKey
 }
 
+// WO-17: mints a signed key for tests
 func mustSignedToken(t *testing.T, privateKey ed25519.PrivateKey, claims SignedTokenClaims) string {
 	t.Helper()
 

@@ -13,16 +13,19 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-22: every error has the same JSON shape
 type errorResponse struct {
 	Error string `json:"error"`
 }
 
+// WO-22: confirms which message was appended
 type appendEnvelopeResponse struct {
 	Status    string `json:"status"`
 	ThreadID  string `json:"thread_id"`
 	MessageID string `json:"message_id"`
 }
 
+// WO-22: the dependencies shared by all handlers
 type server struct {
 	store      *store.Store
 	artifacts  *artifact.Store
@@ -30,6 +33,7 @@ type server struct {
 	syncHooks  map[string]ExecutionSyncHook
 }
 
+// WO-24: builds the API with default options
 func NewHandler(st *store.Store, artifacts *artifact.Store, keys *KeyStore) http.Handler {
 	return NewHandlerWithOptions(st, artifacts, keys, HandlerOptions{})
 }
@@ -81,6 +85,7 @@ func NewHandlerWithOptions(
 	return mux
 }
 
+// WO-22: health reflects whether the store answers
 func (s *server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.Ping(r.Context()); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
@@ -90,6 +95,7 @@ func (s *server) handleHealthz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// WO-22: validates and stores a new thread
 func (s *server) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 	var thread model.Thread
 	if err := decodeJSON(r.Body, &thread); err != nil {
@@ -110,6 +116,7 @@ func (s *server) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-22: returns a thread rebuilt from its events
 func (s *server) handleGetThread(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := s.store.LoadThread(r.Context(), r.PathValue("threadID"))
 	switch {
@@ -122,6 +129,7 @@ func (s *server) handleGetThread(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-22: an envelope must be valid and match the thread in the path
 func (s *server) handleAppendEnvelope(w http.ResponseWriter, r *http.Request) {
 	threadID := r.PathValue("threadID")
 
@@ -162,6 +170,7 @@ func (s *server) handleAppendEnvelope(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-22: rejects unknown fields and trailing data
 func decodeJSON(body io.ReadCloser, target any) error {
 	defer func() {
 		_ = body.Close()
@@ -184,6 +193,7 @@ func decodeJSON(body io.ReadCloser, target any) error {
 	return nil
 }
 
+// WO-22: separates caller mistakes from server faults
 func isInputError(err error) bool {
 	if err == nil {
 		return false
@@ -202,10 +212,12 @@ func isInputError(err error) bool {
 		strings.Contains(lower, "invalid")
 }
 
+// WO-22: reports errors as JSON
 func writeError(w http.ResponseWriter, status int, err error) {
 	writeJSON(w, status, errorResponse{Error: err.Error()})
 }
 
+// WO-22: sets the content type for every reply
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -215,6 +227,7 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = encoder.Encode(value)
 }
 
+// WO-23: server timestamps are UTC
 func currentTime() time.Time {
 	return time.Now().UTC()
 }

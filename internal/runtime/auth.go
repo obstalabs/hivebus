@@ -15,33 +15,42 @@ import (
 	"time"
 )
 
+// WO-27: two roles keep operator and worker powers apart
 type Role string
 
+// WO-27: the operator and worker role names
 const (
 	RoleOperator Role = "operator"
 	RoleWorker   Role = "worker"
 )
 
+// WO-17: marks signed keys so they are verified, not looked up
 const signedTokenPrefix = "hbk1."
 
 // BuiltInAPIVerifyKey is set at build time via -ldflags for release builds.
+// WO-17: release builds embed the key that verifies signed API keys
 var BuiltInAPIVerifyKey string
 
+// WO-27: one credential, stored as a hash with its role
 type TokenEntry struct {
 	ID      string `json:"id"`
 	KeyHash string `json:"key_hash,omitempty"`
 	Role    Role   `json:"role"`
 }
 
+// WO-27: the set of credentials the server accepts
 type KeyStore struct {
 	keys      map[string]*TokenEntry
 	publicKey ed25519.PublicKey
 }
 
+// WO-27: private key type for request context values
 type authContextKey string
 
+// WO-27: handlers can see which credential made the request
 const tokenEntryContextKey authContextKey = "hivebus_token_entry"
 
+// WO-17: subject, role and expiry carried inside a signed key
 type SignedTokenClaims struct {
 	Subject   string `json:"sub"`
 	Role      Role   `json:"role"`
@@ -51,6 +60,7 @@ type SignedTokenClaims struct {
 	KeyID     string `json:"kid,omitempty"`
 }
 
+// WO-27: credentials load from a file at startup
 func LoadKeyStore(path string) (*KeyStore, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -60,6 +70,7 @@ func LoadKeyStore(path string) (*KeyStore, error) {
 	return ParseKeyStore(data)
 }
 
+// WO-27: rejects malformed credential entries up front
 func ParseKeyStore(data []byte) (*KeyStore, error) {
 	var entries []TokenEntry
 	if err := json.Unmarshal(data, &entries); err != nil {
@@ -84,6 +95,7 @@ func ParseKeyStore(data []byte) (*KeyStore, error) {
 	return &KeyStore{keys: keys}, nil
 }
 
+// WO-17: accepts signed keys using only a public key
 func NewSignedKeyStore(encodedPublicKey string) (*KeyStore, error) {
 	publicKey, err := parseVerifyKey(encodedPublicKey)
 	if err != nil {
@@ -93,15 +105,18 @@ func NewSignedKeyStore(encodedPublicKey string) (*KeyStore, error) {
 	return &KeyStore{publicKey: publicKey}, nil
 }
 
+// WO-27: raw tokens are never stored
 func HashToken(raw string) string {
 	hash := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(hash[:])
 }
 
+// WO-27: resolves a presented token to its entry
 func (ks *KeyStore) Lookup(rawToken string) *TokenEntry {
 	return ks.LookupAt(rawToken, time.Now().UTC())
 }
 
+// WO-17: lookup at a given time, so expiry is testable
 func (ks *KeyStore) LookupAt(rawToken string, now time.Time) *TokenEntry {
 	if ks == nil {
 		return nil
@@ -118,6 +133,7 @@ func (ks *KeyStore) LookupAt(rawToken string, now time.Time) *TokenEntry {
 	return ks.keys[HashToken(rawToken)]
 }
 
+// WO-27: guards an endpoint with the role it needs
 func withAuth(ks *KeyStore, required Role, next http.HandlerFunc) http.HandlerFunc {
 	if ks == nil {
 		return next
@@ -138,6 +154,7 @@ func withAuth(ks *KeyStore, required Role, next http.HandlerFunc) http.HandlerFu
 	}
 }
 
+// WO-27: a bearer token is required when auth is on
 func authenticateRequest(ks *KeyStore, w http.ResponseWriter, r *http.Request) (*TokenEntry, bool) {
 	if ks == nil {
 		return nil, true
@@ -157,6 +174,7 @@ func authenticateRequest(ks *KeyStore, w http.ResponseWriter, r *http.Request) (
 	return entry, true
 }
 
+// WO-27: worker endpoints and operator endpoints admit different roles
 func (entry *TokenEntry) allows(required Role) bool {
 	switch required {
 	case RoleWorker:
@@ -168,6 +186,7 @@ func (entry *TokenEntry) allows(required Role) bool {
 	}
 }
 
+// WO-17: checks the signature before trusting any claim
 func (ks *KeyStore) lookupSignedToken(rawToken string, now time.Time) (*TokenEntry, error) {
 	if ks == nil || len(ks.publicKey) == 0 {
 		return nil, fmt.Errorf("signed api key verification is not configured")
@@ -207,6 +226,7 @@ func (ks *KeyStore) lookupSignedToken(rawToken string, now time.Time) (*TokenEnt
 	}, nil
 }
 
+// WO-17: incomplete or expired claims are refused
 func (claims SignedTokenClaims) Validate(now time.Time) error {
 	switch {
 	case strings.TrimSpace(claims.Subject) == "":
@@ -232,6 +252,7 @@ func (claims SignedTokenClaims) Validate(now time.Time) error {
 	return nil
 }
 
+// WO-17: accepts only a well-formed public key
 func parseVerifyKey(value string) (ed25519.PublicKey, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
