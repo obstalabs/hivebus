@@ -3,6 +3,7 @@ package policy
 import "github.com/obstalabs/hivebus/internal/model"
 
 // FeatureDescriptor defines which repo owns a capability and which tiers receive it.
+// WO-5: which repository owns a feature and who gets it
 type FeatureDescriptor struct {
 	ID            string       `json:"id"`
 	Name          string       `json:"name"`
@@ -12,6 +13,7 @@ type FeatureDescriptor struct {
 }
 
 // WorkledgerOperation describes one required workledger interaction.
+// WO-5: one workledger call the product depends on
 type WorkledgerOperation struct {
 	ID            string       `json:"id"`
 	Method        string       `json:"method"`
@@ -22,6 +24,7 @@ type WorkledgerOperation struct {
 }
 
 // WorkledgerContract keeps workledger canonical and Hiveram optional.
+// WO-5: workledger is canonical and sync is optional
 type WorkledgerContract struct {
 	System             string                `json:"system"`
 	Canonical          bool                  `json:"canonical"`
@@ -31,6 +34,7 @@ type WorkledgerContract struct {
 }
 
 // FeatureBoundary declares which capabilities live in the community repo vs hivebus-pro.
+// WO-5: community and paid features listed side by side
 type FeatureBoundary struct {
 	Model             string              `json:"model"`
 	DeploymentModel   string              `json:"deployment_model"`
@@ -40,6 +44,7 @@ type FeatureBoundary struct {
 }
 
 // Features returns the explicit community vs paid boundary for Hivebus.
+// WO-5: returns the declared feature split
 func Features() FeatureBoundary {
 	allTiers := []model.Tier{
 		model.TierFree,
