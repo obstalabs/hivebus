@@ -143,7 +143,7 @@ func (s *Store) manifestPath(digest string) string {
 	return filepath.Join(s.digestDir(digest), "manifest.json")
 }
 
-// WO-24: existing content is never rewritten
+// WO-24: skips the write when the file already exists
 func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileMode) error {
 	if ctx.Err() != nil {
 		return ctx.Err()

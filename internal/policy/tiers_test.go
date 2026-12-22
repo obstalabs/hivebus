@@ -44,7 +44,7 @@ func TestValidateEnvelopeRejectsTierOverflow(t *testing.T) {
 	}
 }
 
-// WO-1: a larger envelope fits the larger tier
+// WO-1: an envelope passes under the enterprise policy
 func TestValidateEnvelopeAcceptsEnterprisePolicy(t *testing.T) {
 	t.Helper()
 

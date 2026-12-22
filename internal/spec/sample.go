@@ -1069,7 +1069,7 @@ func SampleClarificationLifecycle() ClarificationLifecycleSample {
 
 // SampleParticipantModel demonstrates that human, agent, and service actors
 // share the same thread and envelope model, including human-to-human traffic.
-// WO-12: every actor type uses the same envelope
+// WO-12: a sample with human, agent and service participants
 func SampleParticipantModel() ParticipantModelSample {
 	baseTime := time.Date(2026, 4, 17, 9, 0, 0, 0, time.UTC)
 
