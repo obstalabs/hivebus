@@ -13,22 +13,26 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-35: trust needs repeated successes and fades without recent use
 const (
 	capabilityValidationSuccessThreshold = 3
 	capabilityDecayWindow                = 30 * 24 * time.Hour
 )
 
+// WO-35: approval of an unknown capability fails distinctly
 var (
 	ErrDiscoveredCapabilityNotFound = errors.New("discovered capability not found")
 	nonCapabilitySlugPattern        = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
+// WO-35: what a capability requires and how risky it is
 type capabilityProfile struct {
 	ID           string
 	Requirements []string
 	Risk         model.CapabilityRiskLevel
 }
 
+// WO-35: shows operators what a worker has been observed to do
 func (s *Store) ListDiscoveredCapabilities(
 	ctx context.Context,
 	workerID string,
@@ -87,6 +91,7 @@ func (s *Store) ListDiscoveredCapabilities(
 	return records, nil
 }
 
+// WO-35: an operator promotes an observed capability before it routes work
 func (s *Store) ApproveDiscoveredCapability(
 	ctx context.Context,
 	workerID string,
@@ -148,6 +153,7 @@ func (s *Store) ApproveDiscoveredCapability(
 	return model.DiscoveredCapability{}, ErrDiscoveredCapabilityNotFound
 }
 
+// WO-35: only approved, undecayed capabilities influence polling
 func trustedCapabilitiesTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -185,6 +191,7 @@ func trustedCapabilitiesTx(
 	return trusted, nil
 }
 
+// WO-35: a completed lease records which tools the worker used
 func recordCapabilityObservationsTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -220,6 +227,7 @@ func recordCapabilityObservationsTx(
 	return nil
 }
 
+// WO-35: keeps each observation as evidence for later promotion
 func insertCapabilityObservationTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -263,6 +271,7 @@ func insertCapabilityObservationTx(
 	return rowsAffected > 0, nil
 }
 
+// WO-35: folds a new observation into the worker's running record
 func upsertDiscoveredCapabilityTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -316,6 +325,7 @@ func upsertDiscoveredCapabilityTx(
 	}
 }
 
+// WO-35: creates the first record for a newly seen capability
 func insertDiscoveredCapabilityTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -360,6 +370,7 @@ func insertDiscoveredCapabilityTx(
 	return nil
 }
 
+// WO-35: keeps counts and trust level current
 func updateDiscoveredCapabilityTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -402,6 +413,7 @@ func updateDiscoveredCapabilityTx(
 	return nil
 }
 
+// WO-35: reads one worker capability inside the update transaction
 func loadDiscoveredCapabilityTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -433,6 +445,7 @@ func loadDiscoveredCapabilityTx(
 	return record, nil
 }
 
+// WO-35: shares row decoding between single and list reads
 func scanDiscoveredCapability(scanner interface {
 	Scan(dest ...any) error
 }) (model.DiscoveredCapability, error) {
@@ -475,6 +488,7 @@ func scanDiscoveredCapability(scanner interface {
 	return record, nil
 }
 
+// WO-35: decay is computed when read, not written on a timer
 func withDerivedCapabilityState(
 	record model.DiscoveredCapability,
 	now time.Time,
@@ -485,6 +499,7 @@ func withDerivedCapabilityState(
 	return record
 }
 
+// WO-35: an unused capability stops counting after the window
 func capabilityDecayed(lastObservedAt time.Time, now time.Time) bool {
 	if lastObservedAt.IsZero() {
 		return false
@@ -495,6 +510,7 @@ func capabilityDecayed(lastObservedAt time.Time, now time.Time) bool {
 	return lastObservedAt.Before(now.Add(-capabilityDecayWindow))
 }
 
+// WO-35: routing uses declared and trusted capabilities without repeats
 func effectiveCapabilities(explicit []string, trusted []string) []string {
 	seen := make(map[string]struct{}, len(explicit)+len(trusted))
 	merged := make([]string, 0, len(explicit)+len(trusted))
@@ -517,6 +533,7 @@ func effectiveCapabilities(explicit []string, trusted []string) []string {
 	return merged
 }
 
+// WO-35: maps a reported tool name to a capability and its risk
 func capabilityProfileForTool(tool string) capabilityProfile {
 	normalized := normalizeCapabilitySlug(tool)
 	switch normalized {
@@ -562,6 +579,7 @@ func capabilityProfileForTool(tool string) capabilityProfile {
 	}
 }
 
+// WO-35: tool spellings collapse to one capability id
 func normalizeCapabilitySlug(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	value = nonCapabilitySlugPattern.ReplaceAllString(value, "-")
@@ -569,6 +587,7 @@ func normalizeCapabilitySlug(value string) string {
 	return value
 }
 
+// WO-35: an unset time is stored as empty
 func optionalTimeString(value *time.Time) string {
 	if value == nil || value.IsZero() {
 		return ""

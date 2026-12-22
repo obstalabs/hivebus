@@ -10,6 +10,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-23: a task is polled, claimed, renewed and completed
 func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 	t.Helper()
 
@@ -91,6 +92,7 @@ func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 	}
 }
 
+// WO-23: an expired lease frees the task
 func TestLeaseExpiryReturnsTaskToQueueDeterministically(t *testing.T) {
 	t.Helper()
 
@@ -140,6 +142,7 @@ func TestLeaseExpiryReturnsTaskToQueueDeterministically(t *testing.T) {
 	}
 }
 
+// WO-23: late renewals and second completions fail
 func TestRenewExpiredLeaseAndDuplicateCompletionAreRejected(t *testing.T) {
 	t.Helper()
 
@@ -218,6 +221,7 @@ func TestRenewExpiredLeaseAndDuplicateCompletionAreRejected(t *testing.T) {
 	}
 }
 
+// WO-35: approved capabilities widen what a worker gets
 func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 	t.Helper()
 
@@ -344,6 +348,7 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 	}
 }
 
+// WO-35: decayed capabilities stop routing work
 func TestCapabilityDiscoveryDecayRemovesTrustedCapabilityFromPolling(t *testing.T) {
 	t.Helper()
 
@@ -450,6 +455,7 @@ func TestCapabilityDiscoveryDecayRemovesTrustedCapabilityFromPolling(t *testing.
 	}
 }
 
+// WO-23: a task acceptance for lease fixtures
 func sampleAcceptedEnvelope(
 	request model.Envelope,
 	workerID string,
@@ -477,6 +483,7 @@ func sampleAcceptedEnvelope(
 	}
 }
 
+// WO-23: a final result for lease fixtures
 func sampleResultEnvelope(
 	request model.Envelope,
 	workerID string,
@@ -504,6 +511,7 @@ func sampleResultEnvelope(
 	}
 }
 
+// WO-35: a final result that reports the tools it used
 func sampleResultEnvelopeWithTools(
 	request model.Envelope,
 	workerID string,
@@ -540,6 +548,7 @@ func sampleResultEnvelopeWithTools(
 	}
 }
 
+// WO-23: a task routed by capability rather than by name
 func sampleCapabilityTask(
 	threadID string,
 	messageID string,
@@ -567,6 +576,7 @@ func sampleCapabilityTask(
 	}
 }
 
+// WO-23: a task addressed to one worker
 func sampleWorkerTask(
 	threadID string,
 	messageID string,

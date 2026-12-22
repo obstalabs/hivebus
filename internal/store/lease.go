@@ -12,10 +12,12 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-23: lease receipts are part of the thread's event stream
 const (
 	eventKindWorkerLease = "worker.lease"
 )
 
+// WO-23: claim, renew and completion failures are told apart
 var (
 	ErrTaskNotFound       = errors.New("task not found")
 	ErrTaskAlreadyClaimed = errors.New("task already claimed")
@@ -27,16 +29,20 @@ var (
 	ErrLeaseNotOwned      = errors.New("lease is owned by another worker")
 )
 
+// WO-23: a lease is in exactly one of a few states
 type LeaseStatus string
 
+// WO-23: the states a lease moves through
 const (
 	LeaseStatusActive    LeaseStatus = "active"
 	LeaseStatusCompleted LeaseStatus = "completed"
 	LeaseStatusExpired   LeaseStatus = "expired"
 )
 
+// WO-23: names what happened to a lease
 type LeaseReceiptAction string
 
+// WO-23: the actions recorded as receipts
 const (
 	LeaseReceiptClaimed   LeaseReceiptAction = "claimed"
 	LeaseReceiptRenewed   LeaseReceiptAction = "renewed"
@@ -44,6 +50,7 @@ const (
 	LeaseReceiptExpired   LeaseReceiptAction = "expired"
 )
 
+// WO-23: one worker's time-limited hold on a task
 type Lease struct {
 	LeaseID           string      `json:"lease_id"`
 	ThreadID          string      `json:"thread_id"`
@@ -57,6 +64,7 @@ type Lease struct {
 	CompletedAt       *time.Time  `json:"completed_at,omitempty"`
 }
 
+// WO-23: the durable record of a claim, renewal or completion
 type LeaseReceipt struct {
 	LeaseID           string             `json:"lease_id"`
 	ThreadID          string             `json:"thread_id"`
@@ -69,25 +77,30 @@ type LeaseReceipt struct {
 	LeasedUntil       *time.Time         `json:"leased_until,omitempty"`
 }
 
+// WO-23: a claimable task with its thread
 type WorkerTask struct {
 	ThreadID string         `json:"thread_id"`
 	Envelope model.Envelope `json:"envelope"`
 }
 
+// WO-23: tells a polling worker why it did or did not get work
 type PollResultStatus string
 
+// WO-23: no work, work waiting, or a lease already held
 const (
 	PollResultIdle      PollResultStatus = "idle"
 	PollResultAvailable PollResultStatus = "available"
 	PollResultBusy      PollResultStatus = "busy"
 )
 
+// WO-23: the answer to one poll
 type PollResult struct {
 	Status PollResultStatus `json:"status"`
 	Task   *WorkerTask      `json:"task,omitempty"`
 	Lease  *Lease           `json:"lease,omitempty"`
 }
 
+// WO-23: workers ask for work outbound, so they need no open port
 func (s *Store) PollTask(
 	ctx context.Context,
 	workerID string,
@@ -151,6 +164,7 @@ func (s *Store) PollTask(
 	}, nil
 }
 
+// WO-23: an unclaimed task is taken exactly once
 func (s *Store) ClaimTask(
 	ctx context.Context,
 	workerID string,
@@ -249,6 +263,7 @@ func (s *Store) ClaimTask(
 	return lease, nil
 }
 
+// WO-23: only the holder extends an unexpired lease
 func (s *Store) RenewLease(
 	ctx context.Context,
 	leaseID string,
@@ -330,6 +345,7 @@ func (s *Store) RenewLease(
 	return lease, nil
 }
 
+// WO-23: completion closes the claim once and records the final result
 func (s *Store) CompleteLease(
 	ctx context.Context,
 	leaseID string,
@@ -448,6 +464,7 @@ func (s *Store) CompleteLease(
 	return lease, nil
 }
 
+// WO-25: a lease holder streams ordered partial output
 func (s *Store) AppendLeaseResultPart(
 	ctx context.Context,
 	leaseID string,
@@ -518,6 +535,7 @@ func (s *Store) AppendLeaseResultPart(
 	return nil
 }
 
+// WO-23: expired leases return their tasks to the queue
 func expireStaleLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	rows, err := tx.QueryContext(
 		ctx,
@@ -574,6 +592,7 @@ func expireStaleLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	return nil
 }
 
+// WO-23: a worker holds one active lease at a time
 func findActiveLeaseByWorkerTx(ctx context.Context, tx *sql.Tx, workerID string) (*Lease, error) {
 	row := tx.QueryRowContext(
 		ctx,
@@ -596,6 +615,7 @@ func findActiveLeaseByWorkerTx(ctx context.Context, tx *sql.Tx, workerID string)
 	return &lease, nil
 }
 
+// WO-23: picks the next unclaimed task this worker may take
 func findAvailableTaskTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -660,6 +680,7 @@ func findAvailableTaskTx(
 	return nil, nil
 }
 
+// WO-23: a task goes to its named worker or one with the capability
 func matchesWorker(envelope model.Envelope, workerID string, capabilities []string) bool {
 	if contains(envelope.To, workerID) {
 		return true
@@ -674,6 +695,7 @@ func matchesWorker(envelope model.Envelope, workerID string, capabilities []stri
 	return contains(capabilities, envelope.Capability)
 }
 
+// WO-23: a task is unavailable once claimed or completed
 func taskLeaseStateTx(ctx context.Context, tx *sql.Tx, taskMessageID string) (*Lease, bool, error) {
 	rows, err := tx.QueryContext(
 		ctx,
@@ -710,6 +732,7 @@ func taskLeaseStateTx(ctx context.Context, tx *sql.Tx, taskMessageID string) (*L
 	return nil, false, nil
 }
 
+// WO-23: reads the task request being claimed
 func loadTaskEnvelopeTx(ctx context.Context, tx *sql.Tx, messageID string) (model.Envelope, error) {
 	row := tx.QueryRowContext(
 		ctx,
@@ -740,6 +763,7 @@ func loadTaskEnvelopeTx(ctx context.Context, tx *sql.Tx, messageID string) (mode
 	return envelope, nil
 }
 
+// WO-23: stores a new lease
 func insertLeaseTx(ctx context.Context, tx *sql.Tx, lease Lease) error {
 	_, err := tx.ExecContext(
 		ctx,
@@ -764,6 +788,7 @@ func insertLeaseTx(ctx context.Context, tx *sql.Tx, lease Lease) error {
 	return nil
 }
 
+// WO-23: writes a receipt into the thread
 func appendLeaseReceiptTx(ctx context.Context, tx *sql.Tx, receipt LeaseReceipt) error {
 	payload, err := json.Marshal(receipt)
 	if err != nil {
@@ -786,6 +811,7 @@ func appendLeaseReceiptTx(ctx context.Context, tx *sql.Tx, receipt LeaseReceipt)
 	return nil
 }
 
+// WO-23: reads a lease before acting on it
 func loadLeaseTx(ctx context.Context, tx *sql.Tx, leaseID string) (Lease, error) {
 	row := tx.QueryRowContext(
 		ctx,
@@ -807,6 +833,7 @@ func loadLeaseTx(ctx context.Context, tx *sql.Tx, leaseID string) (Lease, error)
 	return lease, nil
 }
 
+// WO-23: shares lease row decoding
 func scanLease(scanner interface{ Scan(dest ...any) error }) (Lease, error) {
 	var lease Lease
 	var claimedAt string
@@ -842,6 +869,7 @@ func scanLease(scanner interface{ Scan(dest ...any) error }) (Lease, error) {
 	return lease, nil
 }
 
+// WO-23: a lost claim race reads as already claimed
 func mapLeaseInsertError(err error) error {
 	if err == nil {
 		return nil
@@ -860,6 +888,7 @@ func mapLeaseInsertError(err error) error {
 	}
 }
 
+// WO-23: lease steps write their envelope in the same transaction
 func insertEnvelopeEventTx(ctx context.Context, tx *sql.Tx, envelope model.Envelope) error {
 	if err := envelope.Validate(); err != nil {
 		return err
@@ -888,6 +917,7 @@ func insertEnvelopeEventTx(ctx context.Context, tx *sql.Tx, envelope model.Envel
 	return nil
 }
 
+// WO-23: reads stored timestamps, leaving bad ones zero
 func parseTime(value string) time.Time {
 	parsed, err := time.Parse(time.RFC3339Nano, value)
 	if err != nil {
@@ -897,6 +927,7 @@ func parseTime(value string) time.Time {
 	return parsed
 }
 
+// WO-23: a blank value is stored as null
 func nullString(value string) sql.NullString {
 	if strings.TrimSpace(value) == "" {
 		return sql.NullString{}
@@ -904,6 +935,7 @@ func nullString(value string) sql.NullString {
 	return sql.NullString{String: value, Valid: true}
 }
 
+// WO-23: an unset time is stored as null
 func nullTime(value *time.Time) sql.NullString {
 	if value == nil || value.IsZero() {
 		return sql.NullString{}
@@ -911,6 +943,7 @@ func nullTime(value *time.Time) sql.NullString {
 	return sql.NullString{String: formatTime(value.UTC()), Valid: true}
 }
 
+// WO-23: an unset time stays absent from the result
 func pointerTime(value time.Time) *time.Time {
 	if value.IsZero() {
 		return nil
@@ -919,6 +952,7 @@ func pointerTime(value time.Time) *time.Time {
 	return &copy
 }
 
+// WO-23: membership test for recipient and capability lists
 func contains(values []string, target string) bool {
 	for _, value := range values {
 		if value == target {

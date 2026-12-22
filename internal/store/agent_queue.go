@@ -11,8 +11,10 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-20: one inbox read returns a bounded batch
 const defaultInboxLimit = 32
 
+// WO-20: callers tell a missing session or message apart from a finished one
 var (
 	ErrAgentSessionNotFound   = errors.New("agent session not found")
 	ErrAgentMessageNotFound   = errors.New("agent message not found")
@@ -37,6 +39,7 @@ type AgentSession struct {
 	LastSeenAt        time.Time                `json:"last_seen_at"`
 }
 
+// WO-20: what a sender supplies to queue one directed message
 type AgentMessageInput struct {
 	MessageID           string `json:"message_id"`
 	SenderSessionID     string `json:"sender_session_id"`
@@ -64,6 +67,7 @@ type AgentMessage struct {
 	Reason                string                     `json:"reason,omitempty"`
 }
 
+// WO-20: one step in a message's delivery history, kept for audit
 type AgentMessageEvent struct {
 	Sequence        int64                      `json:"sequence"`
 	MessageID       string                     `json:"message_id"`
@@ -75,14 +79,17 @@ type AgentMessageEvent struct {
 	QueuePosition   int                        `json:"queue_position,omitempty"`
 }
 
+// WO-20: a message together with its channel and delivery history
 type AgentMessageRecord struct {
 	Message AgentMessage        `json:"message"`
 	Channel *model.Channel      `json:"channel,omitempty"`
 	Events  []AgentMessageEvent `json:"events"`
 }
 
+// WO-21: a send naming an undefined channel fails distinctly
 var ErrChannelNotFound = errors.New("channel not found")
 
+// WO-21: operators define who may read a channel
 func (s *Store) UpsertChannel(
 	ctx context.Context,
 	channel model.Channel,
@@ -134,6 +141,7 @@ func (s *Store) UpsertChannel(
 	return s.LoadChannel(ctx, channel.ChannelID)
 }
 
+// WO-21: reads a channel's access rules before they are applied
 func (s *Store) LoadChannel(ctx context.Context, channelID string) (model.Channel, error) {
 	if s == nil || s.db == nil {
 		return model.Channel{}, errors.New("store is not initialized")
@@ -161,6 +169,7 @@ func (s *Store) LoadChannel(ctx context.Context, channelID string) (model.Channe
 	`, channelID))
 }
 
+// WO-122: databases created earlier gain the answer key column on open
 func (s *Store) ensureAgentSessionAnswerPublicKeyColumn(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(agent_sessions)`)
 	if err != nil {
@@ -197,6 +206,7 @@ func (s *Store) ensureAgentSessionAnswerPublicKeyColumn(ctx context.Context) err
 	return nil
 }
 
+// WO-20: records a session or heartbeat and replaces the agent's previous online one
 func (s *Store) RegisterAgentSession(
 	ctx context.Context,
 	payload model.AgentSessionPayload,
@@ -331,6 +341,7 @@ func (s *Store) RegisterAgentSession(
 	return session, nil
 }
 
+// WO-20: queues a message with an expiry and reports its place in line
 func (s *Store) QueueAgentMessage(
 	ctx context.Context,
 	input AgentMessageInput,
@@ -472,6 +483,7 @@ func (s *Store) QueueAgentMessage(
 	return record, nil
 }
 
+// WO-20: lists queued messages a session may see without acknowledging them
 func (s *Store) PeekAgentInbox(
 	ctx context.Context,
 	sessionID string,
@@ -577,6 +589,7 @@ func (s *Store) PeekAgentInbox(
 	return session, records, nil
 }
 
+// WO-20: delivery is acknowledged explicitly, once, by an eligible session
 func (s *Store) DeliverAgentMessage(
 	ctx context.Context,
 	messageID string,
@@ -699,6 +712,7 @@ func (s *Store) DeliverAgentMessage(
 	return record, nil
 }
 
+// WO-20: reads one message with its history after expiring overdue ones
 func (s *Store) GetAgentMessage(
 	ctx context.Context,
 	messageID string,
@@ -741,6 +755,7 @@ func (s *Store) GetAgentMessage(
 	return record, nil
 }
 
+// WO-20: overdue queued messages become expired before anyone reads them
 func expireQueuedAgentMessagesTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT message_id
@@ -797,6 +812,7 @@ func expireQueuedAgentMessagesTx(ctx context.Context, tx *sql.Tx, now time.Time)
 	return nil
 }
 
+// WO-20: tells a sender how many messages wait ahead for the same target
 func queuedMessagePositionTx(ctx context.Context, tx *sql.Tx, targetParticipantID string) (int, error) {
 	row := tx.QueryRowContext(ctx, `
 		SELECT COUNT(*)
@@ -811,6 +827,7 @@ func queuedMessagePositionTx(ctx context.Context, tx *sql.Tx, targetParticipantI
 	return count, nil
 }
 
+// WO-20: rebuilds a stored session, including its lists and lease time
 func loadAgentSessionRow(row *sql.Row) (AgentSession, error) {
 	var session AgentSession
 	var capabilities string
@@ -851,6 +868,7 @@ func loadAgentSessionRow(row *sql.Row) (AgentSession, error) {
 	return session, nil
 }
 
+// WO-20: assembles a message and its events inside the caller's transaction
 func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string) (AgentMessageRecord, error) {
 	var record AgentMessageRecord
 	var createdAt string
@@ -962,6 +980,7 @@ func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string)
 	return record, nil
 }
 
+// WO-20: stores a list of names in one column, without blanks
 func joinCapabilities(values []string) string {
 	if len(values) == 0 {
 		return ""
@@ -976,6 +995,7 @@ func joinCapabilities(values []string) string {
 	return strings.Join(trimmed, "\n")
 }
 
+// WO-20: reads the stored list of names back
 func splitCapabilities(value string) []string {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -984,6 +1004,7 @@ func splitCapabilities(value string) []string {
 	return strings.Split(value, "\n")
 }
 
+// WO-21: rebuilds a stored channel with its allowed lists
 func loadChannelRow(row *sql.Row) (model.Channel, error) {
 	var channel model.Channel
 	var restricted int
@@ -1017,6 +1038,7 @@ func loadChannelRow(row *sql.Row) (model.Channel, error) {
 	return channel, nil
 }
 
+// WO-21: a restricted channel admits only listed participants or roles
 func channelAllowsSession(channel *model.Channel, session AgentSession) bool {
 	if channel == nil || !channel.Restricted {
 		return true
@@ -1041,6 +1063,7 @@ func channelAllowsSession(channel *model.Channel, session AgentSession) bool {
 	return false
 }
 
+// WO-21: the database keeps flags as integers
 func boolToInt(value bool) int {
 	if value {
 		return 1

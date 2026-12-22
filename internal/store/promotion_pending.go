@@ -12,6 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-54: an unfinished promotion lives in its own event lane
 const (
 	eventKindPromotionPending         = "promotion.pending"
 	eventKindPromotionPendingResolved = "promotion.pending.resolved"
@@ -27,6 +28,7 @@ type PromotionPendingRecord struct {
 	UpdatedAt        time.Time             `json:"updated_at"`               // WO-54: latest status transition for this pending record
 }
 
+// WO-54: a pending record must identify its thread, message and reason
 func (r PromotionPendingRecord) Validate() error {
 	switch {
 	case strings.TrimSpace(r.PendingMessageID) == "":
@@ -51,6 +53,7 @@ type promotionPendingResolution struct {
 	UpdatedAt        time.Time `json:"updated_at"`         // WO-54: resolution timestamp for replay
 }
 
+// WO-54: a resolution must name what it resolves and when
 func (r promotionPendingResolution) Validate() error {
 	switch {
 	case strings.TrimSpace(r.PendingMessageID) == "":
@@ -62,6 +65,7 @@ func (r promotionPendingResolution) Validate() error {
 	return nil
 }
 
+// WO-54: a failed promotion is kept apart from verified envelopes
 func (s *Store) RecordPromotionPending(ctx context.Context, record PromotionPendingRecord) error {
 	if err := record.Validate(); err != nil {
 		return err
@@ -92,6 +96,7 @@ func (s *Store) RecordPromotionPending(ctx context.Context, record PromotionPend
 	return nil
 }
 
+// WO-54: only a complete passed set enters the verified lane, atomically
 func (s *Store) FinalizePromotion(
 	ctx context.Context,
 	pendingMessageID string,
@@ -265,6 +270,7 @@ func validateFinalizedWorkOrderPayload(threadID string, envelope model.Envelope)
 	return nil
 }
 
+// WO-54: records the pending attempt in the thread
 func insertPromotionPendingEventTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -296,6 +302,7 @@ func insertPromotionPendingEventTx(
 	return nil
 }
 
+// WO-54: closes a pending attempt inside the finalizing transaction
 func insertPromotionPendingResolutionEventTx(
 	ctx context.Context,
 	tx *sql.Tx,

@@ -11,6 +11,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/spec"
 )
 
+// WO-22: appended events rebuild the same thread
 func TestStoreAppendAndReplayThread(t *testing.T) {
 	t.Helper()
 
@@ -51,6 +52,7 @@ func TestStoreAppendAndReplayThread(t *testing.T) {
 	}
 }
 
+// WO-22: a thread id cannot be reused
 func TestStoreRejectsDuplicateThread(t *testing.T) {
 	t.Helper()
 
@@ -66,6 +68,7 @@ func TestStoreRejectsDuplicateThread(t *testing.T) {
 	}
 }
 
+// WO-22: envelopes need an existing thread
 func TestStoreRejectsEnvelopeForMissingThread(t *testing.T) {
 	t.Helper()
 
@@ -77,6 +80,7 @@ func TestStoreRejectsEnvelopeForMissingThread(t *testing.T) {
 	}
 }
 
+// WO-22: retries do not append twice
 func TestStoreRejectsDuplicateMessageAndIdempotencyKey(t *testing.T) {
 	t.Helper()
 
@@ -102,6 +106,7 @@ func TestStoreRejectsDuplicateMessageAndIdempotencyKey(t *testing.T) {
 	}
 }
 
+// WO-64: passed promotion state cannot be appended directly
 func TestStoreRejectsDirectVerifiedPromotionTruthAppend(t *testing.T) {
 	t.Helper()
 
@@ -168,6 +173,7 @@ func TestStoreRejectsDirectVerifiedPromotionTruthAppend(t *testing.T) {
 	}
 }
 
+// WO-54: pending attempts stay out of verified envelopes
 func TestStoreTracksPendingPromotionLaneSeparatelyFromVerifiedEnvelopes(t *testing.T) {
 	t.Helper()
 
@@ -261,6 +267,7 @@ func TestStoreTracksPendingPromotionLaneSeparatelyFromVerifiedEnvelopes(t *testi
 	}
 }
 
+// WO-65: finalization needs both diagnosis and receipt
 func TestFinalizePromotionRejectsIncompleteEnvelopeSet(t *testing.T) {
 	t.Helper()
 
@@ -311,6 +318,7 @@ func TestFinalizePromotionRejectsIncompleteEnvelopeSet(t *testing.T) {
 	}
 }
 
+// WO-65: only passed envelopes may finalize
 func TestFinalizePromotionRejectsNonPassedEnvelope(t *testing.T) {
 	t.Helper()
 
@@ -369,6 +377,7 @@ func TestFinalizePromotionRejectsNonPassedEnvelope(t *testing.T) {
 	}
 }
 
+// WO-65: a passed mark without verification is refused
 func TestFinalizePromotionRejectsUnverifiedPassedEnvelope(t *testing.T) {
 	t.Helper()
 
@@ -427,6 +436,7 @@ func TestFinalizePromotionRejectsUnverifiedPassedEnvelope(t *testing.T) {
 	}
 }
 
+// WO-75: a broken diagnosis keeps the attempt pending
 func TestFinalizePromotionRejectsInvalidDiagnosisPayload(t *testing.T) {
 	t.Helper()
 
@@ -461,6 +471,7 @@ func TestFinalizePromotionRejectsInvalidDiagnosisPayload(t *testing.T) {
 	requireRejectedFinalizeKeepsPending(t, st, thread.ThreadID, err)
 }
 
+// WO-68: blank evidence ids do not count as evidence
 func TestFinalizePromotionRejectsBlankEvidenceDiagnosisPayload(t *testing.T) {
 	t.Helper()
 
@@ -495,6 +506,7 @@ func TestFinalizePromotionRejectsBlankEvidenceDiagnosisPayload(t *testing.T) {
 	requireRejectedFinalizeKeepsPending(t, st, thread.ThreadID, err)
 }
 
+// WO-75: the diagnosis payload itself must be verified
 func TestFinalizePromotionRejectsUnverifiedDiagnosisPayload(t *testing.T) {
 	t.Helper()
 
@@ -529,6 +541,7 @@ func TestFinalizePromotionRejectsUnverifiedDiagnosisPayload(t *testing.T) {
 	requireRejectedFinalizeKeepsPending(t, st, thread.ThreadID, err)
 }
 
+// WO-75: a receipt must say which system tracks the work
 func TestFinalizePromotionRejectsWorkOrderWithoutTrackingSystem(t *testing.T) {
 	t.Helper()
 
@@ -563,6 +576,7 @@ func TestFinalizePromotionRejectsWorkOrderWithoutTrackingSystem(t *testing.T) {
 	requireRejectedFinalizeKeepsPending(t, st, thread.ThreadID, err)
 }
 
+// WO-67: receipts need project and work order id
 func TestFinalizePromotionRejectsWorkOrderWithoutCanonicalWorkledgerFields(t *testing.T) {
 	t.Helper()
 
@@ -637,6 +651,7 @@ func TestFinalizePromotionRejectsWorkOrderWithoutCanonicalWorkledgerFields(t *te
 	}
 }
 
+// WO-75: a receipt from another thread is refused
 func TestFinalizePromotionRejectsMismatchedWorkOrderSourceThread(t *testing.T) {
 	t.Helper()
 
@@ -671,6 +686,7 @@ func TestFinalizePromotionRejectsMismatchedWorkOrderSourceThread(t *testing.T) {
 	requireRejectedFinalizeKeepsPending(t, st, thread.ThreadID, err)
 }
 
+// WO-47: run lifecycle envelopes persist in a thread
 func TestStoreAppendsNeuroRouterRunReceipts(t *testing.T) {
 	t.Helper()
 
@@ -702,6 +718,7 @@ func TestStoreAppendsNeuroRouterRunReceipts(t *testing.T) {
 	}
 }
 
+// WO-22: a fresh database per test
 func openTestStore(t *testing.T) *Store {
 	t.Helper()
 
@@ -717,6 +734,7 @@ func openTestStore(t *testing.T) *Store {
 	return st
 }
 
+// WO-75: sets up one pending attempt to finalize
 func recordPendingPromotionForFinalizeTest(
 	t *testing.T,
 	st *Store,
@@ -741,6 +759,7 @@ func recordPendingPromotionForFinalizeTest(
 	return record
 }
 
+// WO-75: a refused finalize must leave the attempt pending
 func requireRejectedFinalizeKeepsPending(t *testing.T, st *Store, threadID string, err error) {
 	t.Helper()
 
@@ -760,6 +779,7 @@ func requireRejectedFinalizeKeepsPending(t *testing.T, st *Store, threadID strin
 	}
 }
 
+// WO-22: a valid thread for store tests
 func sampleThread() model.Thread {
 	now := time.Date(2026, 4, 15, 6, 0, 0, 0, time.UTC)
 
@@ -786,6 +806,7 @@ func sampleThread() model.Thread {
 	}
 }
 
+// WO-22: a valid envelope with chosen ids
 func sampleEnvelope(threadID string, messageID string, idempotencyKey string) model.Envelope {
 	now := time.Date(2026, 4, 15, 6, 1, 0, 0, time.UTC)
 
@@ -808,6 +829,7 @@ func sampleEnvelope(threadID string, messageID string, idempotencyKey string) mo
 	}
 }
 
+// WO-65: a passed diagnosis for finalization cases
 func promotedDiagnosisEnvelope(
 	threadID string,
 	messageID string,
@@ -835,6 +857,7 @@ func promotedDiagnosisEnvelope(
 	}
 }
 
+// WO-65: a matching receipt for finalization cases
 func promotedWorkOrderEnvelope(
 	threadID string,
 	messageID string,

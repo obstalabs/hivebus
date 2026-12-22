@@ -11,12 +11,14 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-26: duplicate, stale and late clarification replies fail distinctly
 var (
 	ErrClarificationPending = errors.New("clarification is already pending")
 	ErrClarificationStale   = errors.New("clarification is no longer pending")
 	ErrClarificationExpired = errors.New("clarification deadline has expired")
 )
 
+// WO-26: a worker pauses its task with one pending question
 func (s *Store) AppendClarificationRequest(
 	ctx context.Context,
 	leaseID string,
@@ -99,6 +101,7 @@ func (s *Store) AppendClarificationRequest(
 	return nil
 }
 
+// WO-26: only a current, unexpired reply resolves the question
 func (s *Store) AppendClarificationResponse(
 	ctx context.Context,
 	threadID string,
@@ -154,6 +157,7 @@ func (s *Store) AppendClarificationResponse(
 	return nil
 }
 
+// WO-26: checks pending state against the thread inside the transaction
 func loadThreadSnapshotTx(ctx context.Context, tx *sql.Tx, threadID string) (ThreadSnapshot, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT event_kind, payload_json
