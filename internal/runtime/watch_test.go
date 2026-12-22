@@ -197,6 +197,126 @@ func TestWatchThreadResumesAfterLastEventID(t *testing.T) {
 	}
 }
 
+// WO-206@v2: pin the role watch requires, through the real handler with a key store.
+func TestWatchThreadRequiresOperatorRole(t *testing.T) {
+	handler, threadID, leaseID := newClosedWatchThreadWithAuth(t)
+	watchPath := "/v0/threads/" + threadID + "/watch"
+
+	t.Run("worker token is refused without event data", func(t *testing.T) {
+		rec := getWithBearerToken(t, handler, watchPath, "worker-secret")
+		body := rec.Body.String()
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("worker watch status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+		if contentType := rec.Header().Get("Content-Type"); strings.HasPrefix(contentType, "text/event-stream") {
+			t.Errorf("worker watch content type = %q, want no event stream", contentType)
+		}
+		for _, eventData := range []string{"data:", "event:", "msg_task", "msg_final", leaseID} {
+			if strings.Contains(body, eventData) {
+				t.Errorf("worker watch body contains event data %q", eventData)
+			}
+		}
+	})
+
+	t.Run("operator token gets the stream", func(t *testing.T) {
+		rec := getWithBearerToken(t, handler, watchPath, "operator-secret")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("operator watch status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		var events []store.ThreadEvent
+		if err := readSSEEvents(rec.Body, &events); err != nil {
+			t.Fatalf("readSSEEvents() error = %v", err)
+		}
+		if len(events) == 0 {
+			t.Fatal("expected operator to receive events")
+		}
+		last := events[len(events)-1]
+		if last.Envelope == nil || last.Envelope.Type != model.MessageTypeTaskResultFinal {
+			t.Fatalf("expected final event to close the stream, got %#v", last)
+		}
+	})
+
+	t.Run("missing token is unauthorized", func(t *testing.T) {
+		rec := getWithBearerToken(t, handler, watchPath, "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("missing token watch status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+}
+
+// WO-206@v2: watch mirrors the thread read, so both must refuse a worker identically and cannot drift apart.
+func TestWatchThreadAndGetThreadAnswerWorkerTheSame(t *testing.T) {
+	handler, threadID, _ := newClosedWatchThreadWithAuth(t)
+	threadPath := "/v0/threads/" + threadID
+
+	getRec := getWithBearerToken(t, handler, threadPath, "worker-secret")
+	watchRec := getWithBearerToken(t, handler, threadPath+"/watch", "worker-secret")
+
+	if getRec.Code != http.StatusForbidden {
+		t.Errorf("worker thread read status = %d, want %d", getRec.Code, http.StatusForbidden)
+	}
+	if watchRec.Code != getRec.Code {
+		t.Errorf("worker watch status = %d, thread read status = %d, want the same", watchRec.Code, getRec.Code)
+	}
+	if !bytes.Equal(watchRec.Body.Bytes(), getRec.Body.Bytes()) {
+		t.Error("worker watch body differs from thread read body, want the same")
+	}
+}
+
+// WO-206@v2: seed a completed thread so a permitted watch ends by itself and holds lease data to check for.
+func newClosedWatchThreadWithAuth(t *testing.T) (http.Handler, string, string) {
+	t.Helper()
+
+	st := openTestStore(t)
+	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
+
+	thread := sampleThread()
+	mustCreateThreadWithAuth(t, handler, thread)
+	task := sampleWorkerTask(thread.ThreadID, "msg_task", "idem_task", "worker.smokevm")
+	mustAppendMessageWithAuth(t, handler, thread.ThreadID, task, http.StatusAccepted)
+
+	claimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(marshalJSON(t, workerClaimRequest{
+		WorkerID:         "worker.smokevm",
+		TaskMessageID:    task.MessageID,
+		AcceptedEnvelope: sampleAcceptedEnvelope(task, "worker.smokevm", "msg_accept", "idem_accept", task.SentAt.Add(1*time.Minute)),
+		LeaseSeconds:     300,
+	})))
+	claimReq.Header.Set("Content-Type", "application/json")
+	claimReq.Header.Set("Authorization", "Bearer worker-secret")
+	claimRec := httptest.NewRecorder()
+	handler.ServeHTTP(claimRec, claimReq)
+	if claimRec.Code != http.StatusAccepted {
+		t.Fatalf("claim status = %d, body = %s", claimRec.Code, claimRec.Body.String())
+	}
+	var claimResp workerClaimResponse
+	if err := json.Unmarshal(claimRec.Body.Bytes(), &claimResp); err != nil {
+		t.Fatalf("Unmarshal(claim) error = %v", err)
+	}
+	if claimResp.Lease.LeaseID == "" {
+		t.Fatal("expected claim to return a lease id")
+	}
+
+	final := sampleResultEnvelope(task, "worker.smokevm", "msg_final", "idem_final", task.SentAt.Add(2*time.Minute))
+	if _, err := st.CompleteLease(t.Context(), claimResp.Lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
+		t.Fatalf("CompleteLease() error = %v", err)
+	}
+
+	return handler, thread.ThreadID, claimResp.Lease.LeaseID
+}
+
+// WO-206@v2: send the same GET with each caller's token; an empty token sends no Authorization header.
+func getWithBearerToken(t *testing.T, handler http.Handler, path string, token string) *httptest.ResponseRecorder {
+	t.Helper()
+
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
 func mustCollectWatchEvents(t *testing.T, handler http.Handler, threadID string, lastEventID string) []store.ThreadEvent {
 	t.Helper()
 
