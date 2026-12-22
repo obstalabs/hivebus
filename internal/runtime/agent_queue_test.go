@@ -372,7 +372,7 @@ func mustRegisterAgentSession(
 	}
 }
 
-// WO-21: sends a message for HTTP tests
+// WO-20: sends a message for HTTP tests
 func mustSendAgentMessage(
 	t *testing.T,
 	handler http.Handler,

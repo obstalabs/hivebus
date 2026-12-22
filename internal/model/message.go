@@ -526,7 +526,7 @@ func (e Envelope) ValidateTaskResultFinal(request Envelope) error {
 }
 
 // ValidateTaskResultPart applies runtime checks for a task.result.partial envelope.
-// WO-25: partial output must belong to its task
+// WO-25@v3: partial output must belong to its task
 func (e Envelope) ValidateTaskResultPart(request Envelope) error {
 	if err := request.ValidateTaskRequest(); err != nil {
 		return fmt.Errorf("invalid request envelope: %w", err)

@@ -33,7 +33,7 @@ type server struct {
 	syncHooks  map[string]ExecutionSyncHook
 }
 
-// WO-24: builds the API with default options
+// WO-22: builds the API handler over the event store
 func NewHandler(st *store.Store, artifacts *artifact.Store, keys *KeyStore) http.Handler {
 	return NewHandlerWithOptions(st, artifacts, keys, HandlerOptions{})
 }

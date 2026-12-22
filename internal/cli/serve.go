@@ -60,7 +60,7 @@ func newServeCommand() *cobra.Command {
 	return cmd
 }
 
-// WO-27: server start requires credentials unless auth is disabled
+// WO-22: runs the HTTP server over the event store
 func runServe(
 	ctx context.Context,
 	out io.Writer,
@@ -171,7 +171,7 @@ func loadWorkOrderBridgeFromEnv(authDisabled bool) (runtime.WorkOrderBridge, err
 	return runtime.NewWorkledgerHTTPBridge(baseURL, apiKey)
 }
 
-// WO-27: credentials come from a file or environment, never a default
+// WO-27: loads runtime credentials; two configured sources are refused
 func loadKeyStore(tokensFile string, authDisabled bool) (*runtime.KeyStore, error) {
 	envTokensJSON := os.Getenv("HIVEBUS_TOKENS_JSON")
 	envTokensFile := os.Getenv("HIVEBUS_TOKENS_FILE")

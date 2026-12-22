@@ -464,7 +464,7 @@ func (s *Store) CompleteLease(
 	return lease, nil
 }
 
-// WO-25: a lease holder streams ordered partial output
+// WO-25@v3: a lease holder streams ordered partial output
 func (s *Store) AppendLeaseResultPart(
 	ctx context.Context,
 	leaseID string,

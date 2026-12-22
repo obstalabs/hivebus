@@ -86,7 +86,7 @@ func VerifyEnvelope(envelope Envelope, publicKey ed25519.PublicKey) error {
 	return nil
 }
 
-// WO-87: verification needs the scheme and a signature
+// WO-87: a signed envelope must name the ed25519 scheme
 func validateEd25519Envelope(envelope Envelope) error {
 	if strings.TrimSpace(envelope.Security.Scheme) != SecuritySchemeEd25519 {
 		return fmt.Errorf("security.scheme must be %q", SecuritySchemeEd25519)

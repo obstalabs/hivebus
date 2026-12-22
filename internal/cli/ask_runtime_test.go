@@ -237,7 +237,7 @@ func newRuntimeAskHandler(t *testing.T) http.Handler {
 	return runtime.NewHandler(st, artifacts, keys)
 }
 
-// WO-108: registers a session on that server
+// WO-96: registers a session on that server
 func registerRuntimeAskSession(t *testing.T, client askHTTPDoer, baseURL, workerToken, sessionID, participantID string) {
 	t.Helper()
 
@@ -290,7 +290,7 @@ type runtimeAnswerer struct {
 // startRuntimeAnswerer runs a minimal real warm agent: poll the answerer inbox
 // over the real handler, and for each signed query reply with one signed answer
 // sent back to the asker through the real /send path.
-// WO-108: a minimal answering agent against the real handler
+// WO-96: a minimal answering agent against the real handler
 func startRuntimeAnswerer(t *testing.T, client askHTTPDoer, baseURL string, cfg runtimeAnswererConfig) *runtimeAnswerer {
 	t.Helper()
 
@@ -338,7 +338,7 @@ func startRuntimeAnswerer(t *testing.T, client askHTTPDoer, baseURL string, cfg 
 	}
 }
 
-// WO-108: reads the answerer's inbox
+// WO-96: reads the answerer's inbox
 func pollRuntimeInbox(t *testing.T, client askHTTPDoer, baseURL, workerToken, sessionID string) []store.AgentMessageRecord {
 	t.Helper()
 
@@ -366,7 +366,7 @@ func pollRuntimeInbox(t *testing.T, client askHTTPDoer, baseURL, workerToken, se
 	return inbox.Messages
 }
 
-// WO-108: signs and sends one reply
+// WO-96: signs and sends one reply
 func sendRuntimeAnswer(t *testing.T, client askHTTPDoer, baseURL string, cfg runtimeAnswererConfig, query model.Envelope) {
 	t.Helper()
 

@@ -240,7 +240,7 @@ func validateFinalizedDiagnosisPayload(envelope model.Envelope) error {
 // WO-65/WO-67/WO-69: the work-order receipt must point back at this
 // exact thread and name the canonical Workledger WO before recovery can treat
 // it as authoritative.
-// WO-75: a finalized receipt must bind to its diagnosis
+// WO-65: a finalized receipt must name its tracker, work order and thread
 func validateFinalizedWorkOrderPayload(threadID string, envelope model.Envelope) error {
 	var payload promotedWorkOrderPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {

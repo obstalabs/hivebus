@@ -21,7 +21,7 @@ type leaseCompleteRequest struct {
 	ResultEnvelope model.Envelope `json:"result_envelope"`
 }
 
-// WO-25: carries one piece of partial output
+// WO-25@v3: carries one piece of partial output
 type leasePartialRequest struct {
 	WorkerID       string         `json:"worker_id"`
 	ResultEnvelope model.Envelope `json:"result_envelope"`
@@ -107,7 +107,7 @@ func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// WO-25: streams progress from the lease holder
+// WO-25@v3: streams progress from the lease holder
 func (s *server) handleLeasePartial(w http.ResponseWriter, r *http.Request) {
 	var request leasePartialRequest
 	if err := decodeJSON(r.Body, &request); err != nil {

@@ -806,7 +806,7 @@ func diagnosisEnvelope(
 	return diagnosisEnvelopeWithID(t, threadID, diagnosis, "msg_diagnosis", "idem_diagnosis", at)
 }
 
-// WO-44: a diagnosis envelope with a chosen message id
+// WO-70: an ordinary diagnosis fixture is not passed by default
 func diagnosisEnvelopeWithID(
 	t *testing.T,
 	threadID string,

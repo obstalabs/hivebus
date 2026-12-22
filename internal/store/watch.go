@@ -11,7 +11,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-25: one replayable thread event with its sequence
+// WO-25@v3: one replayable thread event with its sequence
 type ThreadEvent struct {
 	Sequence     int64           `json:"sequence"`
 	ThreadID     string          `json:"thread_id"`
@@ -23,7 +23,7 @@ type ThreadEvent struct {
 	LeaseReceipt *LeaseReceipt   `json:"lease_receipt,omitempty"`
 }
 
-// WO-25: watchers resume after a sequence and get events in order
+// WO-25@v3: watchers resume after a sequence and get events in order
 func (s *Store) ListThreadEvents(
 	ctx context.Context,
 	threadID string,

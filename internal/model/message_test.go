@@ -839,7 +839,7 @@ func TestValidateTaskResultFinalAcceptsMatchingRequest(t *testing.T) {
 	}
 }
 
-// WO-25: matching partial output passes
+// WO-25@v3: matching partial output passes
 func TestValidateTaskResultPartAcceptsMatchingRequest(t *testing.T) {
 	t.Helper()
 
@@ -884,7 +884,7 @@ func TestValidateTaskResultPartAcceptsMatchingRequest(t *testing.T) {
 	}
 }
 
-// WO-25: partial output for another task is invalid
+// WO-25@v3: partial output for another task is invalid
 func TestValidateTaskResultPartRejectsWrongReplyTarget(t *testing.T) {
 	t.Helper()
 

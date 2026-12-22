@@ -412,7 +412,7 @@ func validatePromoteThreadRequest(request promoteThreadRequest) error {
 	return nil
 }
 
-// WO-2: the verified diagnosis as a thread message
+// WO-2: the submitted diagnosis as a thread message
 func buildDiagnosisEnvelope(
 	threadID string,
 	request promoteThreadRequest,

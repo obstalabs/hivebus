@@ -436,7 +436,7 @@ func TestFinalizePromotionRejectsUnverifiedPassedEnvelope(t *testing.T) {
 	}
 }
 
-// WO-75: a broken diagnosis keeps the attempt pending
+// WO-65: a broken diagnosis keeps the attempt pending
 func TestFinalizePromotionRejectsInvalidDiagnosisPayload(t *testing.T) {
 	t.Helper()
 
@@ -506,7 +506,7 @@ func TestFinalizePromotionRejectsBlankEvidenceDiagnosisPayload(t *testing.T) {
 	requireRejectedFinalizeKeepsPending(t, st, thread.ThreadID, err)
 }
 
-// WO-75: the diagnosis payload itself must be verified
+// WO-65: the diagnosis payload itself must be verified
 func TestFinalizePromotionRejectsUnverifiedDiagnosisPayload(t *testing.T) {
 	t.Helper()
 
@@ -541,7 +541,7 @@ func TestFinalizePromotionRejectsUnverifiedDiagnosisPayload(t *testing.T) {
 	requireRejectedFinalizeKeepsPending(t, st, thread.ThreadID, err)
 }
 
-// WO-75: a receipt must say which system tracks the work
+// WO-65: a receipt must say which system tracks the work
 func TestFinalizePromotionRejectsWorkOrderWithoutTrackingSystem(t *testing.T) {
 	t.Helper()
 
@@ -651,7 +651,7 @@ func TestFinalizePromotionRejectsWorkOrderWithoutCanonicalWorkledgerFields(t *te
 	}
 }
 
-// WO-75: a receipt from another thread is refused
+// WO-65: a receipt from another thread is refused
 func TestFinalizePromotionRejectsMismatchedWorkOrderSourceThread(t *testing.T) {
 	t.Helper()
 
@@ -734,7 +734,7 @@ func openTestStore(t *testing.T) *Store {
 	return st
 }
 
-// WO-75: sets up one pending attempt to finalize
+// WO-65: sets up one pending attempt to finalize
 func recordPendingPromotionForFinalizeTest(
 	t *testing.T,
 	st *Store,
@@ -759,7 +759,7 @@ func recordPendingPromotionForFinalizeTest(
 	return record
 }
 
-// WO-75: a refused finalize must leave the attempt pending
+// WO-65: a refused finalize must leave the attempt pending
 func requireRejectedFinalizeKeepsPending(t *testing.T, st *Store, threadID string, err error) {
 	t.Helper()
 
