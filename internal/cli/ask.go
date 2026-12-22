@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-84: ask defaults, limits and result labels
 const (
 	defaultAskFrom         = "hivebus/asker"
 	defaultAskQuestionType = "direct"
@@ -61,6 +62,7 @@ var (
 	askDeferredFollowups = []string{"broadcast-query", "offband-query", "answer-caching"}
 )
 
+// WO-84: the settings of one ask
 type askOptions struct {
 	from               string
 	to                 string
@@ -100,6 +102,7 @@ type askExchange struct {
 
 // observationVerification reports how far the asker's observation-context check got,
 // so a weaker verify level is named in output rather than silently accepted (WO-123).
+// WO-123: records which checks an answer actually passed
 type observationVerification struct {
 	BindingLevel string // askBindingLevel*: empty for non-repo_status asks.
 	RemoteCheck  string // askRemoteCheck*: empty for non-repo_status asks.
@@ -126,6 +129,7 @@ type askHTTPDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
+// WO-94: the server calls a live ask makes
 type askLiveTransport struct {
 	baseURL       string
 	operatorToken string
@@ -156,12 +160,14 @@ type askSendAgentMessageRequest struct {
 	Body                string `json:"body"`
 }
 
+// WO-94: the send reply as the server shapes it
 type askSendAgentMessageResponse struct {
 	Status  string          `json:"status"`
 	Message json.RawMessage `json:"message"` // WO-99: runtime returns an object-valued AgentMessage.
 	Receipt json.RawMessage `json:"receipt,omitempty"`
 }
 
+// WO-84: asks another agent a signed, read-only question
 func newAskCommand() *cobra.Command {
 	options := askOptions{
 		from:         defaultAskFrom,
@@ -325,6 +331,7 @@ func buildAskExchange(options askOptions, question string, sentAt time.Time, ran
 	}, nil
 }
 
+// WO-94: sends a query to a server and reports what verifiably came back
 func buildLiveAskExchange(
 	options askOptions,
 	question string,
@@ -680,6 +687,7 @@ func (transport askLiveTransport) sendQuery(
 	return sendResponse, nil
 }
 
+// WO-94: polls until a verifiable answer or the timeout
 func (transport askLiveTransport) awaitAnswer(
 	query model.Envelope,
 	answerPublicKey ed25519.PublicKey,
@@ -835,6 +843,7 @@ func validateLiveAskAnswerForRepo(
 	return validateLiveAskRepoStatusObservation(query, answer, now, addressedRepoPath, expectRemote)
 }
 
+// WO-119: an answer must be bound to the repository it describes
 func validateLiveAskRepoStatusObservation(
 	query model.Envelope,
 	answer model.Envelope,
@@ -929,6 +938,7 @@ func validateLiveAskRepoStatusObservation(
 // verifyRepoStatusRemote anchors the signed remote against an operator-asserted or
 // locally-derived expectation (WO-123). A mismatch is a distinct observation-context
 // error; an absent expectation is reported as unavailable, never silently matched.
+// WO-123: a different remote URL means a different repository
 func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) (string, error) {
 	expected := strings.TrimSpace(expectRemote)
 	explicit := expected != ""
@@ -953,6 +963,7 @@ func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) 
 // addressedRepoOrigin derives the addressed repo's origin URL from a local clone, so a
 // same-machine asker gets a remote anchor without an explicit flag (WO-123). A repo with
 // no origin (or no local clone) returns an error, surfaced upstream as unavailable.
+// WO-123: reads the local origin URL to compare against
 func addressedRepoOrigin(ctx context.Context, repoPath string) (string, error) {
 	origin, err := runGitCommand(ctx, repoPath, "remote", "get-url", "origin")
 	if err != nil {
@@ -969,6 +980,7 @@ func addressedRepoOrigin(ctx context.Context, repoPath string) (string, error) {
 // normalizeRemoteURL reduces common git remote URL spellings of the same repo to a shared
 // host/path form for comparison (WO-123). It is deliberately structural only: it equates
 // scheme and suffix variants but never folds case or merges genuinely distinct hosts/orgs.
+// WO-123: different spellings of one remote compare equal
 func normalizeRemoteURL(raw string) string {
 	value := strings.TrimSpace(raw)
 	if value == "" {
@@ -1017,6 +1029,7 @@ func canonicalPathForCompare(path string) string {
 	return canonical
 }
 
+// WO-102: an answer must come from the asked agent, back to the asker
 func validateLiveAskAnswerRoute(query model.Envelope, answer model.Envelope) error {
 	target, err := liveAskQueryTarget(query)
 	if err != nil {

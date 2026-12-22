@@ -14,6 +14,7 @@ import (
 // WO-1: an envelope states its intent
 type MessageType string
 
+// WO-1: every message type the protocol accepts
 const (
 	MessageTypeTaskRequest            MessageType = "task.request"
 	MessageTypeTaskAccepted           MessageType = "task.accepted"
@@ -60,6 +61,7 @@ const (
 // WO-82: in-band or off-band delivery
 type Visibility string
 
+// WO-82: the visibility values
 const (
 	// WO-82: orthogonal routing field values are signed envelope data, not delivery behavior.
 	VisibilityInband  Visibility = "inband"
@@ -70,6 +72,7 @@ const (
 // WO-82: one recipient or a broadcast
 type Scope string
 
+// WO-82: the scope values
 const (
 	// WO-82: direction is derived from route composition, so scope stays independent.
 	ScopeTargeted  Scope = "targeted"
@@ -80,6 +83,7 @@ const (
 // WO-82: where replies are expected to go
 type ReplyPolicy string
 
+// WO-82: the reply policy values
 const (
 	// WO-82: named message modes emerge from these reply fields instead of a direction enum.
 	ReplyPolicyNone          ReplyPolicy = "none"
@@ -92,6 +96,7 @@ const (
 // WO-82: how replies to a broadcast are gathered
 type CollectionPolicy string
 
+// WO-82: the collection policy values
 const (
 	// WO-82: collector semantics are described in the schema but delivered by later routing WOs.
 	CollectionPolicyNone            CollectionPolicy = "none"
@@ -172,6 +177,7 @@ var validCollectionPolicies = []CollectionPolicy{
 }
 
 // Trace captures provenance for audit and replay.
+// WO-1: correlation and verification state carried by an envelope
 type Trace struct {
 	CorrelationID   string          `json:"correlation_id"`
 	SpanID          string          `json:"span_id,omitempty"`
@@ -202,6 +208,7 @@ type Security struct {
 }
 
 // Envelope is the machine-native message unit that moves through the bus.
+// WO-1: the one message shape every transport carries
 type Envelope struct {
 	MessageID        string           `json:"message_id"`
 	ThreadID         string           `json:"thread_id"`
@@ -334,6 +341,7 @@ func (e Envelope) validateBase() error {
 	return nil
 }
 
+// WO-82: routing fields must not contradict each other
 func (e Envelope) validateRouting(requireOffbandSignature bool) error {
 	if e.Visibility != "" && !slices.Contains(validVisibilities, e.Visibility) {
 		return fmt.Errorf("unsupported visibility %q", e.Visibility)

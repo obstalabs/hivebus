@@ -134,6 +134,7 @@ func TestAgentMessagingLifecycleOverHTTP(t *testing.T) {
 	}
 }
 
+// WO-97: the server accepts the body a live ask sends
 func TestAgentMessagingAcceptsSignedAskQueryBodyOverHTTP(t *testing.T) {
 	t.Helper()
 
@@ -399,6 +400,7 @@ func mustSendAgentMessage(
 	}
 }
 
+// WO-97: a signed query like the one live ask sends
 func mustSignedAgentAskEnvelope(t *testing.T) model.Envelope {
 	t.Helper()
 

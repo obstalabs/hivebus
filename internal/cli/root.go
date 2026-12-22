@@ -13,6 +13,7 @@ var (
 )
 
 // NewRootCommand builds the hivebus CLI.
+// WO-1: assembles the command tree
 func NewRootCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "hivebus",

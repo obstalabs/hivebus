@@ -145,6 +145,7 @@ func TestEnvelopeValidateAcceptsLegacyEnvelopeWithoutRoutingFields(t *testing.T)
 	}
 }
 
+// WO-82: contradictory routing is refused
 func TestEnvelopeValidateRejectsIncoherentRouting(t *testing.T) {
 	t.Helper()
 

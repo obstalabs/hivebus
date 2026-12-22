@@ -22,6 +22,7 @@ var (
 	ErrAgentMessageWrongQueue = errors.New("agent message does not belong to the requesting session")
 )
 
+// WO-20: a registered agent session and its lease
 type AgentSession struct {
 	AgentID           string                   `json:"agent_id"`
 	InstallationID    string                   `json:"installation_id"`
@@ -50,6 +51,7 @@ type AgentMessageInput struct {
 	TTL                 time.Duration
 }
 
+// WO-20: one directed message and its current state
 type AgentMessage struct {
 	MessageID             string                     `json:"message_id"`
 	SenderSessionID       string                     `json:"sender_session_id"`

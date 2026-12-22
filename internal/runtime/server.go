@@ -38,6 +38,7 @@ func NewHandler(st *store.Store, artifacts *artifact.Store, keys *KeyStore) http
 	return NewHandlerWithOptions(st, artifacts, keys, HandlerOptions{})
 }
 
+// WO-2: wires every route, with role guards on the API
 func NewHandlerWithOptions(
 	st *store.Store,
 	artifacts *artifact.Store,

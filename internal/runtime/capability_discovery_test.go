@@ -94,6 +94,7 @@ func TestCapabilityDiscoveryEndpointsAndTrustedRouting(t *testing.T) {
 	}
 }
 
+// WO-35: records enough completions to observe a capability
 func seedObservedCapability(
 	t *testing.T,
 	st *store.Store,

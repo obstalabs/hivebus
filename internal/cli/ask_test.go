@@ -1909,6 +1909,7 @@ func mustAskPrivateKey(t *testing.T, seedByte byte) ed25519.PrivateKey {
 	return privateKey
 }
 
+// WO-105: a signed query addressed by recipient field
 func signTargetedLiveAskQuery(
 	t *testing.T,
 	from string,

@@ -36,6 +36,7 @@ type Store struct {
 	db *sql.DB
 }
 
+// WO-22: a thread as replayed from its events
 type ThreadSnapshot struct {
 	Thread            model.Thread             `json:"thread"`
 	Envelopes         []model.Envelope         `json:"envelopes"`
@@ -122,6 +123,7 @@ func (s *Store) AppendThread(ctx context.Context, thread model.Thread) (ThreadSn
 	return ThreadSnapshot{Thread: thread}, nil
 }
 
+// WO-22: validates and appends one message to a thread
 func (s *Store) AppendEnvelope(ctx context.Context, envelope model.Envelope) error {
 	if err := envelope.Validate(); err != nil {
 		return err

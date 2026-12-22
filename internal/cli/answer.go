@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-95: answer loop timings and size limits, kept small and bounded
 const (
 	defaultAnswerPollInterval      = 500 * time.Millisecond
 	defaultAnswerHeartbeatInterval = 15 * time.Second
@@ -44,6 +45,7 @@ var (
 	answerHTTPClient   askHTTPDoer = http.DefaultClient
 )
 
+// WO-95: the settings of one answerer run
 type answerOptions struct {
 	agentID           string
 	serverURL         string
@@ -133,6 +135,7 @@ type repoStatusRequest struct {
 	WorkOrder string
 }
 
+// WO-95: repository facts an answer may report
 type repoStatusFacts struct {
 	AgentID           string `json:"agent_id"`
 	Project           string `json:"project"`
@@ -151,6 +154,7 @@ type repoStatusFacts struct {
 	WorkOrder         string `json:"wo,omitempty"`
 }
 
+// WO-95: the signed body of a repository status answer
 type repoStatusAnswerPayload struct {
 	QuestionType      string `json:"question_type"`
 	ReadOnly          bool   `json:"read_only"`
@@ -215,6 +219,7 @@ type gitRepoStatusResolver struct {
 	runGit func(context.Context, string, ...string) (string, error)
 }
 
+// WO-95: runs a warm agent that answers read-only queries
 func newAnswerCommand() *cobra.Command {
 	options := answerOptions{
 		pollInterval:      defaultAnswerPollInterval,
@@ -274,6 +279,7 @@ type answerRuntimeDeps struct {
 	now    func() time.Time
 }
 
+// WO-95: validates flags, prepares the key and starts the answer loop
 func runAnswer(
 	ctx context.Context,
 	out io.Writer,
@@ -400,6 +406,7 @@ func (runner *answerRunner) heartbeat(ctx context.Context) error {
 	return runner.transport.HeartbeatSession(ctx, runner.sessionPayload())
 }
 
+// WO-95: what the answerer announces about itself when it registers
 func (runner *answerRunner) sessionPayload() model.AgentSessionPayload {
 	leaseExpiresAt := runner.clock()().Add(runner.options.leaseDuration).UTC()
 	return model.AgentSessionPayload{
@@ -431,6 +438,7 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	return nil
 }
 
+// WO-95: answers only verified queries addressed to this agent
 func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgentMessageRecord) error {
 	recordID := strings.TrimSpace(record.Message.MessageID)
 	var query model.Envelope
@@ -1145,6 +1153,7 @@ func gitDirDeviceInode(path string) (uint64, uint64) {
 	return fileInfoDeviceInode(info)
 }
 
+// WO-119: reads device and inode where the platform offers them
 func fileInfoDeviceInode(info os.FileInfo) (uint64, uint64) {
 	if info == nil || info.Sys() == nil {
 		return 0, 0

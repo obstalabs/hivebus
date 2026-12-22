@@ -670,6 +670,7 @@ func appendLegacyPromotedPairForWO61Test(
 	return legacyDiagnosis, legacyPromotion
 }
 
+// WO-61: stores broken passed data that recovery must survive
 func appendPoisonedPassedPromotionEnvelopeForWO61Test(
 	t *testing.T,
 	st *Store,
@@ -703,6 +704,7 @@ func appendTestEnvelope(t *testing.T, st *Store, envelope model.Envelope) {
 	}
 }
 
+// WO-71: fixtures and the negative guard share one append path
 func appendTestEnvelopeForTest(t *testing.T, st *Store, envelope model.Envelope) error {
 	t.Helper()
 
@@ -731,6 +733,7 @@ func validateOrdinaryTestEnvelope(envelope model.Envelope) error {
 	return nil
 }
 
+// WO-66: only legacy fixtures bypass the guarded append
 func appendLegacyPromotionEnvelopeForTest(t *testing.T, st *Store, envelope model.Envelope) error {
 	t.Helper()
 
@@ -750,6 +753,7 @@ func appendLegacyPromotionEnvelopeForTest(t *testing.T, st *Store, envelope mode
 	return tx.Commit()
 }
 
+// WO-66: seeds passed truth through finalization, as production does
 func appendAuthoritativePromotionPairForTest(
 	t *testing.T,
 	st *Store,
@@ -802,6 +806,7 @@ func diagnosisEnvelope(
 	return diagnosisEnvelopeWithID(t, threadID, diagnosis, "msg_diagnosis", "idem_diagnosis", at)
 }
 
+// WO-44: a diagnosis envelope with a chosen message id
 func diagnosisEnvelopeWithID(
 	t *testing.T,
 	threadID string,
@@ -848,6 +853,7 @@ func passedDiagnosisEnvelopeForFinalizeTest(
 	return passedDiagnosisEnvelopeWithIDForFinalizeTest(t, threadID, diagnosis, "msg_diagnosis", "idem_diagnosis", at)
 }
 
+// WO-70: passed state is made only by this explicitly named helper
 func passedDiagnosisEnvelopeWithIDForFinalizeTest(
 	t *testing.T,
 	threadID string,

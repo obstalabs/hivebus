@@ -12,6 +12,7 @@
 - Pin the Trivy scan action to the commit of release v0.36.0 (hivebus/WO-221)
 - Take the Go version for release builds from `go.mod` (hivebus/WO-222)
 - Name the work order behind each declaration in comments; no code changes (hivebus/WO-218)
+- Lead each already-cited declaration with its work order; no code changes (hivebus/WO-218)
 
 ### Fixed
 

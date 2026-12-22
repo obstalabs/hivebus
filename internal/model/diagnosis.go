@@ -38,6 +38,7 @@ type Diagnosis struct {
 }
 
 // Validate keeps speculation out of WO creation by forcing structured evidence.
+// WO-1: work needs a complete, evidence-backed diagnosis
 func (d Diagnosis) Validate() error {
 	switch {
 	case strings.TrimSpace(d.Problem) == "":

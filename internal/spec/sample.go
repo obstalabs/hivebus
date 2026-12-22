@@ -28,6 +28,7 @@ type CapabilityLifecycleSample struct {
 }
 
 // NeuroRouterRunSample demonstrates nr.run.* receipts on a Hivebus thread. // WO-47
+// WO-47: a worked example of run receipts in one thread
 type NeuroRouterRunSample struct {
 	Thread       model.Thread     `json:"thread"`         // WO-47: source thread that receives run receipts
 	WorkOrderRef string           `json:"work_order_ref"` // WO-47: canonical Workledger WO reference
@@ -515,6 +516,7 @@ func SampleCapabilityLifecycle() CapabilityLifecycleSample {
 }
 
 // SampleNeuroRouterRunLifecycle returns deterministic nr.run.* receipt envelopes. // WO-47
+// WO-47: one governed run, from start to completion, as fixed events
 func SampleNeuroRouterRunLifecycle() NeuroRouterRunSample {
 	baseTime := time.Date(2026, 5, 16, 12, 0, 0, 0, time.UTC)
 	threadID := "thr_nr_governed_run"

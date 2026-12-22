@@ -64,6 +64,7 @@ var validDeliveryReceiptStates = []DeliveryReceiptState{
 
 // AgentSessionPayload declares how Hivebus reaches an edge agent by stable
 // participant identity rather than callback URLs or host IPs.
+// WO-9: what an agent states when it registers or heartbeats
 type AgentSessionPayload struct {
 	AgentID           string             `json:"agent_id"`
 	InstallationID    string             `json:"installation_id"`

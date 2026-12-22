@@ -6,6 +6,7 @@ import (
 )
 
 // Document is the compact machine contract for the v0 protocol.
+// WO-1: the published shape of the protocol contract
 type Document struct {
 	Name                   string                         `json:"name"`
 	Version                string                         `json:"version"`
@@ -92,6 +93,7 @@ type RecoveryCapsuleContract struct {
 }
 
 // NeuroRouterRunContract documents the typed receipt surface for governed NR runs. // WO-47
+// WO-47: publishes what run receipts may and may not carry
 type NeuroRouterRunContract struct {
 	MessageTypes     []model.MessageType `json:"message_types"`     // WO-47: supported nr.run.* envelope types
 	RequiredRefs     []string            `json:"required_refs"`     // WO-47: stable references that anchor receipts

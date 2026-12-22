@@ -20,6 +20,7 @@ const (
 
 // PromotionPendingRecord keeps failed or in-flight promotion attempts in a
 // non-authoritative lane so recovery cannot treat them as verified state.
+// WO-54: a promotion attempt that is not yet truth
 type PromotionPendingRecord struct {
 	PendingMessageID string                `json:"pending_message_id"`       // WO-54: separate pending namespace for promotion attempts
 	Envelope         model.Envelope        `json:"envelope"`                 // WO-54: candidate promotion envelope kept out of the verified lane
@@ -48,6 +49,7 @@ func (r PromotionPendingRecord) Validate() error {
 	return nil
 }
 
+// WO-54: marks a pending attempt as settled
 type promotionPendingResolution struct {
 	PendingMessageID string    `json:"pending_message_id"` // WO-54: resolves the pending lane after verified envelopes are written
 	UpdatedAt        time.Time `json:"updated_at"`         // WO-54: resolution timestamp for replay
@@ -238,6 +240,7 @@ func validateFinalizedDiagnosisPayload(envelope model.Envelope) error {
 // WO-65/WO-67/WO-69: the work-order receipt must point back at this
 // exact thread and name the canonical Workledger WO before recovery can treat
 // it as authoritative.
+// WO-75: a finalized receipt must bind to its diagnosis
 func validateFinalizedWorkOrderPayload(threadID string, envelope model.Envelope) error {
 	var payload promotedWorkOrderPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {

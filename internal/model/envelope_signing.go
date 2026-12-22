@@ -14,6 +14,7 @@ import (
 const SecuritySchemeEd25519 = "ed25519"
 
 // CanonicalEnvelopeBytes returns the deterministic WO-87 signing payload for an envelope.
+// WO-87: signing and checking must use identical bytes
 func CanonicalEnvelopeBytes(envelope Envelope) ([]byte, error) {
 	unsigned := envelope
 	unsigned.Security.Signature = ""
@@ -22,6 +23,7 @@ func CanonicalEnvelopeBytes(envelope Envelope) ([]byte, error) {
 }
 
 // SignEnvelope signs an envelope using the ed25519 transport signature scheme.
+// WO-87: signs a valid envelope with ed25519
 func SignEnvelope(envelope Envelope, privateKey ed25519.PrivateKey) (Envelope, error) {
 	if len(privateKey) != ed25519.PrivateKeySize {
 		return Envelope{}, fmt.Errorf("ed25519 private key must be %d bytes", ed25519.PrivateKeySize)

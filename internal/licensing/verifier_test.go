@@ -275,6 +275,7 @@ func differentBase64URLChar(current byte) string {
 	return "A"
 }
 
+// WO-106: alters signature bytes so the tamper test always fails to verify
 func tamperLicenseSignature(t *testing.T, key string) string {
 	t.Helper()
 

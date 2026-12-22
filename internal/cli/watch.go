@@ -20,6 +20,7 @@ type watchHTTPDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
+// WO-25: follows one thread's events live
 func newWatchCommand() *cobra.Command {
 	var addr string
 	var token string
@@ -57,6 +58,7 @@ func runWatch(
 	return runWatchWithClient(ctx, out, &http.Client{}, addr, threadID, token, lastEventID)
 }
 
+// WO-113: watching takes its HTTP client as an argument, so tests can inject
 func runWatchWithClient(
 	ctx context.Context,
 	out io.Writer,
