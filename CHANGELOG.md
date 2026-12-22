@@ -2,13 +2,16 @@
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-22
+
 ### Changed
 
+- Cite the work order behind every changelog entry (hivebus/WO-215)
 - Check the changelog format in the test suite, and publish a release only after
   tests, vet and lint pass, with its changelog section as the notes (hivebus/WO-216)
 - Pin the Trivy scan action to the commit of release v0.36.0 (hivebus/WO-221)
 - Take the Go version for release builds from `go.mod` (hivebus/WO-222)
-- Name the work order behind each declaration in comments; no code changes. Packages: internal/store, internal/runtime, internal/cli, internal/model, internal/licensing, internal/spec, internal/policy, internal/artifact, internal/work, cmd/hivebus (hivebus/WO-218)
+- Name the work order behind each declaration in comments; no code changes (hivebus/WO-218)
 
 ### Fixed
 
