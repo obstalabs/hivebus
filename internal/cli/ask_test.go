@@ -1826,8 +1826,12 @@ func buildDeterministicAskExchange(t *testing.T) askExchange {
 	return exchange
 }
 
+// WO-201: keep ask runtime tests deterministic and isolated from host git config.
 func withDeterministicAskRuntime(t *testing.T) {
 	t.Helper()
+
+	// WO-201: isolate git config env vars before ask helpers invoke git subprocesses.
+	isolateGitTestProcessEnv(t)
 
 	oldNow := askNow
 	oldRandomReader := askRandomReader
