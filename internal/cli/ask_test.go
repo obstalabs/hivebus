@@ -125,7 +125,7 @@ func TestBuildFixtureAnswerRejectsUnsignedAndTamperedQuery(t *testing.T) {
 	}
 }
 
-// WO-94: live ask accepts only a verified reply
+// WO-94: live ask sends a signed query and verifies the reply
 func TestAskCommandPostsSignedQueryAndVerifiesLiveAnswer(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -1373,7 +1373,7 @@ func TestValidateLiveAskAnswerRejectsRepoStatusGitDirDrift(t *testing.T) {
 	}
 }
 
-// WO-119: an observation of another state is refused
+// WO-119: a stale repository observation is refused
 func TestValidateLiveAskAnswerRejectsStaleRepoStatusObservation(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")

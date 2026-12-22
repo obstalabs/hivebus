@@ -14,6 +14,7 @@
 - Name the work order behind each declaration in comments; no code changes (hivebus/WO-218)
 - Lead each already-cited declaration with its work order; no code changes (hivebus/WO-218)
 - Correct work order citations found by review; no code changes (hivebus/WO-218)
+- Narrow citation comments to what the code does; no code changes (hivebus/WO-218)
 - Narrow citation comments to what the code does; comments only (hivebus/WO-218)
 
 ### Fixed
