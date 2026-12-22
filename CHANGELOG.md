@@ -6,6 +6,7 @@
 
 - Check the changelog format in the test suite, and publish a release only after
   tests, vet and lint pass, with its changelog section as the notes (hivebus/WO-216)
+- Pin the Trivy scan action to the commit of release v0.36.0 (hivebus/WO-221)
 
 ## [0.3.3] - 2026-12-22
 
