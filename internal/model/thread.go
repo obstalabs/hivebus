@@ -9,8 +9,10 @@ import (
 )
 
 // Tier represents the commercial policy surface for a tenant.
+// WO-1: the edition a tenant runs
 type Tier string
 
+// WO-1: the edition names
 const (
 	TierFree       Tier = "free"
 	TierPro        Tier = "pro"
@@ -18,6 +20,7 @@ const (
 	TierEnterprise Tier = "enterprise"
 )
 
+// WO-1: validation accepts only listed editions
 var validTiers = []Tier{
 	TierFree,
 	TierPro,
@@ -26,8 +29,10 @@ var validTiers = []Tier{
 }
 
 // ThreadStatus describes where an intake/investigation thread sits in the workflow.
+// WO-1: where a thread is in the workflow
 type ThreadStatus string
 
+// WO-1: the workflow states
 const (
 	ThreadStatusReported      ThreadStatus = "reported"
 	ThreadStatusCollecting    ThreadStatus = "collecting"
@@ -39,6 +44,7 @@ const (
 	ThreadStatusCancelled     ThreadStatus = "cancelled"
 )
 
+// WO-1: validation accepts only listed states
 var validThreadStatuses = []ThreadStatus{
 	ThreadStatusReported,
 	ThreadStatusCollecting,
@@ -50,6 +56,7 @@ var validThreadStatuses = []ThreadStatus{
 	ThreadStatusCancelled,
 }
 
+// WO-1: the only moves a thread may make
 var allowedTransitions = map[ThreadStatus][]ThreadStatus{
 	ThreadStatusReported: {
 		ThreadStatusCollecting,
@@ -82,6 +89,7 @@ var allowedTransitions = map[ThreadStatus][]ThreadStatus{
 }
 
 // Thread groups messages, evidence, and lifecycle around a single user story.
+// WO-1: messages, evidence and lifecycle of one story
 type Thread struct {
 	ThreadID     string        `json:"thread_id"`
 	Title        string        `json:"title"`
@@ -95,6 +103,7 @@ type Thread struct {
 	UpdatedAt    time.Time     `json:"updated_at"`
 }
 
+// WO-26: the question currently blocking a task
 type PendingClarification struct {
 	TaskMessageID string    `json:"task_message_id"`
 	TaskRequest   Envelope  `json:"task_request"`
@@ -104,6 +113,7 @@ type PendingClarification struct {
 }
 
 // Validate applies the non-negotiable structural guarantees for a thread.
+// WO-1: the structural guarantees every thread keeps
 func (t Thread) Validate() error {
 	switch {
 	case strings.TrimSpace(t.ThreadID) == "":
@@ -155,6 +165,7 @@ func (t Thread) Validate() error {
 }
 
 // Transition moves the thread between allowed states and updates UpdatedAt.
+// WO-1: refuses moves the workflow does not allow
 func (t *Thread) Transition(next ThreadStatus, at time.Time) error {
 	if err := t.Validate(); err != nil {
 		return err
@@ -188,6 +199,7 @@ func (t *Thread) Transition(next ThreadStatus, at time.Time) error {
 	return nil
 }
 
+// WO-26: derives the open question from the envelopes
 func (t Thread) PendingClarification(
 	envelopes []Envelope,
 	now time.Time,
@@ -257,6 +269,7 @@ func (t Thread) PendingClarification(
 	return pending, nil
 }
 
+// WO-26: completion checks for an open question
 func (t Thread) HasPendingClarification(
 	taskMessageID string,
 	envelopes []Envelope,

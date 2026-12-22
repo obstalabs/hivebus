@@ -8,22 +8,27 @@ import (
 	"time"
 )
 
+// WO-10: what kind of permission a message asks for
 type AuthorizationRequestClass string
 
+// WO-10: the request classes agents may use
 const (
 	AuthorizationRequestClarification AuthorizationRequestClass = "clarification"
 	AuthorizationRequestCapability    AuthorizationRequestClass = "capability"
 	AuthorizationRequestEvidence      AuthorizationRequestClass = "evidence"
 )
 
+// WO-10: validation accepts only listed classes
 var validAuthorizationRequestClasses = []AuthorizationRequestClass{
 	AuthorizationRequestClarification,
 	AuthorizationRequestCapability,
 	AuthorizationRequestEvidence,
 }
 
+// WO-10: whether a request has been decided
 type AuthorizationApprovalState string
 
+// WO-10: the approval states, stated rather than implied
 const (
 	AuthorizationNotRequired AuthorizationApprovalState = "not_required"
 	AuthorizationPending     AuthorizationApprovalState = "pending"
@@ -31,6 +36,7 @@ const (
 	AuthorizationDenied      AuthorizationApprovalState = "denied"
 )
 
+// WO-10: validation accepts only listed states
 var validAuthorizationApprovalStates = []AuthorizationApprovalState{
 	AuthorizationNotRequired,
 	AuthorizationPending,
@@ -38,8 +44,10 @@ var validAuthorizationApprovalStates = []AuthorizationApprovalState{
 	AuthorizationDenied,
 }
 
+// WO-10: why a request was refused
 type AuthorizationRefusalReason string
 
+// WO-10: refusals are machine readable
 const (
 	AuthorizationUnauthorizedSender  AuthorizationRefusalReason = "unauthorized_sender"
 	AuthorizationScopeMismatch       AuthorizationRefusalReason = "scope_mismatch"
@@ -48,6 +56,7 @@ const (
 	AuthorizationMissingApproval     AuthorizationRefusalReason = "missing_approval"
 )
 
+// WO-10: validation accepts only listed reasons
 var validAuthorizationRefusalReasons = []AuthorizationRefusalReason{
 	AuthorizationUnauthorizedSender,
 	AuthorizationScopeMismatch,
@@ -56,14 +65,17 @@ var validAuthorizationRefusalReasons = []AuthorizationRefusalReason{
 	AuthorizationMissingApproval,
 }
 
+// WO-10: how the sender belongs to the thread
 type ParticipantMembershipState string
 
+// WO-10: the recognised kinds of membership
 const (
 	ParticipantMembershipThreadParticipant  ParticipantMembershipState = "thread_participant"
 	ParticipantMembershipServiceParticipant ParticipantMembershipState = "service_participant"
 	ParticipantMembershipNonParticipant     ParticipantMembershipState = "non_participant"
 )
 
+// WO-10: validation accepts only listed memberships
 var validParticipantMembershipStates = []ParticipantMembershipState{
 	ParticipantMembershipThreadParticipant,
 	ParticipantMembershipServiceParticipant,
@@ -72,6 +84,7 @@ var validParticipantMembershipStates = []ParticipantMembershipState{
 
 // AuthorizationContext makes sender identity, membership, scope, class, expiry,
 // and approval state explicit so field agents never have to guess from prose.
+// WO-10: sender, scope, expiry and approval travel with the request
 type AuthorizationContext struct {
 	SenderParticipantID   string                     `json:"sender_participant_id"`
 	ParticipantMembership ParticipantMembershipState `json:"participant_membership"`
@@ -82,6 +95,7 @@ type AuthorizationContext struct {
 	RefusalReason         AuthorizationRefusalReason `json:"refusal_reason,omitempty"`
 }
 
+// WO-10: a context must be complete and consistent with its request
 func (c AuthorizationContext) Validate(expectedClass AuthorizationRequestClass) error {
 	switch {
 	case strings.TrimSpace(c.SenderParticipantID) == "":
@@ -127,12 +141,14 @@ func (c AuthorizationContext) Validate(expectedClass AuthorizationRequestClass) 
 	return nil
 }
 
+// WO-10: a question, its round and who may answer it
 type ClarificationRequestPayload struct {
 	Question      string               `json:"question"`
 	Round         int                  `json:"round"`
 	Authorization AuthorizationContext `json:"authorization"`
 }
 
+// WO-10: a question needs text and a valid authorization
 func (p ClarificationRequestPayload) Validate() error {
 	if strings.TrimSpace(p.Question) == "" {
 		return errors.New("question is required")

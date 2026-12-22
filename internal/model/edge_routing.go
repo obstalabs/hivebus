@@ -11,34 +11,42 @@ import (
 	"time"
 )
 
+// WO-9: how an agent can be reached
 type AgentDeliveryMode string
 
+// WO-9: edge agents need no open port
 const (
 	AgentDeliveryOutboundOnly AgentDeliveryMode = "outbound_only"
 	AgentDeliveryQueued       AgentDeliveryMode = "queued_delivery"
 )
 
+// WO-9: validation accepts only listed modes
 var validAgentDeliveryModes = []AgentDeliveryMode{
 	AgentDeliveryOutboundOnly,
 	AgentDeliveryQueued,
 }
 
+// WO-9: whether a session is reachable
 type AgentSessionStatus string
 
+// WO-9: the session states
 const (
 	AgentSessionOnline   AgentSessionStatus = "online"
 	AgentSessionOffline  AgentSessionStatus = "offline"
 	AgentSessionReplaced AgentSessionStatus = "replaced"
 )
 
+// WO-9: validation accepts only listed states
 var validAgentSessionStatuses = []AgentSessionStatus{
 	AgentSessionOnline,
 	AgentSessionOffline,
 	AgentSessionReplaced,
 }
 
+// WO-9: what became of a directed message
 type DeliveryReceiptState string
 
+// WO-9: the delivery states
 const (
 	DeliveryReceiptQueued    DeliveryReceiptState = "queued"
 	DeliveryReceiptDelivered DeliveryReceiptState = "delivered"
@@ -46,6 +54,7 @@ const (
 	DeliveryReceiptRefused   DeliveryReceiptState = "refused"
 )
 
+// WO-9: validation accepts only listed states
 var validDeliveryReceiptStates = []DeliveryReceiptState{
 	DeliveryReceiptQueued,
 	DeliveryReceiptDelivered,
@@ -70,6 +79,7 @@ type AgentSessionPayload struct {
 	ReplacesSessionID string             `json:"replaces_session_id,omitempty"`
 }
 
+// WO-9: required session fields depend on the event
 func (p AgentSessionPayload) Validate(eventType MessageType) error {
 	switch {
 	case strings.TrimSpace(p.AgentID) == "":
@@ -143,6 +153,7 @@ func (p AgentSessionPayload) Validate(eventType MessageType) error {
 
 // DeliveryReceiptPayload makes offline queueing and final delivery outcomes
 // explicit instead of inferred from missing follow-up text.
+// WO-9: offline queueing is stated, not guessed from silence
 type DeliveryReceiptPayload struct {
 	TargetParticipantID string               `json:"target_participant_id"`
 	TargetAgentID       string               `json:"target_agent_id"`
@@ -153,6 +164,7 @@ type DeliveryReceiptPayload struct {
 	Reason              string               `json:"reason,omitempty"`
 }
 
+// WO-9: a receipt must name its target and state
 func (p DeliveryReceiptPayload) Validate() error {
 	switch {
 	case strings.TrimSpace(p.TargetParticipantID) == "":
@@ -204,6 +216,7 @@ func (p DeliveryReceiptPayload) Validate() error {
 	return nil
 }
 
+// WO-9: checks the envelope and its routing payload together
 func (e Envelope) ValidateEdgeRouting() error {
 	if err := e.Validate(); err != nil {
 		return err

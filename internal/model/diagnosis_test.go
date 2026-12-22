@@ -2,6 +2,7 @@ package model
 
 import "testing"
 
+// WO-1: a complete diagnosis passes
 func TestDiagnosisValidateAcceptsVerifiedDiagnosis(t *testing.T) {
 	t.Helper()
 
@@ -19,6 +20,7 @@ func TestDiagnosisValidateAcceptsVerifiedDiagnosis(t *testing.T) {
 	}
 }
 
+// WO-1: unlisted confidence is invalid
 func TestDiagnosisValidateRejectsUnknownConfidence(t *testing.T) {
 	t.Helper()
 
@@ -35,6 +37,7 @@ func TestDiagnosisValidateRejectsUnknownConfidence(t *testing.T) {
 	}
 }
 
+// WO-68: blank ids are not evidence
 func TestDiagnosisValidateRejectsBlankEvidenceIDs(t *testing.T) {
 	t.Helper()
 
@@ -73,6 +76,7 @@ func TestDiagnosisValidateRejectsBlankEvidenceIDs(t *testing.T) {
 	}
 }
 
+// WO-1: no work from an incomplete diagnosis
 func TestDiagnosisValidateRejectsMissingRequiredFields(t *testing.T) {
 	t.Helper()
 

@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// WO-1: a complete envelope passes
 func TestEnvelopeValidateAcceptsSignedStructuredEnvelope(t *testing.T) {
 	t.Helper()
 
@@ -46,6 +47,7 @@ func TestEnvelopeValidateAcceptsSignedStructuredEnvelope(t *testing.T) {
 	}
 }
 
+// WO-82: routing fields survive encoding
 func TestEnvelopeValidateAcceptsRoutingFieldsRoundTrip(t *testing.T) {
 	t.Helper()
 
@@ -113,6 +115,7 @@ func TestEnvelopeValidateAcceptsRoutingFieldsRoundTrip(t *testing.T) {
 	}
 }
 
+// WO-82: older envelopes stay valid
 func TestEnvelopeValidateAcceptsLegacyEnvelopeWithoutRoutingFields(t *testing.T) {
 	t.Helper()
 
@@ -326,6 +329,7 @@ func TestEnvelopeValidateRejectsIncoherentRouting(t *testing.T) {
 	}
 }
 
+// WO-82: a broadcast needs no recipient list
 func TestEnvelopeValidateAcceptsBroadcastCollectWithoutLegacyRecipients(t *testing.T) {
 	t.Helper()
 
@@ -341,6 +345,7 @@ func TestEnvelopeValidateAcceptsBroadcastCollectWithoutLegacyRecipients(t *testi
 	}
 }
 
+// WO-92: each collection mode passes
 func TestEnvelopeValidateAcceptsCollectionModes(t *testing.T) {
 	t.Helper()
 
@@ -365,6 +370,7 @@ func TestEnvelopeValidateAcceptsCollectionModes(t *testing.T) {
 	}
 }
 
+// WO-92: a recipient alone is accepted
 func TestEnvelopeValidateAcceptsRecipientWithoutScope(t *testing.T) {
 	t.Helper()
 
@@ -377,6 +383,7 @@ func TestEnvelopeValidateAcceptsRecipientWithoutScope(t *testing.T) {
 	}
 }
 
+// WO-82: altering routing breaks the signature
 func TestSignEnvelopeBindsRoutingFields(t *testing.T) {
 	t.Helper()
 
@@ -471,6 +478,7 @@ func TestSignEnvelopeBindsRoutingFields(t *testing.T) {
 	}
 }
 
+// WO-1: the payload must be valid JSON
 func TestEnvelopeValidateRejectsInvalidPayload(t *testing.T) {
 	t.Helper()
 
@@ -497,6 +505,7 @@ func TestEnvelopeValidateRejectsInvalidPayload(t *testing.T) {
 	}
 }
 
+// WO-1: recipients are listed once
 func TestEnvelopeValidateRejectsDuplicateRecipients(t *testing.T) {
 	t.Helper()
 
@@ -523,6 +532,7 @@ func TestEnvelopeValidateRejectsDuplicateRecipients(t *testing.T) {
 	}
 }
 
+// WO-1: size cannot be negative
 func TestArtifactValidateRejectsNegativeSize(t *testing.T) {
 	t.Helper()
 
@@ -541,6 +551,7 @@ func TestArtifactValidateRejectsNegativeSize(t *testing.T) {
 	}
 }
 
+// WO-1: each required field is enforced
 func TestEnvelopeValidateRejectsMissingRequiredFields(t *testing.T) {
 	t.Helper()
 
@@ -617,6 +628,7 @@ func TestEnvelopeValidateRejectsMissingRequiredFields(t *testing.T) {
 	}
 }
 
+// WO-1: a deadline cannot precede sending
 func TestEnvelopeValidateRejectsDeadlineBeforeSentAt(t *testing.T) {
 	t.Helper()
 
@@ -647,6 +659,7 @@ func TestEnvelopeValidateRejectsDeadlineBeforeSentAt(t *testing.T) {
 	}
 }
 
+// WO-1: each artifact field is enforced
 func TestArtifactValidateRejectsMissingRequiredFields(t *testing.T) {
 	t.Helper()
 
@@ -668,6 +681,7 @@ func TestArtifactValidateRejectsMissingRequiredFields(t *testing.T) {
 	}
 }
 
+// WO-24: artifacts are referenced once
 func TestEnvelopeValidateRejectsDuplicateArtifactIDs(t *testing.T) {
 	t.Helper()
 
@@ -695,6 +709,7 @@ func TestEnvelopeValidateRejectsDuplicateArtifactIDs(t *testing.T) {
 	}
 }
 
+// WO-24: type detection follows standard sniffing
 func TestDefaultContentTypeUsesHTTPDetection(t *testing.T) {
 	t.Helper()
 
@@ -706,6 +721,7 @@ func TestDefaultContentTypeUsesHTTPDetection(t *testing.T) {
 	}
 }
 
+// WO-23: a claimable task passes
 func TestValidateTaskRequestAcceptsRuntimeEnvelope(t *testing.T) {
 	t.Helper()
 
@@ -732,6 +748,7 @@ func TestValidateTaskRequestAcceptsRuntimeEnvelope(t *testing.T) {
 	}
 }
 
+// WO-23: accepting another task is invalid
 func TestValidateTaskAcceptedRejectsWrongReplyTarget(t *testing.T) {
 	t.Helper()
 
@@ -776,6 +793,7 @@ func TestValidateTaskAcceptedRejectsWrongReplyTarget(t *testing.T) {
 	}
 }
 
+// WO-23: a matching result passes
 func TestValidateTaskResultFinalAcceptsMatchingRequest(t *testing.T) {
 	t.Helper()
 
@@ -820,6 +838,7 @@ func TestValidateTaskResultFinalAcceptsMatchingRequest(t *testing.T) {
 	}
 }
 
+// WO-25: matching partial output passes
 func TestValidateTaskResultPartAcceptsMatchingRequest(t *testing.T) {
 	t.Helper()
 
@@ -864,6 +883,7 @@ func TestValidateTaskResultPartAcceptsMatchingRequest(t *testing.T) {
 	}
 }
 
+// WO-25: partial output for another task is invalid
 func TestValidateTaskResultPartRejectsWrongReplyTarget(t *testing.T) {
 	t.Helper()
 
@@ -908,6 +928,7 @@ func TestValidateTaskResultPartRejectsWrongReplyTarget(t *testing.T) {
 	}
 }
 
+// WO-26: a question without a deadline is invalid
 func TestValidateClarificationRequestRequiresDeadline(t *testing.T) {
 	t.Helper()
 
@@ -952,6 +973,7 @@ func TestValidateClarificationRequestRequiresDeadline(t *testing.T) {
 	}
 }
 
+// WO-26: a matching answer passes
 func TestValidateClarificationResponseAcceptsMatchingRequest(t *testing.T) {
 	t.Helper()
 
@@ -1016,6 +1038,7 @@ func TestValidateClarificationResponseAcceptsMatchingRequest(t *testing.T) {
 	}
 }
 
+// WO-82: an envelope with routing fields for tests
 func validRoutingEnvelope() Envelope {
 	sentAt := time.Date(2026, 3, 31, 8, 0, 0, 0, time.UTC)
 

@@ -10,6 +10,7 @@ import (
 )
 
 // SecuritySchemeEd25519 identifies ed25519 signatures encoded with standard base64.
+// WO-87: the one signature scheme envelopes use
 const SecuritySchemeEd25519 = "ed25519"
 
 // CanonicalEnvelopeBytes returns the deterministic WO-87 signing payload for an envelope.
@@ -46,6 +47,7 @@ func SignEnvelope(envelope Envelope, privateKey ed25519.PrivateKey) (Envelope, e
 }
 
 // VerifyEnvelope verifies an envelope signed by SignEnvelope.
+// WO-87: any change to a signed envelope fails verification
 func VerifyEnvelope(envelope Envelope, publicKey ed25519.PublicKey) error {
 	if len(publicKey) != ed25519.PublicKeySize {
 		return fmt.Errorf("ed25519 public key must be %d bytes", ed25519.PublicKeySize)
@@ -82,6 +84,7 @@ func VerifyEnvelope(envelope Envelope, publicKey ed25519.PublicKey) error {
 	return nil
 }
 
+// WO-87: verification needs the scheme and a signature
 func validateEd25519Envelope(envelope Envelope) error {
 	if strings.TrimSpace(envelope.Security.Scheme) != SecuritySchemeEd25519 {
 		return fmt.Errorf("security.scheme must be %q", SecuritySchemeEd25519)

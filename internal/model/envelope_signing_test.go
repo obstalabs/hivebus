@@ -9,6 +9,7 @@ import (
 	"time"
 )
 
+// WO-87: signed schema messages verify
 func TestSignEnvelopeRoundTripsSchemaMessageTypes(t *testing.T) {
 	publicKey, privateKey := deterministicSigningKey()
 
@@ -97,6 +98,7 @@ func TestVerifyEnvelopeRejectsPostSignMutation(t *testing.T) {
 	}
 }
 
+// WO-87: invalid envelopes are never signed
 func TestSignEnvelopeRejectsInvalidEnvelope(t *testing.T) {
 	_, privateKey := deterministicSigningKey()
 	envelope := signedEnvelopeFixtures(t)[0]
@@ -170,6 +172,7 @@ func TestCanonicalEnvelopeBytesExcludeSignatureOnly(t *testing.T) {
 	}
 }
 
+// WO-87: a fixed key pair for repeatable signatures
 func deterministicSigningKey() (ed25519.PublicKey, ed25519.PrivateKey) {
 	seed := make([]byte, ed25519.SeedSize)
 	for i := range seed {
@@ -180,6 +183,7 @@ func deterministicSigningKey() (ed25519.PublicKey, ed25519.PrivateKey) {
 	return privateKey.Public().(ed25519.PublicKey), privateKey
 }
 
+// WO-87: one envelope of each signed type
 func signedEnvelopeFixtures(t *testing.T) []Envelope {
 	t.Helper()
 
@@ -217,6 +221,7 @@ func signedEnvelopeFixtures(t *testing.T) []Envelope {
 	}
 }
 
+// WO-87: builds one of those envelopes
 func newSignedEnvelopeFixture(
 	messageType MessageType,
 	messageID string,

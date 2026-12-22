@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// WO-7: a verified install passes
 func TestCapabilityLifecyclePayloadValidateAcceptsVerifiedInstall(t *testing.T) {
 	t.Helper()
 
@@ -18,6 +19,7 @@ func TestCapabilityLifecyclePayloadValidateAcceptsVerifiedInstall(t *testing.T) 
 	}
 }
 
+// WO-7: a failed task does not undo attestation
 func TestCapabilityLifecyclePayloadValidateSeparatesTaskOutcomeFromAttestation(t *testing.T) {
 	t.Helper()
 
@@ -31,6 +33,7 @@ func TestCapabilityLifecyclePayloadValidateSeparatesTaskOutcomeFromAttestation(t
 	}
 }
 
+// WO-7: failures must be explained
 func TestCapabilityLifecyclePayloadValidateRejectsMissingFailureReason(t *testing.T) {
 	t.Helper()
 
@@ -43,6 +46,7 @@ func TestCapabilityLifecyclePayloadValidateRejectsMissingFailureReason(t *testin
 	}
 }
 
+// WO-7: an artifact needs a known origin
 func TestCapabilityLifecyclePayloadValidateRejectsMissingOrigin(t *testing.T) {
 	t.Helper()
 
@@ -56,6 +60,7 @@ func TestCapabilityLifecyclePayloadValidateRejectsMissingOrigin(t *testing.T) {
 	}
 }
 
+// WO-8: delivery by reference needs the reference
 func TestCapabilityLifecyclePayloadValidateRejectsMissingArtifactReference(t *testing.T) {
 	t.Helper()
 
@@ -68,6 +73,7 @@ func TestCapabilityLifecyclePayloadValidateRejectsMissingArtifactReference(t *te
 	}
 }
 
+// WO-7: a completion event passes
 func TestEnvelopeValidateCapabilityLifecycleAcceptsTaskCompleted(t *testing.T) {
 	t.Helper()
 
@@ -104,6 +110,7 @@ func TestEnvelopeValidateCapabilityLifecycleAcceptsTaskCompleted(t *testing.T) {
 	}
 }
 
+// WO-7: a valid payload for tests
 func sampleCapabilityLifecyclePayload() CapabilityLifecyclePayload {
 	return CapabilityLifecyclePayload{
 		Host:            "smokevm-arm64",

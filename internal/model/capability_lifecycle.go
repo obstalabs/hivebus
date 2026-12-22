@@ -9,8 +9,10 @@ import (
 	"time"
 )
 
+// WO-7: whether an installed capability was verified
 type CapabilityAttestationState string
 
+// WO-7: the attestation states
 const (
 	CapabilityAttestationRequested    CapabilityAttestationState = "requested"
 	CapabilityAttestationVerified     CapabilityAttestationState = "verified"
@@ -19,6 +21,7 @@ const (
 	CapabilityAttestationActive       CapabilityAttestationState = "active"
 )
 
+// WO-7: validation accepts only listed states
 var validCapabilityAttestationStates = []CapabilityAttestationState{
 	CapabilityAttestationRequested,
 	CapabilityAttestationVerified,
@@ -27,32 +30,40 @@ var validCapabilityAttestationStates = []CapabilityAttestationState{
 	CapabilityAttestationActive,
 }
 
+// WO-7: task success is recorded apart from attestation
 type CapabilityTaskOutcome string
 
+// WO-7: the task outcomes
 const (
 	CapabilityTaskSucceeded CapabilityTaskOutcome = "succeeded"
 	CapabilityTaskFailed    CapabilityTaskOutcome = "failed"
 )
 
+// WO-7: validation accepts only listed outcomes
 var validCapabilityTaskOutcomes = []CapabilityTaskOutcome{
 	CapabilityTaskSucceeded,
 	CapabilityTaskFailed,
 }
 
+// WO-8: whether a capability arrives by reference or inline
 type CapabilityDeliveryMode string
 
+// WO-8: reference is normal and inline an exception
 const (
 	CapabilityDeliveryReference       CapabilityDeliveryMode = "reference"
 	CapabilityDeliveryInlineException CapabilityDeliveryMode = "inline_exception"
 )
 
+// WO-8: validation accepts only listed modes
 var validCapabilityDeliveryModes = []CapabilityDeliveryMode{
 	CapabilityDeliveryReference,
 	CapabilityDeliveryInlineException,
 }
 
+// WO-8: why a capability artifact was refused
 type CapabilityRefusalReason string
 
+// WO-8: the refusal reasons
 const (
 	CapabilityRefusalUnknownSigner   CapabilityRefusalReason = "unknown_signer"
 	CapabilityRefusalExpiredArtifact CapabilityRefusalReason = "expired_artifact"
@@ -60,6 +71,7 @@ const (
 	CapabilityRefusalPolicyDenied    CapabilityRefusalReason = "policy_denied"
 )
 
+// WO-8: validation accepts only listed reasons
 var validCapabilityRefusalReasons = []CapabilityRefusalReason{
 	CapabilityRefusalUnknownSigner,
 	CapabilityRefusalExpiredArtifact,
@@ -67,14 +79,17 @@ var validCapabilityRefusalReasons = []CapabilityRefusalReason{
 	CapabilityRefusalPolicyDenied,
 }
 
+// WO-7: whether a temporary capability was removed
 type CapabilityTeardownState string
 
+// WO-7: the teardown states
 const (
 	CapabilityTeardownRequested CapabilityTeardownState = "requested"
 	CapabilityTeardownCompleted CapabilityTeardownState = "completed"
 	CapabilityTeardownFailed    CapabilityTeardownState = "failed"
 )
 
+// WO-7: validation accepts only listed states
 var validCapabilityTeardownStates = []CapabilityTeardownState{
 	CapabilityTeardownRequested,
 	CapabilityTeardownCompleted,
@@ -83,6 +98,7 @@ var validCapabilityTeardownStates = []CapabilityTeardownState{
 
 // CapabilityLifecyclePayload records the append-only provenance needed to prove
 // a temporary capability's install, verification, use, and teardown lifecycle.
+// WO-7: provenance from install through teardown
 type CapabilityLifecyclePayload struct {
 	Host              string                     `json:"host"`
 	CapabilityID      string                     `json:"capability_id"`
@@ -108,6 +124,7 @@ type CapabilityLifecyclePayload struct {
 	FailureReason     string                     `json:"failure_reason,omitempty"`
 }
 
+// WO-7: required fields depend on the lifecycle step
 func (p CapabilityLifecyclePayload) Validate(eventType MessageType) error {
 	switch {
 	case strings.TrimSpace(p.Host) == "":
@@ -298,6 +315,7 @@ func (p CapabilityLifecyclePayload) Validate(eventType MessageType) error {
 	}
 }
 
+// WO-7: checks the envelope and its lifecycle payload together
 func (e Envelope) ValidateCapabilityLifecycle() error {
 	if err := e.Validate(); err != nil {
 		return err
@@ -325,6 +343,7 @@ func (e Envelope) ValidateCapabilityLifecycle() error {
 	return payload.Validate(e.Type)
 }
 
+// WO-7: states must agree with the event type
 func validateLifecycleState(
 	payload CapabilityLifecyclePayload,
 	attestation CapabilityAttestationState,
