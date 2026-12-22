@@ -12,7 +12,7 @@
 
 ### Fixed
 
-- Isolate git-backed CLI test helper subprocesses from host global and system git configuration and hooks so local test runs do not depend on machine git settings. (hivebus/WO-201)
+- Isolate git-backed CLI tests and resolver git subprocesses from host global, system, and environment git configuration (including `GIT_CONFIG`) and hooks so local test runs do not depend on machine git settings. (hivebus/WO-201)
 
 ## [0.3.3] - 2026-12-22
 

@@ -735,9 +735,54 @@ func requireAnswerAuth(t *testing.T, request *http.Request, want string) {
 }
 
 // WO-95: prepares a real git repository
-// WO-201: isolate git test subprocesses from host global/system config and hooks.
+// WO-201: identify inherited git configuration and template env vars that can leak host settings into tests.
+func isIsolatedGitEnvKey(key string) bool {
+	upper := strings.ToUpper(key)
+	return upper == "GIT_CONFIG" ||
+		strings.HasPrefix(upper, "GIT_CONFIG_") ||
+		upper == "GIT_TEMPLATE_DIR"
+}
+
+// WO-201: isolate the test process git environment so product git subprocesses ignore host config and hooks.
+func isolateGitTestProcessEnv(t *testing.T) {
+	t.Helper()
+
+	for _, entry := range os.Environ() {
+		key, val, hasSep := strings.Cut(entry, "=")
+		if !hasSep || !isIsolatedGitEnvKey(key) {
+			continue
+		}
+		if (key == "GIT_CONFIG_GLOBAL" && val == os.DevNull) ||
+			(key == "GIT_CONFIG_SYSTEM" && val == os.DevNull) ||
+			(key == "GIT_CONFIG_NOSYSTEM" && val == "1") ||
+			(key == "GIT_TEMPLATE_DIR" && val == "") {
+			continue
+		}
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatalf("Unsetenv(%q) error = %v", key, err)
+		}
+	}
+	if val, ok := os.LookupEnv("GIT_CONFIG_GLOBAL"); !ok || val != os.DevNull {
+		t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	}
+	if val, ok := os.LookupEnv("GIT_CONFIG_SYSTEM"); !ok || val != os.DevNull {
+		t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	}
+	if val, ok := os.LookupEnv("GIT_CONFIG_NOSYSTEM"); !ok || val != "1" {
+		t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	}
+	if val, ok := os.LookupEnv("GIT_TEMPLATE_DIR"); !ok || val != "" {
+		t.Setenv("GIT_TEMPLATE_DIR", "")
+	}
+}
+
+// WO-201: isolate git test subprocesses and the test process from host global/system config and hooks.
 func runGitTestCommand(t *testing.T, repoPath string, args ...string) string {
 	t.Helper()
+
+	// WO-201: isolate the test process env so subsequent product git subprocesses inherit clean config settings.
+	isolateGitTestProcessEnv(t)
 
 	commandArgs := append([]string(nil), args...)
 	if repoPath != "" {
@@ -763,15 +808,7 @@ func isolatedGitTestEnv(base []string) []string {
 			filtered = append(filtered, entry)
 			continue
 		}
-		upper := strings.ToUpper(key)
-		if upper == "GIT_CONFIG_GLOBAL" ||
-			upper == "GIT_CONFIG_SYSTEM" ||
-			upper == "GIT_CONFIG_NOSYSTEM" ||
-			upper == "GIT_CONFIG_PARAMETERS" ||
-			upper == "GIT_CONFIG_COUNT" ||
-			strings.HasPrefix(upper, "GIT_CONFIG_KEY_") ||
-			strings.HasPrefix(upper, "GIT_CONFIG_VALUE_") ||
-			upper == "GIT_TEMPLATE_DIR" {
+		if isIsolatedGitEnvKey(key) {
 			continue
 		}
 		filtered = append(filtered, entry)
@@ -824,6 +861,120 @@ func TestRunGitTestCommandIgnoresGlobalGitHooks(t *testing.T) {
 
 	if got := runGitTestCommand(t, repoPath, "rev-parse", "--short", "HEAD"); got == "" {
 		t.Fatal("rev-parse --short HEAD returned empty SHA")
+	}
+}
+
+// WO-201: verify resolver git subprocesses ignore host global git config that hides untracked files.
+func TestGitRepoStatusResolverIgnoresGlobalGitConfig(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+
+	globalConfig := filepath.Join(t.TempDir(), "global.gitconfig")
+	if err := os.WriteFile(globalConfig, []byte("[status]\n\tshowUntrackedFiles = no\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(global.gitconfig) error = %v", err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+
+	repoPath := initAskRepoStatusGitRepo(t, "repo")
+	if err := os.WriteFile(filepath.Join(repoPath, "untracked.txt"), []byte("dirty\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(untracked.txt) error = %v", err)
+	}
+
+	facts, err := gitRepoStatusResolver{}.ResolveRepoStatus(context.Background(), repoStatusRequest{
+		AgentID:   "workledger/agent",
+		Project:   "hivebus",
+		RepoPath:  repoPath,
+		LeaseID:   "lease-1",
+		WorkOrder: "hivebus/WO-95",
+	})
+	if err != nil {
+		t.Fatalf("ResolveRepoStatus() error = %v", err)
+	}
+	if !facts.Dirty {
+		t.Fatal("dirty = false, want true from untracked file despite global status.showUntrackedFiles=no")
+	}
+}
+
+// WO-201: verify plain GIT_CONFIG is scrubbed so fixture git config commands never mutate external files.
+func TestRunGitTestCommandIgnoresExternalGitConfigEnv(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+
+	externalConfig := filepath.Join(t.TempDir(), "external.gitconfig")
+	original := "[user]\n\tname = External User\n\temail = external@example.com\n"
+	if err := os.WriteFile(externalConfig, []byte(original), 0o644); err != nil {
+		t.Fatalf("WriteFile(external.gitconfig) error = %v", err)
+	}
+	t.Setenv("GIT_CONFIG", externalConfig)
+
+	repoPath := initAskRepoStatusGitRepo(t, "repo")
+	gotBytes, err := os.ReadFile(externalConfig)
+	if err != nil {
+		t.Fatalf("ReadFile(external.gitconfig) error = %v", err)
+	}
+	if string(gotBytes) != original {
+		t.Fatalf("external.gitconfig was modified:\ngot:\n%s\nwant:\n%s", string(gotBytes), original)
+	}
+	if got := runGitTestCommand(t, repoPath, "config", "--local", "user.name"); got != "Test User" {
+		t.Fatalf("local user.name = %q, want %q", got, "Test User")
+	}
+	if got := runGitTestCommand(t, repoPath, "config", "--local", "user.email"); got != "test@example.com" {
+		t.Fatalf("local user.email = %q, want %q", got, "test@example.com")
+	}
+}
+
+// WO-201: verify isolatedGitTestEnv scrubs every GIT_CONFIG* and template variable while setting isolated defaults.
+func TestIsolatedGitTestEnvScrubsAllGitConfigVars(t *testing.T) {
+	base := []string{
+		"PATH=/usr/bin",
+		"GIT_CONFIG=/tmp/external.gitconfig",
+		"GIT_CONFIG_GLOBAL=/tmp/global.gitconfig",
+		"GIT_CONFIG_SYSTEM=/tmp/system.gitconfig",
+		"GIT_CONFIG_NOSYSTEM=0",
+		"GIT_CONFIG_PARAMETERS='status.showUntrackedFiles=no'",
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=status.showUntrackedFiles",
+		"GIT_CONFIG_VALUE_0=no",
+		"GIT_TEMPLATE_DIR=/tmp/templates",
+	}
+
+	got := isolatedGitTestEnv(base)
+	values := make(map[string]string, len(got))
+	for _, entry := range got {
+		key, value, hasSep := strings.Cut(entry, "=")
+		if !hasSep {
+			continue
+		}
+		values[key] = value
+	}
+
+	if values["PATH"] != "/usr/bin" {
+		t.Fatalf("PATH = %q, want /usr/bin", values["PATH"])
+	}
+	for _, scrubbed := range []string{
+		"GIT_CONFIG",
+		"GIT_CONFIG_PARAMETERS",
+		"GIT_CONFIG_COUNT",
+		"GIT_CONFIG_KEY_0",
+		"GIT_CONFIG_VALUE_0",
+	} {
+		if value, exists := values[scrubbed]; exists {
+			t.Fatalf("env var %s remained set to %q", scrubbed, value)
+		}
+	}
+	if values["GIT_CONFIG_GLOBAL"] != os.DevNull {
+		t.Fatalf("GIT_CONFIG_GLOBAL = %q, want %q", values["GIT_CONFIG_GLOBAL"], os.DevNull)
+	}
+	if values["GIT_CONFIG_SYSTEM"] != os.DevNull {
+		t.Fatalf("GIT_CONFIG_SYSTEM = %q, want %q", values["GIT_CONFIG_SYSTEM"], os.DevNull)
+	}
+	if values["GIT_CONFIG_NOSYSTEM"] != "1" {
+		t.Fatalf("GIT_CONFIG_NOSYSTEM = %q, want 1", values["GIT_CONFIG_NOSYSTEM"])
+	}
+	if value, exists := values["GIT_TEMPLATE_DIR"]; !exists || value != "" {
+		t.Fatalf("GIT_TEMPLATE_DIR = %q (exists=%v), want empty string", value, exists)
 	}
 }
 
