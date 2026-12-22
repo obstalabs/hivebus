@@ -13,6 +13,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/runtime"
 )
 
+// WO-27: auth can be turned off only on request
 func TestLoadKeyStoreAllowsExplicitAuthDisabled(t *testing.T) {
 	t.Helper()
 
@@ -29,6 +30,7 @@ func TestLoadKeyStoreAllowsExplicitAuthDisabled(t *testing.T) {
 	}
 }
 
+// WO-108: local runs ignore tracker settings in the environment
 func TestLoadWorkOrderBridgeSkipsEnvWhenAuthDisabled(t *testing.T) {
 	t.Helper()
 
@@ -45,6 +47,7 @@ func TestLoadWorkOrderBridgeSkipsEnvWhenAuthDisabled(t *testing.T) {
 	}
 }
 
+// WO-108: a tracker key without an address is an error
 func TestLoadWorkOrderBridgeStillRequiresURLWhenAuthEnabled(t *testing.T) {
 	t.Helper()
 
@@ -61,6 +64,7 @@ func TestLoadWorkOrderBridgeStillRequiresURLWhenAuthEnabled(t *testing.T) {
 	}
 }
 
+// WO-27: credentials load from an environment value
 func TestLoadKeyStoreParsesEnvJSON(t *testing.T) {
 	t.Helper()
 
@@ -85,6 +89,7 @@ func TestLoadKeyStoreParsesEnvJSON(t *testing.T) {
 	}
 }
 
+// WO-27: starting without credentials fails
 func TestLoadKeyStoreRequiresSourceUnlessDisabled(t *testing.T) {
 	t.Helper()
 
@@ -102,6 +107,7 @@ func TestLoadKeyStoreRequiresSourceUnlessDisabled(t *testing.T) {
 	}
 }
 
+// WO-27: credentials load from a file
 func TestLoadKeyStoreReadsTokenFile(t *testing.T) {
 	t.Helper()
 
@@ -131,6 +137,7 @@ func TestLoadKeyStoreReadsTokenFile(t *testing.T) {
 	}
 }
 
+// WO-17: a verify key in the environment enables signed keys
 func TestLoadKeyStoreParsesSignedVerifyKeyFromEnv(t *testing.T) {
 	t.Helper()
 
@@ -158,6 +165,7 @@ func TestLoadKeyStoreParsesSignedVerifyKeyFromEnv(t *testing.T) {
 	}
 }
 
+// WO-17: release builds work without configuration
 func TestLoadKeyStoreUsesBuiltInVerifyKeyWhenEnvIsUnset(t *testing.T) {
 	t.Helper()
 
@@ -191,6 +199,7 @@ func TestLoadKeyStoreUsesBuiltInVerifyKeyWhenEnvIsUnset(t *testing.T) {
 	}
 }
 
+// WO-17: one credential source at a time
 func TestLoadKeyStoreRejectsMixedSignedAndLegacySources(t *testing.T) {
 	t.Helper()
 
@@ -208,6 +217,7 @@ func TestLoadKeyStoreRejectsMixedSignedAndLegacySources(t *testing.T) {
 	}
 }
 
+// WO-17: mints a signed key for tests
 func mustSignedToken(
 	t *testing.T,
 	privateKey ed25519.PrivateKey,

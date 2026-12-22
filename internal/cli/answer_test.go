@@ -18,6 +18,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-95: a query gets a signed status answer
 func TestAnswerRunnerAnswersRepoStatusOverHTTPContract(t *testing.T) {
 	answerPublicKey, answerPrivateKey := deterministicAskSigningKey(31)
 	queryPublicKey, queryPrivateKey := deterministicAskSigningKey(32)
@@ -232,6 +233,7 @@ func TestAnswerRunnerAnswersRepoStatusOverHTTPContract(t *testing.T) {
 	}
 }
 
+// WO-95: other questions get a signed refusal
 func TestAnswerRunnerReturnsSignedUnsupportedQueryClass(t *testing.T) {
 	answerPublicKey, answerPrivateKey := deterministicAskSigningKey(41)
 	queryPublicKey, queryPrivateKey := deterministicAskSigningKey(42)
@@ -270,6 +272,7 @@ func TestAnswerRunnerReturnsSignedUnsupportedQueryClass(t *testing.T) {
 	}
 }
 
+// WO-95: unverifiable queries are not answered
 func TestAnswerRunnerRefusesQueryWithoutVerificationKey(t *testing.T) {
 	answerPublicKey, answerPrivateKey := deterministicAskSigningKey(51)
 	_, queryPrivateKey := deterministicAskSigningKey(52)
@@ -293,6 +296,7 @@ func TestAnswerRunnerRefusesQueryWithoutVerificationKey(t *testing.T) {
 	}
 }
 
+// WO-95: queries carry the key that checks them
 func TestBuildSignedAskQueryCarriesVerificationKeyForAnswerer(t *testing.T) {
 	publicKey, privateKey := deterministicAskSigningKey(61)
 	query, err := buildSignedAskQuery(
@@ -321,6 +325,7 @@ func TestBuildSignedAskQueryCarriesVerificationKeyForAnswerer(t *testing.T) {
 	}
 }
 
+// WO-95: answers reflect current repository state
 func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
@@ -390,6 +395,7 @@ func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	}
 }
 
+// WO-95: the answer command is reachable
 func TestRootCommandIncludesAnswerCommand(t *testing.T) {
 	cmd := NewRootCommand()
 	found, _, err := cmd.Find([]string{"answer"})
@@ -401,6 +407,7 @@ func TestRootCommandIncludesAnswerCommand(t *testing.T) {
 	}
 }
 
+// WO-108: printing the key does not start the loop
 func TestAnswerCommandPrintPublicKeyExitsWithoutLoop(t *testing.T) {
 	publicKey, privateKey := deterministicAskSigningKey(71)
 
@@ -426,6 +433,7 @@ func TestAnswerCommandPrintPublicKeyExitsWithoutLoop(t *testing.T) {
 	}
 }
 
+// WO-112: printing a throwaway key is refused
 func TestAnswerCommandPrintPublicKeyRequiresSigningKey(t *testing.T) {
 	cmd := newAnswerCommand()
 	cmd.SetArgs([]string{"--print-public-key"})
@@ -447,6 +455,7 @@ func TestAnswerCommandPrintPublicKeyRequiresSigningKey(t *testing.T) {
 	}
 }
 
+// WO-108: the written key verifies answers on the ask side
 func TestAnswerPublicKeyFileRoundTripWithAsk(t *testing.T) {
 	publicKey, privateKey := deterministicAskSigningKey(72)
 	publicKeyFile := filepath.Join(t.TempDir(), "keys", "answer.pub")
@@ -523,14 +532,17 @@ func TestAnswerPublicKeyFileRoundTripWithAsk(t *testing.T) {
 	}
 }
 
+// WO-95: serves requests in-process for tests
 type handlerRoundTripper struct {
 	handler http.Handler
 }
 
+// WO-95: a client backed by a handler, without a network
 func handlerBackedClient(handler http.Handler) askHTTPDoer {
 	return &http.Client{Transport: handlerRoundTripper{handler: handler}}
 }
 
+// WO-95: turns a request into a recorded response
 func (transport handlerRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
 	recorder := httptest.NewRecorder()
 	cloned := request.Clone(request.Context())
@@ -539,12 +551,14 @@ func (transport handlerRoundTripper) RoundTrip(request *http.Request) (*http.Res
 	return recorder.Result(), nil
 }
 
+// WO-95: fixed repository facts for tests
 type fakeRepoStatusResolver struct {
 	facts repoStatusFacts
 	err   error
 	calls int
 }
 
+// WO-95: returns the fixed facts and counts calls
 func (resolver *fakeRepoStatusResolver) ResolveRepoStatus(context.Context, repoStatusRequest) (repoStatusFacts, error) {
 	resolver.calls++
 	if resolver.err != nil {
@@ -554,34 +568,41 @@ func (resolver *fakeRepoStatusResolver) ResolveRepoStatus(context.Context, repoS
 	return resolver.facts, nil
 }
 
+// WO-95: records what the loop sends
 type fakeAnswerTransport struct {
 	inbox     []answerAgentMessageRecord
 	sent      []answerSendAgentMessageRequest
 	delivered []string
 }
 
+// WO-95: accepts registration
 func (transport *fakeAnswerTransport) RegisterSession(context.Context, model.AgentSessionPayload) error {
 	return nil
 }
 
+// WO-95: accepts heartbeats
 func (transport *fakeAnswerTransport) HeartbeatSession(context.Context, model.AgentSessionPayload) error {
 	return nil
 }
 
+// WO-95: returns the prepared inbox
 func (transport *fakeAnswerTransport) FetchInbox(context.Context, string) ([]answerAgentMessageRecord, error) {
 	return transport.inbox, nil
 }
 
+// WO-95: captures the answer
 func (transport *fakeAnswerTransport) SendAnswer(_ context.Context, request answerSendAgentMessageRequest) error {
 	transport.sent = append(transport.sent, request)
 	return nil
 }
 
+// WO-95: captures acknowledgements
 func (transport *fakeAnswerTransport) DeliverMessage(_ context.Context, messageID string, _ string) error {
 	transport.delivered = append(transport.delivered, messageID)
 	return nil
 }
 
+// WO-95: builds a runner with fakes
 func fakeAnswerRunner(
 	publicKey ed25519.PublicKey,
 	privateKey ed25519.PrivateKey,
@@ -609,6 +630,7 @@ func fakeAnswerRunner(
 	}
 }
 
+// WO-95: a signed query carrying its key
 func signedAnswerTestQuery(
 	t *testing.T,
 	questionType string,
@@ -630,6 +652,7 @@ func signedAnswerTestQuery(
 	return signAnswerTestQuery(t, questionType, payload, privateKey)
 }
 
+// WO-95: a signed query that omits its key
 func signedAnswerTestQueryWithoutPayloadKey(
 	t *testing.T,
 	questionType string,
@@ -649,6 +672,7 @@ func signedAnswerTestQueryWithoutPayloadKey(
 	return signAnswerTestQuery(t, questionType, payload, privateKey)
 }
 
+// WO-95: shared signing for the two query fixtures
 func signAnswerTestQuery(
 	t *testing.T,
 	questionType string,
@@ -684,6 +708,7 @@ func signAnswerTestQuery(
 	return signed
 }
 
+// WO-95: wraps a query as an inbox entry
 func answerRecordForQuery(t *testing.T, query model.Envelope) answerAgentMessageRecord {
 	t.Helper()
 
@@ -700,6 +725,7 @@ func answerRecordForQuery(t *testing.T, query model.Envelope) answerAgentMessage
 	}
 }
 
+// WO-95: checks which token a call used
 func requireAnswerAuth(t *testing.T, request *http.Request, want string) {
 	t.Helper()
 
@@ -708,6 +734,7 @@ func requireAnswerAuth(t *testing.T, request *http.Request, want string) {
 	}
 }
 
+// WO-95: prepares a real git repository
 func runGitTestCommand(t *testing.T, repoPath string, args ...string) string {
 	t.Helper()
 
@@ -724,6 +751,7 @@ func runGitTestCommand(t *testing.T, repoPath string, args ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
+// WO-95: a fixed clock for repeatable answers
 func fixedAnswerTime() time.Time {
 	return time.Date(2026, time.June, 6, 5, 0, 0, 0, time.UTC)
 }

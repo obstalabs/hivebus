@@ -5,6 +5,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-1: prints the protocol contract
 func newSpecCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "spec",

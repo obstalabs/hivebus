@@ -8,10 +8,12 @@ import (
 	"os/signal"
 )
 
+// WO-22: turns termination signals into context cancellation
 func signalNotify(parent context.Context, signals ...os.Signal) (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(parent, signals...)
 }
 
+// WO-22: Windows delivers only the interrupt signal
 func signalNotifyContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	if ctx == nil {
 		ctx = context.Background()

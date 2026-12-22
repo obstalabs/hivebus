@@ -51,6 +51,7 @@ const (
 	askRemoteCheckUnavailable = "unavailable" // no expected remote was set or derivable.
 )
 
+// WO-84: clock and randomness can be replaced, so tests are repeatable
 var (
 	askNow                      = func() time.Time { return time.Now().UTC() }
 	askRandomReader             = io.Reader(cryptoRand.Reader)
@@ -120,6 +121,7 @@ type askAnswerPayload struct {
 	ReadOnly     bool   `json:"read_only"`
 }
 
+// WO-94: lets tests stand in for the network
 type askHTTPDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
@@ -262,6 +264,7 @@ func newAskCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-84: questions read from input have a size limit
 func readAskQuestion(reader io.Reader) (string, error) {
 	data, err := io.ReadAll(io.LimitReader(reader, askMaxQuestionBytes+1))
 	if err != nil {
@@ -279,6 +282,7 @@ func readAskQuestion(reader io.Reader) (string, error) {
 	return question, nil
 }
 
+// WO-84: builds a signed query and, offline, its sample answer
 func buildAskExchange(options askOptions, question string, sentAt time.Time, random io.Reader) (askExchange, error) {
 	options.normalize()
 	if err := options.validate(); err != nil {
@@ -420,6 +424,7 @@ func buildLiveAskExchange(
 	return exchange, nil
 }
 
+// WO-84: queries are signed, read-only and expiring
 func buildSignedAskQuery(
 	options askOptions,
 	question string,
@@ -478,6 +483,7 @@ func buildSignedAskQuery(
 	return model.SignEnvelope(envelope, privateKey)
 }
 
+// WO-84: the offline answer verifies the query before replying
 func buildFixtureAnswer(
 	query model.Envelope,
 	queryPublicKey ed25519.PublicKey,
@@ -541,6 +547,7 @@ func buildFixtureAnswer(
 	return model.SignEnvelope(answer, answerPrivateKey)
 }
 
+// WO-108: without auth, the asker registers itself first
 func (transport askLiveTransport) registerAskerSession(options askOptions) error {
 	if !options.insecure {
 		return nil
@@ -602,6 +609,7 @@ func (transport askLiveTransport) registerAskerSession(options askOptions) error
 	return nil
 }
 
+// WO-94: sends the query and waits for a verifiable answer
 func (transport askLiveTransport) sendQuery(
 	query model.Envelope,
 	options askOptions,
@@ -730,6 +738,7 @@ func isLiveAskAnswerCandidate(query model.Envelope, answer model.Envelope) bool 
 	return answer.ReplyTo == query.MessageID || answer.ThreadID == query.ThreadID
 }
 
+// WO-94: the wait is bounded by the timeout
 func askMaxLivePolls(timeout time.Duration, pollInterval time.Duration) int {
 	if timeout <= 0 || pollInterval <= 0 {
 		return 1
@@ -743,6 +752,7 @@ func askMaxLivePolls(timeout time.Duration, pollInterval time.Duration) int {
 	return polls + 1
 }
 
+// WO-94: looks for replies in the asker's inbox
 func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.Envelope, error) {
 	endpoint, err := askServerEndpoint(
 		transport.baseURL,
@@ -782,6 +792,7 @@ func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.E
 	return answers, nil
 }
 
+// WO-94: an answer must be signed and match the query
 func validateLiveAskAnswer(
 	query model.Envelope,
 	answer model.Envelope,
@@ -793,6 +804,7 @@ func validateLiveAskAnswer(
 	return err
 }
 
+// WO-119: repository answers must describe the repository asked about
 func validateLiveAskAnswerForRepo(
 	query model.Envelope,
 	answer model.Envelope,
@@ -980,6 +992,7 @@ func normalizeRemoteURL(raw string) string {
 	return strings.TrimRight(value, "/")
 }
 
+// WO-119: local identity of the repository, when it can be read
 func addressedRepoGitIdentity(ctx context.Context, repoPath string) (string, uint64, uint64, bool) {
 	absoluteGitDir, err := runGitCommand(ctx, repoPath, "rev-parse", "--absolute-git-dir")
 	if err != nil {
@@ -994,6 +1007,7 @@ func addressedRepoGitIdentity(ctx context.Context, repoPath string) (string, uin
 	return absoluteGitDir, dev, ino, true
 }
 
+// WO-119: compares paths after resolving them
 func canonicalPathForCompare(path string) string {
 	canonical, err := canonicalRepoPath(path)
 	if err != nil {
@@ -1075,6 +1089,7 @@ func liveAskQueryTarget(query model.Envelope) (string, error) {
 	return query.To[0], nil
 }
 
+// WO-84: a query may not carry anything executable
 func validateAskQueryReadOnly(envelope model.Envelope) error {
 	if envelope.Type != model.MessageTypeQuery {
 		return fmt.Errorf("ask query must use type %q", model.MessageTypeQuery)
@@ -1102,6 +1117,7 @@ func validateAskQueryReadOnly(envelope model.Envelope) error {
 	return nil
 }
 
+// WO-94: pulls answers out of the inbox reply
 func decodeAskInboxAnswers(data []byte) ([]model.Envelope, error) {
 	return decodeAskInboxAnswersDepth(data, 0, true)
 }
@@ -1217,6 +1233,7 @@ func decodeAskInboxAnswersDepth(data []byte, depth int, strict bool) ([]model.En
 	return answers, nil
 }
 
+// WO-84: reads the question fields from an envelope
 func decodeAskQueryPayload(payload json.RawMessage) (askQueryPayload, error) {
 	var query askQueryPayload
 	if err := json.Unmarshal(payload, &query); err != nil {
@@ -1232,6 +1249,7 @@ func decodeAskQueryPayload(payload json.RawMessage) (askQueryPayload, error) {
 	return query, nil
 }
 
+// WO-94: rejects a malformed answer key
 func parseAskPublicKey(encoded string) (ed25519.PublicKey, error) {
 	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
 	if err != nil {
@@ -1244,6 +1262,7 @@ func parseAskPublicKey(encoded string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(decoded), nil
 }
 
+// WO-122: learns the target's key from the send reply
 func answerPublicKeyFromSendResponse(response askSendAgentMessageResponse, agentID string) (string, error) {
 	var message struct {
 		TargetAnswerPublicKey string `json:"target_answer_public_key"`
@@ -1261,6 +1280,7 @@ func answerPublicKeyFromSendResponse(response askSendAgentMessageResponse, agent
 	return resolvedKey, nil
 }
 
+// WO-122: a key learned once may not silently change
 func pinResolvedAnswerKey(
 	agentID string,
 	encodedKey string,
@@ -1312,6 +1332,7 @@ func pinResolvedAnswerKey(
 	return publicKey, nil
 }
 
+// WO-122: where pinned keys are kept
 func knownAnswerersPath(path string) (string, error) {
 	if strings.TrimSpace(path) != "" {
 		return strings.TrimSpace(path), nil
@@ -1324,6 +1345,7 @@ func knownAnswerersPath(path string) (string, error) {
 	return filepath.Join(homeDir, ".hivebus", "known_answerers"), nil
 }
 
+// WO-122: looks up the key pinned for an agent
 func loadKnownAnswererPin(path string, agentID string) (string, bool, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -1354,6 +1376,7 @@ func loadKnownAnswererPin(path string, agentID string) (string, bool, error) {
 	return "", false, nil
 }
 
+// WO-122: records the first key seen for an agent
 func appendKnownAnswererPin(path string, agentID string, encodedKey string, firstSeen time.Time) error {
 	if err := os.MkdirAll(filepath.Dir(path), knownAnswerersDirMode); err != nil {
 		return fmt.Errorf("create known_answerers directory: %w", err)
@@ -1375,11 +1398,13 @@ func appendKnownAnswererPin(path string, agentID string, encodedKey string, firs
 	return nil
 }
 
+// WO-122: short form of a key for messages
 func answerKeyFingerprint(publicKey ed25519.PublicKey) string {
 	sum := sha256.Sum256(publicKey)
 	return hex.EncodeToString(sum[:])
 }
 
+// WO-108: reads the answer key from a file
 func (options *askOptions) loadAnswerKeyFile() error {
 	if options.answerKeyFile == "" {
 		return nil
@@ -1401,6 +1426,7 @@ func (options *askOptions) loadAnswerKeyFile() error {
 	return nil
 }
 
+// WO-94: builds request URLs and rejects malformed server addresses
 func askServerEndpoint(rawBaseURL string, endpointPath string) (string, error) {
 	parsed, err := url.Parse(strings.TrimSpace(rawBaseURL))
 	if err != nil {
@@ -1420,6 +1446,7 @@ func askServerEndpoint(rawBaseURL string, endpointPath string) (string, error) {
 	return parsed.String(), nil
 }
 
+// WO-84: the sample answer text used offline
 func answerFromWarmContext(question string, responder string, questionType string) string {
 	if strings.Contains(strings.ToLower(question), "which workledger checkout is canonical") {
 		return fmt.Sprintf(
@@ -1432,6 +1459,7 @@ func answerFromWarmContext(question string, responder string, questionType strin
 	return fmt.Sprintf("answer from %s (%s): %s", responder, questionType, question)
 }
 
+// WO-84: ids for queries and sessions
 func askRandomToken(random io.Reader) (string, error) {
 	token := make([]byte, askRandomTokenBytes)
 	if _, err := io.ReadFull(random, token); err != nil {
@@ -1441,12 +1469,14 @@ func askRandomToken(random io.Reader) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(token), nil
 }
 
+// WO-84: output is machine readable
 func writeAskJSON(writer io.Writer, exchange askExchange) error {
 	encoder := json.NewEncoder(writer)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(exchange)
 }
 
+// WO-84: trims flags before they are checked
 func (options *askOptions) normalize() {
 	options.from = strings.TrimSpace(options.from)
 	options.to = strings.TrimSpace(options.to)
@@ -1461,6 +1491,7 @@ func (options *askOptions) normalize() {
 	options.knownAnswerersFile = strings.TrimSpace(options.knownAnswerersFile)
 }
 
+// WO-84: fails fast on missing or conflicting flags
 func (options askOptions) validate() error {
 	switch {
 	case options.from == "":
@@ -1488,10 +1519,12 @@ func (options askOptions) validate() error {
 	}
 }
 
+// WO-94: a server means live delivery unless offline is asked
 func (options askOptions) useLiveDelivery() bool {
 	return options.serverURL != "" && !options.offline
 }
 
+// WO-94: defaults to a real client
 func (transport askLiveTransport) httpClient() askHTTPDoer {
 	if transport.client != nil {
 		return transport.client
@@ -1500,6 +1533,7 @@ func (transport askLiveTransport) httpClient() askHTTPDoer {
 	return http.DefaultClient
 }
 
+// WO-94: defaults to the package clock
 func (transport askLiveTransport) clock() func() time.Time {
 	if transport.now != nil {
 		return transport.now
@@ -1508,6 +1542,7 @@ func (transport askLiveTransport) clock() func() time.Time {
 	return time.Now
 }
 
+// WO-94: waiting between polls is replaceable
 func (transport askLiveTransport) sleeper() func(time.Duration) {
 	if transport.sleep != nil {
 		return transport.sleep

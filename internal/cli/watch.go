@@ -45,6 +45,7 @@ func newWatchCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-25: follows a thread's events from the command line
 func runWatch(
 	ctx context.Context,
 	out io.Writer,
@@ -110,6 +111,7 @@ func runWatchWithClient(
 	return consumeSSE(out, resp.Body)
 }
 
+// WO-25: prints each streamed event as one JSON line
 func consumeSSE(out io.Writer, body io.Reader) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
