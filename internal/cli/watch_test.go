@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/obstalabs/hivebus/internal/store"
@@ -38,5 +39,33 @@ func TestRunWatchPrintsStructuredJSONLines(t *testing.T) {
 	}
 	if event.Envelope == nil || event.Envelope.MessageID != "msg_partial" {
 		t.Fatalf("expected partial envelope, got %#v", event)
+	}
+}
+
+// WO-206@v2: a worker token must surface the server's role refusal as an error, which main turns into a non-zero exit.
+func TestRunWatchWithWorkerTokenShowsRoleRefusal(t *testing.T) {
+	client := handlerBackedClient(newRuntimeAskHandler(t))
+
+	var out bytes.Buffer
+	err := runWatchWithClient(context.Background(), &out, client, "http://hivebus.test", "thr_123", "worker-secret", "")
+	if err == nil {
+		t.Fatal("runWatch() error = nil, want role refusal")
+	}
+	if want := `role "worker" cannot access this endpoint`; !strings.Contains(err.Error(), want) {
+		t.Fatalf("runWatch() error = %q, want it to contain %q", err, want)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no output, got %q", out.String())
+	}
+}
+
+// WO-206@v2: the flag help must tell users which token role watch needs.
+func TestWatchTokenFlagHelpNamesOperatorToken(t *testing.T) {
+	flag := newWatchCommand().Flags().Lookup("token")
+	if flag == nil {
+		t.Fatal("expected watch to have a --token flag")
+	}
+	if !strings.Contains(flag.Usage, "operator token") {
+		t.Fatalf("--token help = %q, want it to name the operator token", flag.Usage)
 	}
 }
