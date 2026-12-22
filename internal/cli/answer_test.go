@@ -455,7 +455,7 @@ func TestAnswerCommandPrintPublicKeyRequiresSigningKey(t *testing.T) {
 	}
 }
 
-// WO-108: the written key verifies answers on the ask side
+// WO-108: the written key file loads as the key ask parses
 func TestAnswerPublicKeyFileRoundTripWithAsk(t *testing.T) {
 	publicKey, privateKey := deterministicAskSigningKey(72)
 	publicKeyFile := filepath.Join(t.TempDir(), "keys", "answer.pub")
@@ -734,7 +734,6 @@ func requireAnswerAuth(t *testing.T, request *http.Request, want string) {
 	}
 }
 
-// WO-95: prepares a real git repository
 // WO-201: identify inherited git configuration and template env vars that can leak host settings into tests.
 func isIsolatedGitEnvKey(key string) bool {
 	upper := strings.ToUpper(key)

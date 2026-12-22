@@ -63,7 +63,7 @@ func TestAuthAllowsSignedOperatorToken(t *testing.T) {
 	}
 }
 
-// WO-27: missing or wrong tokens are refused
+// WO-27: a request without a token is refused
 func TestAuthRequiresValidBearerToken(t *testing.T) {
 	t.Helper()
 

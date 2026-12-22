@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// WO-47: denials and failures are recorded
+// WO-47: denial and failure receipts pass validation
 func TestNRRunLifecycleAcceptsPolicyDeniedAndFailedReceipts(t *testing.T) {
 	t.Helper()
 

@@ -785,7 +785,7 @@ func seedSuccessfulPromotionWithReceiptMutationForRetryTest(
 	return pendingRecord
 }
 
-// WO-72: rewrites one receipt field
+// WO-72: rewrites fields of a stored receipt for a test
 func mutatePromotedRetryReceiptForTest(
 	t *testing.T,
 	envelope model.Envelope,

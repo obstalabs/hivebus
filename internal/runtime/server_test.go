@@ -106,7 +106,7 @@ func TestAppendEnvelopeRejectsThreadPathMismatch(t *testing.T) {
 	}
 }
 
-// WO-22: health fails when the store is closed
+// WO-22: health succeeds while the store is open
 func TestHealthzReportsStoreAvailability(t *testing.T) {
 	t.Helper()
 

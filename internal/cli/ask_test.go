@@ -928,7 +928,7 @@ func TestAskCommandLiveSendResponseObjectStillFailsRejectedStatus(t *testing.T) 
 	}
 }
 
-// WO-94: no reply means no answer
+// WO-109: no reply means no answer
 func TestAskCommandLiveTimeoutDoesNotFabricateAnswer(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -1001,7 +1001,7 @@ func TestAskCommandLiveTimeoutDoesNotFabricateAnswer(t *testing.T) {
 	}
 }
 
-// WO-94: a reply that fails verification is ignored
+// WO-109: a reply that fails verification is ignored
 func TestAskCommandRejectsUnverifiedLiveAnswer(t *testing.T) {
 	withDeterministicAskRuntime(t)
 

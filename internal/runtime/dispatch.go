@@ -14,7 +14,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-29: identity and capability used when no target is named
+// WO-29: router identity, capability and source name for dispatched tasks
 const (
 	dispatchRouteParticipantID = "agent.dispatch"
 	dispatchRouteCapability    = "route.case"

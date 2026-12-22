@@ -130,7 +130,7 @@ func latestVerifiedDiagnosis(
 	return selectedEnvelope, selected, nil
 }
 
-// WO-44: recovery needs the receipt that names the work order
+// WO-61: recovery needs the receipt that names the work order
 func latestPromotionReceipt(
 	threadID string,
 	envelopes []model.Envelope,

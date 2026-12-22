@@ -29,7 +29,7 @@ type PromotionPendingRecord struct {
 	UpdatedAt        time.Time             `json:"updated_at"`               // WO-54: latest status transition for this pending record
 }
 
-// WO-54: a pending record must identify its thread, message and reason
+// WO-54: a pending record needs an id, a time, a status and a matching envelope
 func (r PromotionPendingRecord) Validate() error {
 	switch {
 	case strings.TrimSpace(r.PendingMessageID) == "":
@@ -240,7 +240,7 @@ func validateFinalizedDiagnosisPayload(envelope model.Envelope) error {
 // WO-65/WO-67/WO-69: the work-order receipt must point back at this
 // exact thread and name the canonical Workledger WO before recovery can treat
 // it as authoritative.
-// WO-65: a finalized receipt must name its tracker, work order and thread
+// WO-67: a finalized receipt must name its tracker, project, work order and thread
 func validateFinalizedWorkOrderPayload(threadID string, envelope model.Envelope) error {
 	var payload promotedWorkOrderPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {

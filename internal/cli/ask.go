@@ -938,7 +938,7 @@ func validateLiveAskRepoStatusObservation(
 // verifyRepoStatusRemote anchors the signed remote against an operator-asserted or
 // locally-derived expectation (WO-123). A mismatch is a distinct observation-context
 // error; an absent expectation is reported as unavailable, never silently matched.
-// WO-123: a different remote URL means a different repository
+// WO-123: compares the signed remote with the expected one, after normalizing
 func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) (string, error) {
 	expected := strings.TrimSpace(expectRemote)
 	explicit := expected != ""
@@ -1019,7 +1019,7 @@ func addressedRepoGitIdentity(ctx context.Context, repoPath string) (string, uin
 	return absoluteGitDir, dev, ino, true
 }
 
-// WO-119: compares paths after resolving them
+// WO-119: resolves a path for comparison, else returns the trimmed text
 func canonicalPathForCompare(path string) string {
 	canonical, err := canonicalRepoPath(path)
 	if err != nil {
@@ -1411,7 +1411,7 @@ func appendKnownAnswererPin(path string, agentID string, encodedKey string, firs
 	return nil
 }
 
-// WO-122: short form of a key for messages
+// WO-122: a digest that names a key in messages
 func answerKeyFingerprint(publicKey ed25519.PublicKey) string {
 	sum := sha256.Sum256(publicKey)
 	return hex.EncodeToString(sum[:])
@@ -1472,7 +1472,7 @@ func answerFromWarmContext(question string, responder string, questionType strin
 	return fmt.Sprintf("answer from %s (%s): %s", responder, questionType, question)
 }
 
-// WO-84: ids for queries and sessions
+// WO-84: random tokens for ids and nonces
 func askRandomToken(random io.Reader) (string, error) {
 	token := make([]byte, askRandomTokenBytes)
 	if _, err := io.ReadFull(random, token); err != nil {

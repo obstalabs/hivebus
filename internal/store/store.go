@@ -206,7 +206,7 @@ func (s *Store) LoadThread(ctx context.Context, threadID string) (ThreadSnapshot
 	return loadThreadSnapshotRows(rows, threadID)
 }
 
-// WO-26: one decoder rebuilds snapshots for plain and transactional reads
+// WO-22: one decoder rebuilds snapshots for plain and transactional reads
 func loadThreadSnapshotRows(
 	rows *sql.Rows,
 	threadID string,

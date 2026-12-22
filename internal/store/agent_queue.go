@@ -171,7 +171,7 @@ func (s *Store) LoadChannel(ctx context.Context, channelID string) (model.Channe
 	`, channelID))
 }
 
-// WO-122: databases created earlier gain the answer key column on open
+// WO-122: adds the answer key column to a database that lacks it
 func (s *Store) ensureAgentSessionAnswerPublicKeyColumn(ctx context.Context) error {
 	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(agent_sessions)`)
 	if err != nil {

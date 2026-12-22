@@ -589,7 +589,7 @@ func TestBuildPromotedThreadRecoveryCapsuleKeepsLegacyFallbackForInvalidPassedEv
 	}
 }
 
-// WO-66: the fixture helper refuses an impossible passed state
+// WO-71: the fixture helper refuses an impossible passed state
 func TestAppendTestEnvelopeRejectsAccidentalSinglePassedPromotionFixture(t *testing.T) {
 	t.Helper()
 
@@ -636,7 +636,7 @@ func TestDiagnosisEnvelopeDefaultsToNonPassedPromotionState(t *testing.T) {
 	}
 }
 
-// WO-66: seeds pre-status data under an explicit legacy name
+// WO-61: seeds pre-status data under an explicit legacy name
 func appendLegacyPromotedPairForWO61Test(
 	t *testing.T,
 	st *Store,
@@ -871,7 +871,7 @@ func passedDiagnosisEnvelopeWithIDForFinalizeTest(
 	return envelope
 }
 
-// WO-66: a diagnosis shaped as it was before the status field
+// WO-61: a diagnosis shaped as it was before the status field
 func legacyPromotedDiagnosisEnvelope(
 	t *testing.T,
 	threadID string,
@@ -883,7 +883,7 @@ func legacyPromotedDiagnosisEnvelope(
 	return legacyPromotedDiagnosisEnvelopeWithID(t, threadID, diagnosis, "msg_diagnosis", "idem_diagnosis", at)
 }
 
-// WO-66: the legacy shape with a chosen message id
+// WO-61: the legacy shape with a chosen message id
 func legacyPromotedDiagnosisEnvelopeWithID(
 	t *testing.T,
 	threadID string,

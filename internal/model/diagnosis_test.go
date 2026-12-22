@@ -76,7 +76,7 @@ func TestDiagnosisValidateRejectsBlankEvidenceIDs(t *testing.T) {
 	}
 }
 
-// WO-1: no work from an incomplete diagnosis
+// WO-1: an incomplete diagnosis fails validation
 func TestDiagnosisValidateRejectsMissingRequiredFields(t *testing.T) {
 	t.Helper()
 

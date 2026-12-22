@@ -273,7 +273,7 @@ func (e Envelope) validate(requireOffbandSignature bool) error {
 	return nil
 }
 
-// WO-47: fields every envelope must carry
+// WO-1: fields every envelope must carry
 func (e Envelope) validateBase() error {
 	switch {
 	case strings.TrimSpace(e.MessageID) == "":
@@ -416,7 +416,7 @@ func (e Envelope) validateRouting(requireOffbandSignature bool) error {
 }
 
 // Validate applies structural checks to artifact metadata.
-// WO-1: artifact metadata must be complete
+// WO-24: artifact metadata must be complete
 func (a Artifact) Validate() error {
 	switch {
 	case strings.TrimSpace(a.ArtifactID) == "":

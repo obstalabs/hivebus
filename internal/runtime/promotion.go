@@ -17,7 +17,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/work"
 )
 
-// WO-2: the service identities that sign promotion envelopes
+// WO-2: the service identities named on promotion envelopes
 const (
 	workledgerParticipantID = "service.workledger"
 	hivebusParticipantID    = "service.hivebus"
@@ -40,7 +40,7 @@ type promoteThreadResponse struct {
 	Snapshot  store.ThreadSnapshot `json:"snapshot"`
 }
 
-// WO-2: only a verified diagnosis becomes a work order
+// WO-54: only a verified diagnosis becomes a work order
 func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 	if s.workOrders == nil {
 		writeError(w, http.StatusServiceUnavailable, errors.New("workledger bridge is not configured"))
@@ -170,7 +170,7 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 
 // promotedRetryReceipt mirrors the receipt fields needed for WO-72 exact
 // retry binding without widening the public promotion response schema.
-// WO-62: the stored receipt fields a retry is compared with
+// WO-72: the stored receipt fields a retry is compared with
 type promotedRetryReceipt struct {
 	TrackingSystem         string           `json:"tracking_system"`
 	WorkledgerProject      string           `json:"workledger_project"`
@@ -332,7 +332,7 @@ func promotedWorkOrderMatchesRetry(
 // WO-74/WO-77: count every promotion-passed Workledger receipt-shaped fact for
 // the thread/project. Malformed or mismatched receipts make the legacy lane
 // ambiguous instead of disappearing from fallback accounting.
-// WO-74: finds older receipts that could belong to this retry
+// WO-77: finds older receipts that could belong to this retry
 func promotedWorkOrderCandidate(
 	envelope model.Envelope,
 	draft work.Draft,
@@ -366,7 +366,7 @@ func promotedWorkOrderCandidate(
 	return receipt, true, true
 }
 
-// WO-74: a receipt must describe the same work as the retry
+// WO-72: a receipt must describe the same work as the retry
 func promotedRetryReceiptMatchesDraft(receipt promotedRetryReceipt, draft work.Draft) bool {
 	if strings.TrimSpace(receipt.TrackingSystem) != "workledger" {
 		return false

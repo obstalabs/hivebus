@@ -286,7 +286,7 @@ func queuedReceipt(record store.AgentMessageRecord) model.DeliveryReceiptPayload
 	}
 }
 
-// WO-20: tells the sender the message was taken
+// WO-20: builds the receipt for a delivered message
 func deliveredReceipt(record store.AgentMessageRecord) model.DeliveryReceiptPayload {
 	return model.DeliveryReceiptPayload{
 		TargetParticipantID: record.Message.TargetParticipantID,

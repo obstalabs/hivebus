@@ -11,7 +11,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-26: duplicate, stale and late clarification replies fail distinctly
+// WO-26: clarification errors: already pending, no longer pending, deadline passed
 var (
 	ErrClarificationPending = errors.New("clarification is already pending")
 	ErrClarificationStale   = errors.New("clarification is no longer pending")
