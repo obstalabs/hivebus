@@ -223,9 +223,22 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 
+	_ = encodeJSON(w, value)
+}
+
+// WO-423: the one reply encoding, for a reply that is built before it is sent.
+func encodeJSON(w io.Writer, value any) error {
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")
-	_ = encoder.Encode(value)
+	return encoder.Encode(value)
+}
+
+// WO-423: sends a reply that is already encoded.
+func writeJSONBytes(w http.ResponseWriter, status int, reply []byte) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+
+	_, _ = w.Write(reply)
 }
 
 // WO-23: server timestamps are UTC

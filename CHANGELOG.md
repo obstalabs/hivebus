@@ -40,6 +40,11 @@
   and at claim; with authentication, capabilities come from the token file or an operator's approval,
   an operator acting for a worker is held to what that worker holds, and a task with no selector goes to
   nobody (hivebus/WO-420)
+- A worker adds files only to the task it holds a lease on, and reads only that task's files, the operator's
+  and those the task names; a digest alone opens nothing, and stored bytes that nothing records are read by
+  nobody. A read that outlasts its lease returns nothing, and a
+  task's file name opens only what the thread held when the task was written. Files uploaded before this release stay readable
+  to a worker only if they were attached when the thread was created (hivebus/WO-423)
 - What a worker submits on a claimed task records `trace.verified` as false and no promotion status, and a
   clarification carries an authorization the server writes, with approval pending; a signed envelope that
   states any of these otherwise, or a clarification payload with unknown, repeated or null

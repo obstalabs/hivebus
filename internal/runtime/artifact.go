@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -46,6 +47,12 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, calle
 	}
 
 	threadID := r.PathValue("threadID")
+	// WO-423: the caller and its task, before the thread is read and before a byte is written.
+	caller, err := s.store.MayAddArtifact(r.Context(), caller, threadID, currentTime())
+	if err != nil {
+		writeUploadRefusal(w, err)
+		return
+	}
 	if _, err := s.store.LoadThread(r.Context(), threadID); err != nil {
 		switch {
 		case errors.Is(err, store.ErrThreadNotFound):
@@ -65,6 +72,12 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, calle
 	body, err := decodeArtifactBody(request.BodyBase64)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	// WO-423: again, right before the bytes are written: reading the body may have outlasted the lease.
+	if _, err := s.store.MayAddArtifact(r.Context(), caller, threadID, currentTime()); err != nil {
+		writeUploadRefusal(w, err)
 		return
 	}
 
@@ -108,15 +121,43 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, calle
 	}
 }
 
+// WO-423: a worker without the lease is told what an unknown thread is told.
+func writeUploadRefusal(w http.ResponseWriter, err error) {
+	if errors.Is(err, store.ErrThreadNotFound) {
+		writeError(w, http.StatusNotFound, err)
+		return
+	}
+	writeError(w, http.StatusInternalServerError, err)
+}
+
+// WO-423: a digest the caller may not read is told what an unknown one is told.
+func writeReadRefusal(w http.ResponseWriter, err error) {
+	if errors.Is(err, os.ErrNotExist) {
+		writeError(w, http.StatusNotFound, os.ErrNotExist)
+		return
+	}
+	writeError(w, http.StatusInternalServerError, err)
+}
+
 // WO-24: serves a recorded artifact back
 // WO-413: the route table supplies the caller.
-func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, _ store.Caller) {
+func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	if s.artifacts == nil {
 		writeError(w, http.StatusInternalServerError, errors.New("artifact store is not configured"))
 		return
 	}
 
-	manifest, body, err := s.artifacts.Get(r.Context(), r.PathValue("sha256"))
+	digest := r.PathValue("sha256")
+	// WO-423: a well formed digest is looked up only for a caller who may read it; a malformed one is
+	// refused by the blob store, the same for everyone.
+	if model.IsSHA256Hex(digest) {
+		if err := s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {
+			writeReadRefusal(w, err)
+			return
+		}
+	}
+
+	manifest, body, err := s.artifacts.Get(r.Context(), digest)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		writeError(w, http.StatusNotFound, err)
@@ -125,10 +166,21 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, _ sto
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, err)
 	default:
-		writeJSON(w, http.StatusOK, getArtifactResponse{
+		var reply bytes.Buffer
+		if err := encodeJSON(&reply, getArtifactResponse{
 			Manifest:   manifest,
 			BodyBase64: base64.StdEncoding.EncodeToString(body),
-		})
+		}); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		// WO-423: the last thing before the first byte is sent, since reading and encoding the file take time.
+		// A lease that runs out after this check cannot be caught: no check is atomic with the write.
+		if err := s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {
+			writeReadRefusal(w, err)
+			return
+		}
+		writeJSONBytes(w, http.StatusOK, reply.Bytes())
 	}
 }
 

@@ -282,6 +282,11 @@ The server records who sent what a worker submits, and what was approved or veri
 stored with `trace.verified` false and no promotion status, and a clarification with approval `pending`. A
 signed envelope cannot be rewritten, so it has to state exactly that.
 
+Files belong to tasks. A worker with an active lease adds files to that task and reads them, along with files
+an operator added to the thread and files the task request names,
+if the thread already held them when the task was written. When the lease ends, the next holder of
+the task reads its files and the former holder does not. Operators need no lease.
+
 ## Architecture
 
 In Hivebus, one agent asks another a read-only question -- "which checkout is canonical?

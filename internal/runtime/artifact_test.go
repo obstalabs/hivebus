@@ -33,7 +33,7 @@ func TestPutArtifactStoresManifestAndAssociatesThreadEvidence(t *testing.T) {
 		bytes.NewReader(uploadBody),
 	)
 	uploadReq.Header.Set("Content-Type", "application/json")
-	uploadReq.Header.Set("Authorization", "Bearer worker-secret")
+	uploadReq.Header.Set("Authorization", "Bearer operator-secret")
 	uploadRec := httptest.NewRecorder()
 	handler.ServeHTTP(uploadRec, uploadReq)
 	if uploadRec.Code != http.StatusCreated {
@@ -106,7 +106,7 @@ func TestGetArtifactReturnsManifestAndBody(t *testing.T) {
 		bytes.NewReader(uploadBody),
 	)
 	uploadReq.Header.Set("Content-Type", "application/json")
-	uploadReq.Header.Set("Authorization", "Bearer worker-secret")
+	uploadReq.Header.Set("Authorization", "Bearer operator-secret")
 	uploadRec := httptest.NewRecorder()
 	handler.ServeHTTP(uploadRec, uploadReq)
 	if uploadRec.Code != http.StatusCreated {
@@ -119,7 +119,7 @@ func TestGetArtifactReturnsManifestAndBody(t *testing.T) {
 	}
 
 	getReq := httptest.NewRequest(http.MethodGet, "/v0/artifacts/"+uploadResp.Manifest.SHA256, nil)
-	getReq.Header.Set("Authorization", "Bearer worker-secret")
+	getReq.Header.Set("Authorization", "Bearer operator-secret")
 	getRec := httptest.NewRecorder()
 	handler.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {

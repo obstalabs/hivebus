@@ -371,6 +371,17 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		)`,
+		// WO-423: who added a file, and under which task; both empty for an operator.
+		`CREATE TABLE IF NOT EXISTS artifact_uploads (
+			sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+			thread_id TEXT NOT NULL,
+			task_message_id TEXT NOT NULL,
+			uploader TEXT NOT NULL,
+			artifact_id TEXT NOT NULL,
+			sha256 TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS artifact_uploads_thread_digest_idx
+			ON artifact_uploads(thread_id, sha256)`,
 		`CREATE TABLE IF NOT EXISTS agent_messages (
 			message_id TEXT PRIMARY KEY,
 			sender_session_id TEXT NOT NULL,

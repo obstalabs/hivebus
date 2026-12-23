@@ -36,6 +36,8 @@ type Caller struct {
 	channelRoles string
 	// WO-420: the capabilities the token file grants, joined the same way.
 	capabilities string
+	// WO-423: the lease an upload was admitted under; empty until MayAddArtifact binds one.
+	uploadLease string
 }
 
 // WO-420: the same worker caller, holding the capabilities the token file grants it.
