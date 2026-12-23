@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-173: version fields in machine-readable form
 type versionOutput struct {
 	Version       string `json:"version"`
 	BinarySHA     string `json:"binary_sha"`
@@ -19,6 +20,7 @@ type versionOutput struct {
 // absent — a plain `go install module@version` build — it falls back to the module version
 // embedded in the binary by the Go toolchain, so a released binary reports its real version
 // instead of the "dev" default.
+// WO-142: a binary from go install still reports its real version
 func resolveVersion() string {
 	if Version != "dev" {
 		return strings.TrimPrefix(Version, "v")
@@ -31,6 +33,7 @@ func resolveVersion() string {
 	return Version
 }
 
+// WO-173: every build field has a value, stamped or not
 func currentBuildInfo() versionOutput {
 	out := versionOutput{
 		Version:       strings.TrimSpace(resolveVersion()),
@@ -49,6 +52,7 @@ func currentBuildInfo() versionOutput {
 	return out
 }
 
+// WO-173: prints version and build provenance as text or JSON
 func newVersionCommand() *cobra.Command {
 	var jsonOutput bool
 
@@ -77,6 +81,7 @@ func newVersionCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-1: shared indented JSON output
 func writeJSON(w io.Writer, value any) error {
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")

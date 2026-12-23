@@ -34,10 +34,12 @@ import (
 
 // readHeaderTimeout matches the daemon path (internal/cli/serve.go) so embedded
 // and standalone serving share the same slow-loris protection.
+// WO-150: header read limit for the embedded server
 const readHeaderTimeout = 5 * time.Second
 
 // config is the dependency set serve needs. It stays internal because it carries
 // internal store/runtime types; external embedders use LocalConfig instead.
+// WO-169: unexported, so ServeLocal is the public entry point
 type config struct {
 	// Store is the opened append-only event/agent store. Required.
 	Store *store.Store
@@ -52,6 +54,7 @@ type config struct {
 
 // LocalConfig is the public, external-module embedding path. It keeps internal
 // store/runtime concrete types behind this package boundary.
+// WO-154: embedders configure with paths, not internal types
 type LocalConfig struct {
 	// StorePath is the SQLite database file used by the embedded runtime. Required.
 	StorePath string // WO-154: public embed config must not require internal/store imports.
@@ -67,6 +70,7 @@ type LocalConfig struct {
 // reaching into net/http details. Per net/http, Shutdown closes the active
 // listener; the caller is responsible for removing any socket file after
 // Shutdown returns.
+// WO-150: a running embedded server the caller can shut down
 type Server struct {
 	httpServer *http.Server
 	done       chan struct{} // WO-156: terminal signal is observed, never drained.
@@ -130,6 +134,7 @@ func serve(ctx context.Context, listener net.Listener, cfg config) (*Server, err
 // When AuthDisabled is true, the caller must provide an honest local-only
 // listener; this package rejects non-local TCP listeners as a guardrail, but the
 // embedder still owns the listener it passes in.
+// WO-154: serves over a caller's listener using only public types
 func ServeLocal(ctx context.Context, listener net.Listener, cfg LocalConfig) (*Server, error) {
 	if listener == nil {
 		return nil, errors.New("embed: listener is required")
@@ -164,6 +169,7 @@ func ServeLocal(ctx context.Context, listener net.Listener, cfg LocalConfig) (*S
 	return srv, nil
 }
 
+// WO-163: auth is on unless disabled explicitly for a local listener
 func localKeyStore(listener net.Listener, cfg LocalConfig) (*runtime.KeyStore, error) {
 	verifyKey := strings.TrimSpace(cfg.APIVerifyKey)
 	if cfg.AuthDisabled {
@@ -185,6 +191,7 @@ func localKeyStore(listener net.Listener, cfg LocalConfig) (*runtime.KeyStore, e
 	return keys, nil
 }
 
+// WO-163: accepts local sockets and loopback addresses only
 func listenerIsLocalOnly(listener net.Listener) bool {
 	if listener == nil || listener.Addr() == nil {
 		return false
@@ -211,6 +218,7 @@ func listenerIsLocalOnly(listener net.Listener) bool {
 // Shutdown gracefully stops serving and waits for in-flight requests to drain or
 // the context to expire. It closes the active listener through net/http and
 // returns nil on a clean stop (http.ErrServerClosed is treated as success).
+// WO-158: owned resources close even after a serve error
 func (s *Server) Shutdown(ctx context.Context) error {
 	if s == nil || s.httpServer == nil {
 		return nil
@@ -239,6 +247,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 // Err returns the serve goroutine's terminal error without waiting, or nil if it
 // is still running. http.ErrServerClosed is normalized to nil.
+// WO-156: reports the serve error without consuming it
 func (s *Server) Err() error {
 	if s == nil || s.done == nil {
 		return nil
@@ -253,6 +262,7 @@ func (s *Server) Err() error {
 	}
 }
 
+// WO-156: stores the result, then closes done once
 func (s *Server) finish(err error) {
 	s.mu.Lock()
 	s.err = err
@@ -260,6 +270,7 @@ func (s *Server) finish(err error) {
 	close(s.done)
 }
 
+// WO-158: closes what ServeLocal opened, once
 func (s *Server) closeOwned() error {
 	s.closeOnce.Do(func() {
 		for _, closeFn := range s.closeFns {
@@ -274,6 +285,7 @@ func (s *Server) closeOwned() error {
 	return s.closeErr
 }
 
+// WO-150: a normal server close is not an error
 func normalizeServeError(err error) error {
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err

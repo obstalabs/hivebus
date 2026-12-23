@@ -11,8 +11,10 @@ import (
 )
 
 // MessageType identifies the intent of an envelope.
+// WO-1: an envelope states its intent
 type MessageType string
 
+// WO-1: every message type the protocol accepts
 const (
 	MessageTypeTaskRequest            MessageType = "task.request"
 	MessageTypeTaskAccepted           MessageType = "task.accepted"
@@ -56,8 +58,10 @@ const (
 )
 
 // Visibility describes whether a message appears in-band or uses the ether/off-band pipe.
+// WO-82: in-band or off-band delivery
 type Visibility string
 
+// WO-82: the visibility values
 const (
 	// WO-82: orthogonal routing field values are signed envelope data, not delivery behavior.
 	VisibilityInband  Visibility = "inband"
@@ -65,8 +69,10 @@ const (
 )
 
 // Scope describes whether a message targets one route recipient or announces to a broadcast scope.
+// WO-82: one recipient or a broadcast
 type Scope string
 
+// WO-82: the scope values
 const (
 	// WO-82: direction is derived from route composition, so scope stays independent.
 	ScopeTargeted  Scope = "targeted"
@@ -74,8 +80,10 @@ const (
 )
 
 // ReplyPolicy describes how replies are expected to flow from this envelope.
+// WO-82: where replies are expected to go
 type ReplyPolicy string
 
+// WO-82: the reply policy values
 const (
 	// WO-82: named message modes emerge from these reply fields instead of a direction enum.
 	ReplyPolicyNone          ReplyPolicy = "none"
@@ -85,8 +93,10 @@ const (
 )
 
 // CollectionPolicy describes how broadcast replies are collected when ReplyPolicyCollect is set.
+// WO-82: how replies to a broadcast are gathered
 type CollectionPolicy string
 
+// WO-82: the collection policy values
 const (
 	// WO-82: collector semantics are described in the schema but delivered by later routing WOs.
 	CollectionPolicyNone            CollectionPolicy = "none"
@@ -96,6 +106,7 @@ const (
 	CollectionPolicyManualReview    CollectionPolicy = "manual_review"
 )
 
+// WO-1: unknown message types are refused
 var validMessageTypes = []MessageType{
 	MessageTypeTaskRequest,
 	MessageTypeTaskAccepted,
@@ -136,16 +147,19 @@ var validMessageTypes = []MessageType{
 	MessageTypeAuthorityDirective,
 }
 
+// WO-82: validation accepts only listed visibilities
 var validVisibilities = []Visibility{
 	VisibilityInband,
 	VisibilityOffband,
 }
 
+// WO-82: validation accepts only listed scopes
 var validScopes = []Scope{
 	ScopeTargeted,
 	ScopeBroadcast,
 }
 
+// WO-82: validation accepts only listed reply policies
 var validReplyPolicies = []ReplyPolicy{
 	ReplyPolicyNone,
 	ReplyPolicyReplyToSender,
@@ -153,6 +167,7 @@ var validReplyPolicies = []ReplyPolicy{
 	ReplyPolicyCollect,
 }
 
+// WO-82: validation accepts only listed collection policies
 var validCollectionPolicies = []CollectionPolicy{
 	CollectionPolicyNone,
 	CollectionPolicyFirst,
@@ -162,6 +177,7 @@ var validCollectionPolicies = []CollectionPolicy{
 }
 
 // Trace captures provenance for audit and replay.
+// WO-1: correlation and verification state carried by an envelope
 type Trace struct {
 	CorrelationID   string          `json:"correlation_id"`
 	SpanID          string          `json:"span_id,omitempty"`
@@ -172,8 +188,10 @@ type Trace struct {
 
 // PromotionStatus labels whether a promotion-related envelope is still pending,
 // failed before promotion completed, or passed the full gate.
+// WO-54: marks whether promotion truth is pending, passed or failed
 type PromotionStatus string
 
+// WO-54: the promotion states of an envelope
 const (
 	PromotionStatusPending PromotionStatus = "pending"
 	PromotionStatusPassed  PromotionStatus = "passed"
@@ -181,6 +199,7 @@ const (
 )
 
 // Security describes the transport-level security posture of an envelope.
+// WO-1: signature fields carried with an envelope
 type Security struct {
 	Scheme    string `json:"scheme"`
 	Nonce     string `json:"nonce"`
@@ -189,6 +208,7 @@ type Security struct {
 }
 
 // Envelope is the machine-native message unit that moves through the bus.
+// WO-1: the one message shape every transport carries
 type Envelope struct {
 	MessageID        string           `json:"message_id"`
 	ThreadID         string           `json:"thread_id"`
@@ -213,6 +233,7 @@ type Envelope struct {
 }
 
 // Artifact stores evidence metadata without inlining unbounded blobs into the thread.
+// WO-1: evidence described by metadata, not inlined blobs
 type Artifact struct {
 	ArtifactID  string `json:"artifact_id"`
 	Name        string `json:"name"`
@@ -225,6 +246,7 @@ type Artifact struct {
 }
 
 // Validate applies structural checks that must hold before any routing.
+// WO-1: structural checks on an envelope
 func (e Envelope) Validate() error {
 	return e.validate(true)
 }
@@ -234,6 +256,7 @@ func (e Envelope) validateForSigning() error {
 	return e.validate(false)
 }
 
+// WO-82: off-band messages must be signed, except while signing
 func (e Envelope) validate(requireOffbandSignature bool) error {
 	if err := e.validateBase(); err != nil {
 		return err
@@ -250,6 +273,7 @@ func (e Envelope) validate(requireOffbandSignature bool) error {
 	return nil
 }
 
+// WO-1: fields every envelope must carry
 func (e Envelope) validateBase() error {
 	switch {
 	case strings.TrimSpace(e.MessageID) == "":
@@ -317,6 +341,7 @@ func (e Envelope) validateBase() error {
 	return nil
 }
 
+// WO-82: routing fields must not contradict each other
 func (e Envelope) validateRouting(requireOffbandSignature bool) error {
 	if e.Visibility != "" && !slices.Contains(validVisibilities, e.Visibility) {
 		return fmt.Errorf("unsupported visibility %q", e.Visibility)
@@ -391,6 +416,7 @@ func (e Envelope) validateRouting(requireOffbandSignature bool) error {
 }
 
 // Validate applies structural checks to artifact metadata.
+// WO-24: artifact metadata must be complete
 func (a Artifact) Validate() error {
 	switch {
 	case strings.TrimSpace(a.ArtifactID) == "":
@@ -416,6 +442,7 @@ func (a Artifact) Validate() error {
 	return nil
 }
 
+// WO-24: guesses a type when the uploader gives none
 func DefaultContentType(body []byte) string {
 	if len(body) == 0 {
 		return "application/octet-stream"
@@ -424,6 +451,7 @@ func DefaultContentType(body []byte) string {
 	return http.DetectContentType(body)
 }
 
+// WO-24: checks a digest has the right shape
 func IsSHA256Hex(value string) bool {
 	if len(value) != 64 {
 		return false
@@ -441,6 +469,7 @@ func IsSHA256Hex(value string) bool {
 }
 
 // ValidateTaskRequest applies runtime checks for a claimable task envelope.
+// WO-23: checks that an envelope is a well-formed task request
 func (e Envelope) ValidateTaskRequest() error {
 	if err := e.Validate(); err != nil {
 		return err
@@ -453,6 +482,7 @@ func (e Envelope) ValidateTaskRequest() error {
 }
 
 // ValidateTaskAccepted applies runtime checks for a task.accepted envelope.
+// WO-23: an acceptance must reply to its task
 func (e Envelope) ValidateTaskAccepted(request Envelope) error {
 	if err := request.ValidateTaskRequest(); err != nil {
 		return fmt.Errorf("invalid request envelope: %w", err)
@@ -474,6 +504,7 @@ func (e Envelope) ValidateTaskAccepted(request Envelope) error {
 }
 
 // ValidateTaskResultFinal applies runtime checks for a task.result.final envelope.
+// WO-23: a result must reply to its task
 func (e Envelope) ValidateTaskResultFinal(request Envelope) error {
 	if err := request.ValidateTaskRequest(); err != nil {
 		return fmt.Errorf("invalid request envelope: %w", err)
@@ -495,6 +526,7 @@ func (e Envelope) ValidateTaskResultFinal(request Envelope) error {
 }
 
 // ValidateTaskResultPart applies runtime checks for a task.result.partial envelope.
+// WO-25@v3: partial output must belong to its task
 func (e Envelope) ValidateTaskResultPart(request Envelope) error {
 	if err := request.ValidateTaskRequest(); err != nil {
 		return fmt.Errorf("invalid request envelope: %w", err)
@@ -516,6 +548,7 @@ func (e Envelope) ValidateTaskResultPart(request Envelope) error {
 }
 
 // ValidateClarificationRequest applies runtime checks for a clarification.request envelope.
+// WO-26: a question needs its task and a deadline
 func (e Envelope) ValidateClarificationRequest(request Envelope) error {
 	if err := request.ValidateTaskRequest(); err != nil {
 		return fmt.Errorf("invalid request envelope: %w", err)
@@ -540,6 +573,7 @@ func (e Envelope) ValidateClarificationRequest(request Envelope) error {
 }
 
 // ValidateClarificationResponse applies runtime checks for a clarification.response envelope.
+// WO-26: an answer must match the pending question
 func (e Envelope) ValidateClarificationResponse(
 	taskRequest Envelope,
 	clarificationRequest Envelope,

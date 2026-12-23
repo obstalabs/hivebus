@@ -10,8 +10,10 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-66: fixtures may not fake a passed promotion with one envelope
 var errSinglePassedPromotionFixture = errors.New("single promotion-passed recovery fixture must use pair finalization")
 
+// WO-44: unverified content stays out of the capsule
 func TestBuildPromotedThreadRecoveryCapsuleUsesVerifiedProvenanceOnly(t *testing.T) {
 	t.Helper()
 
@@ -133,6 +135,7 @@ func TestBuildPromotedThreadRecoveryCapsuleUsesVerifiedProvenanceOnly(t *testing
 	}
 }
 
+// WO-44: no capsule before a real promotion
 func TestBuildPromotedThreadRecoveryCapsuleRequiresPromotionAndResolvedDiagnosis(t *testing.T) {
 	t.Helper()
 
@@ -182,6 +185,7 @@ func TestBuildPromotedThreadRecoveryCapsuleRequiresPromotionAndResolvedDiagnosis
 	}
 }
 
+// WO-54: pending attempts never appear as recovered truth
 func TestBuildPromotedThreadRecoveryCapsuleIgnoresPendingPromotionLane(t *testing.T) {
 	t.Helper()
 
@@ -231,6 +235,7 @@ func TestBuildPromotedThreadRecoveryCapsuleIgnoresPendingPromotionLane(t *testin
 	}
 }
 
+// WO-61: threads promoted before the status field still recover
 func TestBuildPromotedThreadRecoveryCapsuleAcceptsLegacyPromotedEnvelopes(t *testing.T) {
 	t.Helper()
 
@@ -272,6 +277,7 @@ func TestBuildPromotedThreadRecoveryCapsuleAcceptsLegacyPromotedEnvelopes(t *tes
 	}
 }
 
+// WO-61: a passed status beats the legacy guess
 func TestBuildPromotedThreadRecoveryCapsulePrefersExplicitPromotionStatusOverLegacyFallback(t *testing.T) {
 	t.Helper()
 
@@ -355,6 +361,7 @@ func TestBuildPromotedThreadRecoveryCapsulePrefersExplicitPromotionStatusOverLeg
 	}
 }
 
+// WO-61: an unverified passed mark does not close the fallback
 func TestBuildPromotedThreadRecoveryCapsuleKeepsLegacyFallbackForUnverifiedExplicitStatus(t *testing.T) {
 	t.Helper()
 
@@ -422,6 +429,7 @@ func TestBuildPromotedThreadRecoveryCapsuleKeepsLegacyFallbackForUnverifiedExpli
 	}
 }
 
+// WO-61: failed or pending marks do not close the fallback
 func TestBuildPromotedThreadRecoveryCapsuleKeepsLegacyFallbackForFailedOrPendingStatus(t *testing.T) {
 	t.Helper()
 
@@ -495,6 +503,7 @@ func TestBuildPromotedThreadRecoveryCapsuleKeepsLegacyFallbackForFailedOrPending
 	}
 }
 
+// WO-61: broken passed evidence leaves legacy recovery working
 func TestBuildPromotedThreadRecoveryCapsuleKeepsLegacyFallbackForInvalidPassedEvidence(t *testing.T) {
 	t.Helper()
 
@@ -580,6 +589,7 @@ func TestBuildPromotedThreadRecoveryCapsuleKeepsLegacyFallbackForInvalidPassedEv
 	}
 }
 
+// WO-71: the fixture helper refuses an impossible passed state
 func TestAppendTestEnvelopeRejectsAccidentalSinglePassedPromotionFixture(t *testing.T) {
 	t.Helper()
 
@@ -603,6 +613,7 @@ func TestAppendTestEnvelopeRejectsAccidentalSinglePassedPromotionFixture(t *test
 	}
 }
 
+// WO-70: ordinary diagnosis fixtures carry no authority
 func TestDiagnosisEnvelopeDefaultsToNonPassedPromotionState(t *testing.T) {
 	t.Helper()
 
@@ -625,6 +636,7 @@ func TestDiagnosisEnvelopeDefaultsToNonPassedPromotionState(t *testing.T) {
 	}
 }
 
+// WO-61: seeds pre-status data under an explicit legacy name
 func appendLegacyPromotedPairForWO61Test(
 	t *testing.T,
 	st *Store,
@@ -658,6 +670,7 @@ func appendLegacyPromotedPairForWO61Test(
 	return legacyDiagnosis, legacyPromotion
 }
 
+// WO-61: stores broken passed data that recovery must survive
 func appendPoisonedPassedPromotionEnvelopeForWO61Test(
 	t *testing.T,
 	st *Store,
@@ -682,6 +695,7 @@ func appendPoisonedPassedPromotionEnvelopeForWO61Test(
 	}
 }
 
+// WO-66: fixtures append through the guarded path
 func appendTestEnvelope(t *testing.T, st *Store, envelope model.Envelope) {
 	t.Helper()
 
@@ -690,6 +704,7 @@ func appendTestEnvelope(t *testing.T, st *Store, envelope model.Envelope) {
 	}
 }
 
+// WO-71: fixtures and the negative guard share one append path
 func appendTestEnvelopeForTest(t *testing.T, st *Store, envelope model.Envelope) error {
 	t.Helper()
 
@@ -707,6 +722,7 @@ func appendTestEnvelopeForTest(t *testing.T, st *Store, envelope model.Envelope)
 	return st.AppendEnvelope(t.Context(), envelope)
 }
 
+// WO-66: keeps passed promotion state out of generic fixtures
 func validateOrdinaryTestEnvelope(envelope model.Envelope) error {
 	if envelope.Trace.Verified &&
 		isPromotionRecoveryEnvelopeType(envelope.Type) &&
@@ -717,6 +733,7 @@ func validateOrdinaryTestEnvelope(envelope model.Envelope) error {
 	return nil
 }
 
+// WO-66: only legacy fixtures bypass the guarded append
 func appendLegacyPromotionEnvelopeForTest(t *testing.T, st *Store, envelope model.Envelope) error {
 	t.Helper()
 
@@ -736,6 +753,7 @@ func appendLegacyPromotionEnvelopeForTest(t *testing.T, st *Store, envelope mode
 	return tx.Commit()
 }
 
+// WO-66: seeds passed truth through finalization, as production does
 func appendAuthoritativePromotionPairForTest(
 	t *testing.T,
 	st *Store,
@@ -776,6 +794,7 @@ func appendAuthoritativePromotionPairForTest(
 	}
 }
 
+// WO-44: builds a diagnosis envelope for recovery cases
 func diagnosisEnvelope(
 	t *testing.T,
 	threadID string,
@@ -787,6 +806,7 @@ func diagnosisEnvelope(
 	return diagnosisEnvelopeWithID(t, threadID, diagnosis, "msg_diagnosis", "idem_diagnosis", at)
 }
 
+// WO-70: an ordinary diagnosis fixture is not passed by default
 func diagnosisEnvelopeWithID(
 	t *testing.T,
 	threadID string,
@@ -821,6 +841,7 @@ func diagnosisEnvelopeWithID(
 	}
 }
 
+// WO-70: passed diagnoses are made only by an explicitly named helper
 func passedDiagnosisEnvelopeForFinalizeTest(
 	t *testing.T,
 	threadID string,
@@ -832,6 +853,7 @@ func passedDiagnosisEnvelopeForFinalizeTest(
 	return passedDiagnosisEnvelopeWithIDForFinalizeTest(t, threadID, diagnosis, "msg_diagnosis", "idem_diagnosis", at)
 }
 
+// WO-70: passed state is made only by this explicitly named helper
 func passedDiagnosisEnvelopeWithIDForFinalizeTest(
 	t *testing.T,
 	threadID string,
@@ -849,6 +871,7 @@ func passedDiagnosisEnvelopeWithIDForFinalizeTest(
 	return envelope
 }
 
+// WO-61: a diagnosis shaped as it was before the status field
 func legacyPromotedDiagnosisEnvelope(
 	t *testing.T,
 	threadID string,
@@ -860,6 +883,7 @@ func legacyPromotedDiagnosisEnvelope(
 	return legacyPromotedDiagnosisEnvelopeWithID(t, threadID, diagnosis, "msg_diagnosis", "idem_diagnosis", at)
 }
 
+// WO-61: the legacy shape with a chosen message id
 func legacyPromotedDiagnosisEnvelopeWithID(
 	t *testing.T,
 	threadID string,
@@ -875,6 +899,7 @@ func legacyPromotedDiagnosisEnvelopeWithID(
 	return envelope
 }
 
+// WO-44: a promotion receipt for recovery cases
 func workOrderEnvelope(threadID string, at time.Time) model.Envelope {
 	return model.Envelope{
 		MessageID: "msg_work_order",
@@ -906,6 +931,7 @@ func workOrderEnvelope(threadID string, at time.Time) model.Envelope {
 	}
 }
 
+// WO-44: encodes fixture payloads or fails the test
 func marshalJSONForTest(t *testing.T, value any) json.RawMessage {
 	t.Helper()
 

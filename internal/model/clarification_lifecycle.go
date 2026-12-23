@@ -8,8 +8,10 @@ import (
 	"strings"
 )
 
+// WO-11: where a clarification message is on its way
 type ClarificationReceiptState string
 
+// WO-11: the receipt states
 const (
 	ClarificationReceiptQueued      ClarificationReceiptState = "queued"
 	ClarificationReceiptDelivered   ClarificationReceiptState = "delivered"
@@ -20,6 +22,7 @@ const (
 	ClarificationReceiptSessionSwap ClarificationReceiptState = "session_replaced"
 )
 
+// WO-11: validation accepts only listed states
 var validClarificationReceiptStates = []ClarificationReceiptState{
 	ClarificationReceiptQueued,
 	ClarificationReceiptDelivered,
@@ -30,8 +33,10 @@ var validClarificationReceiptStates = []ClarificationReceiptState{
 	ClarificationReceiptSessionSwap,
 }
 
+// WO-11: why a clarification could not proceed
 type ClarificationFailureState string
 
+// WO-11: the failure states
 const (
 	ClarificationFailureDuplicateRequest ClarificationFailureState = "duplicate_request"
 	ClarificationFailureStaleRequest     ClarificationFailureState = "stale_request"
@@ -43,6 +48,7 @@ const (
 	ClarificationFailureMaxRounds        ClarificationFailureState = "max_rounds_exceeded"
 )
 
+// WO-11: validation accepts only listed failures
 var validClarificationFailureStates = []ClarificationFailureState{
 	ClarificationFailureDuplicateRequest,
 	ClarificationFailureStaleRequest,
@@ -54,20 +60,24 @@ var validClarificationFailureStates = []ClarificationFailureState{
 	ClarificationFailureMaxRounds,
 }
 
+// WO-11: how a clarification ended
 type ClarificationTerminalOutcome string
 
+// WO-11: the terminal outcomes
 const (
 	ClarificationOutcomeReadyForWO ClarificationTerminalOutcome = "ready_for_wo"
 	ClarificationOutcomeNeedsHuman ClarificationTerminalOutcome = "needs_human"
 	ClarificationOutcomeAbandoned  ClarificationTerminalOutcome = "abandoned"
 )
 
+// WO-11: validation accepts only listed outcomes
 var validClarificationTerminalOutcomes = []ClarificationTerminalOutcome{
 	ClarificationOutcomeReadyForWO,
 	ClarificationOutcomeNeedsHuman,
 	ClarificationOutcomeAbandoned,
 }
 
+// WO-11: reports delivery of a clarification message
 type ClarificationReceiptPayload struct {
 	RequestMessageID string                    `json:"request_message_id"`
 	TargetSessionID  string                    `json:"target_session_id,omitempty"`
@@ -76,6 +86,7 @@ type ClarificationReceiptPayload struct {
 	Reason           string                    `json:"reason,omitempty"`
 }
 
+// WO-11: a receipt must name its request and state
 func (p ClarificationReceiptPayload) Validate() error {
 	switch {
 	case strings.TrimSpace(p.RequestMessageID) == "":
@@ -114,6 +125,7 @@ func (p ClarificationReceiptPayload) Validate() error {
 	return nil
 }
 
+// WO-11: records how one request ended
 type ClarificationOutcomePayload struct {
 	RequestMessageID string                       `json:"request_message_id"`
 	Outcome          ClarificationTerminalOutcome `json:"outcome"`
@@ -124,6 +136,7 @@ type ClarificationOutcomePayload struct {
 	EvidenceBytes    int64                        `json:"evidence_bytes"`
 }
 
+// WO-11: an unsuccessful outcome must name its failure
 func (p ClarificationOutcomePayload) Validate() error {
 	switch {
 	case strings.TrimSpace(p.RequestMessageID) == "":
@@ -164,6 +177,7 @@ func (p ClarificationOutcomePayload) Validate() error {
 	return nil
 }
 
+// WO-11: checks the envelope and its clarification payload together
 func (e Envelope) ValidateClarificationLifecycle() error {
 	if err := e.Validate(); err != nil {
 		return err

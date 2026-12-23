@@ -12,11 +12,13 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-2: a status change is recorded as an event
 type ThreadTransitionEvent struct {
 	Status    model.ThreadStatus `json:"status"`
 	UpdatedAt time.Time          `json:"updated_at"`
 }
 
+// WO-2: a transition needs a known status and a time
 func (e ThreadTransitionEvent) Validate() error {
 	if e.UpdatedAt.IsZero() {
 		return errors.New("updated_at is required")
@@ -36,6 +38,7 @@ func (e ThreadTransitionEvent) Validate() error {
 	return nil
 }
 
+// WO-2: moves a thread to its next status through the event log
 func (s *Store) TransitionThread(
 	ctx context.Context,
 	threadID string,
@@ -82,6 +85,7 @@ func (s *Store) TransitionThread(
 	return s.LoadThread(ctx, threadID)
 }
 
+// WO-2: appends the status change
 func insertThreadTransitionEventTx(
 	ctx context.Context,
 	tx *sql.Tx,

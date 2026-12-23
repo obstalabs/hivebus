@@ -43,11 +43,14 @@ import (
 // protocol contract version in internal/spec (spec.V0().Version). A consumer
 // asserts its vendored Version is within one minor of the peer's; see the
 // field-change discipline in the package doc.
+// WO-178: the fixture version kept in step with the protocol version
 const Version = "0.3.0"
 
 // Route identifies a /v0/agents wire surface covered by the fixtures.
+// WO-151: names one wire surface the fixtures cover
 type Route string
 
+// WO-151: the covered agent routes
 const (
 	RouteSessionRegister   Route = "agents.sessions.register"
 	RouteSessionHeartbeat  Route = "agents.sessions.heartbeat"
@@ -58,6 +61,7 @@ const (
 )
 
 // Routes returns every covered route in a stable order.
+// WO-151: lists the covered routes in a stable order
 func Routes() []Route {
 	rs := make([]Route, 0, len(goldenIndex))
 	for r := range goldenIndex {
@@ -67,11 +71,14 @@ func Routes() []Route {
 	return rs
 }
 
+// WO-151: ships the golden fixtures inside the package
+//
 //go:embed testdata/*.json
 var goldenFS embed.FS
 
 // goldenIndex maps each route to its golden fixture file. Adding a route means
 // adding its file here and a sample in samples.go.
+// WO-151: maps each route to its fixture file
 var goldenIndex = map[Route]string{
 	RouteSessionRegister:   "testdata/agents_sessions_register.json",
 	RouteSessionHeartbeat:  "testdata/agents_sessions_heartbeat.json",
@@ -82,6 +89,7 @@ var goldenIndex = map[Route]string{
 }
 
 // Golden returns the canonical wire bytes for a route (indented JSON).
+// WO-151: returns the fixture bytes for a route
 func Golden(route Route) ([]byte, error) {
 	path, ok := goldenIndex[route]
 	if !ok {
@@ -101,6 +109,7 @@ func Golden(route Route) ([]byte, error) {
 //
 // A consumer calls Compare(route, itsMarshaledRequest) in its own CI to
 // prove its wire types still match the shared contract.
+// WO-151: a consumer checks its wire types against the shared fixture
 func Compare(route Route, value any) error {
 	got, err := json.Marshal(value)
 	if err != nil {
@@ -115,6 +124,7 @@ func Compare(route Route, value any) error {
 
 // CompareBytes is Compare for callers that already have marshaled bytes. The
 // bytes must contain exactly one JSON document; only trailing whitespace is ignored.
+// WO-162: bytes must hold one JSON document and nothing after it
 func CompareBytes(route Route, got []byte) error {
 	want, err := Golden(route)
 	if err != nil {
@@ -123,6 +133,7 @@ func CompareBytes(route Route, got []byte) error {
 	return compareJSON(route, got, want)
 }
 
+// WO-151: reports drift between two normalized JSON documents
 func compareJSON(route Route, got, want []byte) error {
 	gotNorm, err := normalize(got)
 	if err != nil {
@@ -143,6 +154,7 @@ func compareJSON(route Route, got, want []byte) error {
 
 // normalize round-trips JSON through a generic value with sorted keys so that
 // field ordering and insignificant whitespace never cause false drift.
+// WO-151: order and whitespace never count as wire drift
 func normalize(data []byte) ([]byte, error) {
 	var v any
 	dec := json.NewDecoder(bytes.NewReader(data))

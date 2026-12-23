@@ -14,6 +14,7 @@ import (
 
 // registerHandleSession registers a session with a stable handle/repository and
 // an explicit lease, so a test can make one participant stale and another live.
+// WO-174: registers a session with a handle and lease
 func registerHandleSession(t *testing.T, handler http.Handler, sessionID, participantID, handle, repository string, leaseExpires time.Time) {
 	t.Helper()
 	body := marshalJSON(t, model.AgentSessionPayload{
@@ -38,6 +39,7 @@ func registerHandleSession(t *testing.T, handler http.Handler, sessionID, partic
 	}
 }
 
+// WO-174: sends a message as an operator
 func sendByHandle(t *testing.T, handler http.Handler, req sendAgentMessageRequest) *httptest.ResponseRecorder {
 	t.Helper()
 	body := marshalJSON(t, req)
@@ -53,6 +55,7 @@ func sendByHandle(t *testing.T, handler http.Handler, req sendAgentMessageReques
 // anchor at the HTTP send boundary: a stale p1 and a live p2 share the handle;
 // a send to target_handle=architect must route to p2, stamp resolution
 // provenance, and record the stale client hint as ignored.
+// WO-174: a handle reaches the live participant
 func TestSendToHandleRoutesFreshestLiveParticipantOverHTTP(t *testing.T) {
 	st := openTestStore(t)
 	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
@@ -110,6 +113,7 @@ func TestSendToHandleRoutesFreshestLiveParticipantOverHTTP(t *testing.T) {
 	assertHandleResolutionProvenance(t, delivered.Message)
 }
 
+// WO-176: a handle still routes after a bare heartbeat
 func TestHeartbeatOmittingHandleStillAllowsHandleSendOverHTTP(t *testing.T) {
 	st := openTestStore(t)
 	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
@@ -162,6 +166,7 @@ func TestHeartbeatOmittingHandleStillAllowsHandleSendOverHTTP(t *testing.T) {
 // TestChannelSendIgnoresTargetHandleRouting pins the directed-only boundary: a
 // send carrying a channel_id is a broadcast and MUST NOT resolve the handle,
 // even if one is present.
+// WO-174: channel sends do not resolve handles
 func TestChannelSendIgnoresTargetHandleRouting(t *testing.T) {
 	st := openTestStore(t)
 	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
@@ -204,6 +209,7 @@ func TestChannelSendIgnoresTargetHandleRouting(t *testing.T) {
 
 // TestSendToHandleNotLiveReturns409 pins the failure code when a handle exists
 // but no session is currently live.
+// WO-174: a handle with no live session is refused
 func TestSendToHandleNotLiveReturns409(t *testing.T) {
 	st := openTestStore(t)
 	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
@@ -223,12 +229,14 @@ func TestSendToHandleNotLiveReturns409(t *testing.T) {
 	}
 }
 
+// WO-174: counts a session's queued messages
 func inboxCount(t *testing.T, handler http.Handler, sessionID string) int {
 	t.Helper()
 	inbox := peekAgentInbox(t, handler, sessionID)
 	return len(inbox.Messages)
 }
 
+// WO-175: reads one stored message back
 func getAgentMessage(t *testing.T, handler http.Handler, messageID string) store.AgentMessageRecord {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/v0/agents/messages/"+messageID, nil)
@@ -245,6 +253,7 @@ func getAgentMessage(t *testing.T, handler http.Handler, messageID string) store
 	return record
 }
 
+// WO-175: reads a session's inbox back
 func peekAgentInbox(t *testing.T, handler http.Handler, sessionID string) inboxResponse {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/"+sessionID+"/inbox", nil)
@@ -261,6 +270,7 @@ func peekAgentInbox(t *testing.T, handler http.Handler, sessionID string) inboxR
 	return inbox
 }
 
+// WO-175: delivers a message and returns the reply
 func deliverAgentMessage(t *testing.T, handler http.Handler, messageID, sessionID string) deliverAgentMessageResponse {
 	t.Helper()
 	body := marshalJSON(t, deliverAgentMessageRequest{SessionID: sessionID})
@@ -279,6 +289,7 @@ func deliverAgentMessage(t *testing.T, handler http.Handler, messageID, sessionI
 	return resp
 }
 
+// WO-175: resolution fields survive each read
 func assertHandleResolutionProvenance(t *testing.T, message store.AgentMessage) {
 	t.Helper()
 	if message.TargetHandle != "architect" {

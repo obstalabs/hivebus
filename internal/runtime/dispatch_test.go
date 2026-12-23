@@ -9,6 +9,7 @@ import (
 	"time"
 )
 
+// WO-29: a named worker can claim the dispatch
 func TestDispatchCreatesClaimableTaskForTargetWorker(t *testing.T) {
 	t.Helper()
 
@@ -76,6 +77,7 @@ func TestDispatchCreatesClaimableTaskForTargetWorker(t *testing.T) {
 	}
 }
 
+// WO-30: a signal becomes typed intent and a task
 func TestDispatchSignalCreatesStructuredIntentAndClaimableTask(t *testing.T) {
 	t.Helper()
 
@@ -135,6 +137,7 @@ func TestDispatchSignalCreatesStructuredIntentAndClaimableTask(t *testing.T) {
 	}
 }
 
+// WO-30: scope and constraints survive parsing
 func TestDispatchSignalParsesExtendedForm(t *testing.T) {
 	t.Helper()
 
@@ -176,6 +179,7 @@ func TestDispatchSignalParsesExtendedForm(t *testing.T) {
 	}
 }
 
+// WO-29: capability routing reaches a capable worker
 func TestDispatchCreatesClaimableTaskForCapabilityWorker(t *testing.T) {
 	t.Helper()
 
@@ -226,6 +230,7 @@ func TestDispatchCreatesClaimableTaskForCapabilityWorker(t *testing.T) {
 	}
 }
 
+// WO-29: a dispatch may not name both a target and a capability
 func TestDispatchRejectsAmbiguousTargeting(t *testing.T) {
 	t.Helper()
 
@@ -253,6 +258,7 @@ func TestDispatchRejectsAmbiguousTargeting(t *testing.T) {
 	}
 }
 
+// WO-30: signal and explicit fields cannot be combined
 func TestDispatchSignalRejectsMixedMode(t *testing.T) {
 	t.Helper()
 
@@ -278,6 +284,7 @@ func TestDispatchSignalRejectsMixedMode(t *testing.T) {
 	}
 }
 
+// WO-30: unsupported target aliases are refused
 func TestDispatchSignalRejectsUnsupportedSchedulerAlias(t *testing.T) {
 	t.Helper()
 
@@ -302,6 +309,7 @@ func TestDispatchSignalRejectsUnsupportedSchedulerAlias(t *testing.T) {
 	}
 }
 
+// WO-41: an unclaimed task resumes as queued
 func TestDispatchResumeCapsuleForQueuedTask(t *testing.T) {
 	t.Helper()
 
@@ -350,6 +358,7 @@ func TestDispatchResumeCapsuleForQueuedTask(t *testing.T) {
 	}
 }
 
+// WO-30: resume keeps the parsed intent
 func TestDispatchResumeCapsuleIncludesStructuredIntent(t *testing.T) {
 	t.Helper()
 
@@ -382,6 +391,7 @@ func TestDispatchResumeCapsuleIncludesStructuredIntent(t *testing.T) {
 	}
 }
 
+// WO-41: a finished task resumes as completed
 func TestDispatchResumeCapsuleForCompletedTask(t *testing.T) {
 	t.Helper()
 
@@ -496,6 +506,7 @@ func TestDispatchResumeCapsuleForCompletedTask(t *testing.T) {
 	}
 }
 
+// WO-41: dispatches for the resume tests and returns the thread id
 func mustDispatchTask(t *testing.T, handler http.Handler, request dispatchRequest) string {
 	t.Helper()
 
@@ -503,6 +514,7 @@ func mustDispatchTask(t *testing.T, handler http.Handler, request dispatchReques
 	return threadID
 }
 
+// WO-41: dispatches for the resume tests and returns both ids
 func mustDispatchTaskWithMessageID(t *testing.T, handler http.Handler, request dispatchRequest) (string, string) {
 	t.Helper()
 

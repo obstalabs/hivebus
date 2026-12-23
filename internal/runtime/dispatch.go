@@ -14,14 +14,17 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-29: router identity, capability and source name for dispatched tasks
 const (
 	dispatchRouteParticipantID = "agent.dispatch"
 	dispatchRouteCapability    = "route.case"
 	dispatchDefaultSource      = "hivebus.dispatch"
 )
 
+// WO-29: keeps ids unique within one process
 var dispatchIDCounter atomic.Uint64
 
+// WO-29: one call that states a task and how to route it
 type dispatchRequest struct {
 	Signal          string                   `json:"signal,omitempty"`
 	Title           string                   `json:"title"`
@@ -36,6 +39,7 @@ type dispatchRequest struct {
 	ArtifactIDs     []string                 `json:"artifact_ids,omitempty"`
 }
 
+// WO-29: who is dispatching, with enough to join the thread
 type dispatchSender struct {
 	ID        string                `json:"id"`
 	Type      model.ParticipantType `json:"participant_type,omitempty"`
@@ -46,6 +50,7 @@ type dispatchSender struct {
 	MessageID string                `json:"message_id,omitempty"`
 }
 
+// WO-29: the task.request body a worker receives
 type dispatchPayload struct {
 	Intent          *dispatchIntent          `json:"intent,omitempty"`
 	Task            string                   `json:"task"`
@@ -56,6 +61,7 @@ type dispatchPayload struct {
 	Constraints     []string                 `json:"constraints,omitempty"`
 }
 
+// WO-29: returns the ids needed to follow the task
 type dispatchResponse struct {
 	Status        string               `json:"status"`
 	ThreadID      string               `json:"thread_id"`
@@ -64,6 +70,7 @@ type dispatchResponse struct {
 	Snapshot      store.ThreadSnapshot `json:"snapshot"`
 }
 
+// WO-32: repository state travels with the task
 type dispatchContextSnapshot struct {
 	CWD               string   `json:"cwd,omitempty"`
 	Repo              string   `json:"repo,omitempty"`
@@ -74,6 +81,7 @@ type dispatchContextSnapshot struct {
 	TestCommands      []string `json:"test_commands,omitempty"`
 }
 
+// WO-41: what an agent needs to pick a task back up
 type resumeCapsule struct {
 	ThreadID               string                   `json:"thread_id"`
 	TaskMessageID          string                   `json:"task_message_id"`
@@ -90,6 +98,7 @@ type resumeCapsule struct {
 	ContextSnapshot        *dispatchContextSnapshot `json:"context_snapshot,omitempty"`
 }
 
+// WO-30: the typed fields read from a dispatch signal
 type dispatchIntent struct {
 	RawSignal   string   `json:"raw_signal"`
 	Format      string   `json:"format"`
@@ -102,8 +111,10 @@ type dispatchIntent struct {
 	Constraints []string `json:"constraints,omitempty"`
 }
 
+// WO-30: limits what a signal may name as its target
 var signalTargetPattern = regexp.MustCompile(`^[A-Za-z0-9@._/-]+$`)
 
+// WO-29: turns a dispatch call into a claimable task
 func (s *server) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	var request dispatchRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -137,6 +148,7 @@ func (s *server) handleDispatch(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-41: serves the resume summary for a dispatched thread
 func (s *server) handleDispatchResume(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := s.store.LoadThread(r.Context(), r.PathValue("threadID"))
 	switch {
@@ -157,6 +169,7 @@ func (s *server) handleDispatchResume(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, capsule)
 }
 
+// WO-29: validates and builds the thread and task together
 func buildDispatch(request dispatchRequest) (model.Thread, model.Envelope, error) {
 	intent, resolved, err := resolveDispatchRequest(request)
 	if err != nil {
@@ -297,6 +310,7 @@ func buildDispatch(request dispatchRequest) (model.Thread, model.Envelope, error
 	return thread, envelope, nil
 }
 
+// WO-12: senders get a participant type with safe defaults
 func dispatchParticipantFromSender(sender dispatchSender) (model.Participant, error) {
 	participant := model.Participant{
 		ID:          sender.ID,
@@ -334,6 +348,7 @@ func dispatchParticipantFromSender(sender dispatchSender) (model.Participant, er
 	return participant, nil
 }
 
+// WO-41: summarizes state from stored events, not memory
 func buildResumeCapsule(snapshot store.ThreadSnapshot) (resumeCapsule, error) {
 	request, payload, err := dispatchTaskFromSnapshot(snapshot)
 	if err != nil {
@@ -377,6 +392,7 @@ func buildResumeCapsule(snapshot store.ThreadSnapshot) (resumeCapsule, error) {
 	return capsule, nil
 }
 
+// WO-41: finds the original task in a replayed thread
 func dispatchTaskFromSnapshot(snapshot store.ThreadSnapshot) (model.Envelope, dispatchPayload, error) {
 	for _, envelope := range snapshot.Envelopes {
 		if envelope.Type != model.MessageTypeTaskRequest {
@@ -397,6 +413,7 @@ func dispatchTaskFromSnapshot(snapshot store.ThreadSnapshot) (model.Envelope, di
 	return model.Envelope{}, dispatchPayload{}, errors.New("thread does not contain a dispatched task.request envelope")
 }
 
+// WO-30: reads the stored intent back from the task
 func dispatchIntentFromEnvelope(envelope model.Envelope) (*dispatchIntent, error) {
 	var payload dispatchPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
@@ -406,6 +423,7 @@ func dispatchIntentFromEnvelope(envelope model.Envelope) (*dispatchIntent, error
 	return payload.Intent, nil
 }
 
+// WO-30: a request is either a signal or explicit fields, not both
 func resolveDispatchRequest(request dispatchRequest) (*dispatchIntent, dispatchRequest, error) {
 	signal := strings.TrimSpace(request.Signal)
 	if signal == "" {
@@ -436,6 +454,7 @@ func resolveDispatchRequest(request dispatchRequest) (*dispatchIntent, dispatchR
 	return intent, request, nil
 }
 
+// WO-30: accepts only text that starts with the hivebus tag
 func parseDispatchSignal(signal string) (*dispatchIntent, error) {
 	trimmed := strings.TrimSpace(signal)
 	if !strings.HasPrefix(trimmed, "[hivebus]") {
@@ -454,6 +473,7 @@ func parseDispatchSignal(signal string) (*dispatchIntent, error) {
 	return parseSimpleDispatchSignal(trimmed, body)
 }
 
+// WO-30: the short form: a target and a task
 func parseSimpleDispatchSignal(raw string, body string) (*dispatchIntent, error) {
 	parts := strings.Fields(body)
 	if len(parts) < 2 {
@@ -481,6 +501,7 @@ func parseSimpleDispatchSignal(raw string, body string) (*dispatchIntent, error)
 	}, nil
 }
 
+// WO-30: the delimited form with scope and constraints
 func parseExtendedDispatchSignal(raw string, body string) (*dispatchIntent, error) {
 	segments := strings.Split(body, "|")
 	for i := range segments {
@@ -529,6 +550,7 @@ func parseExtendedDispatchSignal(raw string, body string) (*dispatchIntent, erro
 	}, nil
 }
 
+// WO-30: rejects an empty target or unsupported characters
 func validateSignalTarget(target string) error {
 	target = strings.TrimSpace(target)
 	if target == "" {
@@ -541,6 +563,7 @@ func validateSignalTarget(target string) error {
 	return nil
 }
 
+// WO-30: labels the task by fixed keyword rules
 func classifyIntent(task string) string {
 	lower := strings.ToLower(strings.TrimSpace(task))
 	switch {
@@ -572,6 +595,7 @@ func classifyIntent(task string) string {
 	}
 }
 
+// WO-30: reads an urgency word from the task or constraints
 func extractPriority(task string, constraints []string) string {
 	candidates := append([]string{strings.ToLower(task)}, lowerStrings(constraints)...)
 	for _, candidate := range candidates {
@@ -588,6 +612,7 @@ func extractPriority(task string, constraints []string) string {
 	return "normal"
 }
 
+// WO-30: finds which repository or project the task concerns
 func extractScope(task string, contextText string) string {
 	for _, candidate := range []string{contextText, task} {
 		if scope := extractAssignment(candidate, "repo=", "project=", "scope="); scope != "" {
@@ -601,6 +626,7 @@ func extractScope(task string, contextText string) string {
 	return ""
 }
 
+// WO-30: reads key=value hints
 func extractAssignment(text string, prefixes ...string) string {
 	for _, field := range strings.Fields(text) {
 		for _, prefix := range prefixes {
@@ -613,6 +639,7 @@ func extractAssignment(text string, prefixes ...string) string {
 	return ""
 }
 
+// WO-30: falls back to phrases such as in or for a project
 func extractFromPhrases(text string) string {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
@@ -642,6 +669,7 @@ func extractFromPhrases(text string) string {
 	return ""
 }
 
+// WO-30: stops a scope name at the next clause
 func cutAtConnector(text string) string {
 	connectors := []string{" and ", ",", ";", " with "}
 	candidate := text
@@ -656,6 +684,7 @@ func cutAtConnector(text string) string {
 	return strings.TrimSpace(candidate)
 }
 
+// WO-30: builds a thread title from a signal
 func titleFromIntent(intent *dispatchIntent) string {
 	if intent == nil {
 		return "Dispatch task"
@@ -667,6 +696,7 @@ func titleFromIntent(intent *dispatchIntent) string {
 	return fmt.Sprintf("Dispatch %s to %s", intent.Intent, intent.Target)
 }
 
+// WO-30: rebuilds the task text from parsed fields
 func taskFromIntent(intent *dispatchIntent) string {
 	if intent == nil {
 		return ""
@@ -688,6 +718,7 @@ func taskFromIntent(intent *dispatchIntent) string {
 	return strings.TrimSpace(task)
 }
 
+// WO-30: case-insensitive matching of constraints
 func lowerStrings(values []string) []string {
 	lowered := make([]string, 0, len(values))
 	for _, value := range values {
@@ -697,6 +728,7 @@ func lowerStrings(values []string) []string {
 	return lowered
 }
 
+// WO-41: derives queued, claimed or completed from the events
 func summarizeDispatchState(snapshot store.ThreadSnapshot, request model.Envelope) (string, string, time.Time) {
 	lastEventAt := request.SentAt
 	state := "queued"
@@ -732,6 +764,7 @@ func summarizeDispatchState(snapshot store.ThreadSnapshot, request model.Envelop
 	return state, nextStep, lastEventAt
 }
 
+// WO-29: generates ids for dispatch records
 func newDispatchID(prefix string) string {
 	return fmt.Sprintf("%s_%d_%06d", prefix, currentTime().UnixNano(), dispatchIDCounter.Add(1))
 }

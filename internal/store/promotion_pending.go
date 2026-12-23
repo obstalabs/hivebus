@@ -12,6 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-54: an unfinished promotion lives in its own event lane
 const (
 	eventKindPromotionPending         = "promotion.pending"
 	eventKindPromotionPendingResolved = "promotion.pending.resolved"
@@ -19,6 +20,7 @@ const (
 
 // PromotionPendingRecord keeps failed or in-flight promotion attempts in a
 // non-authoritative lane so recovery cannot treat them as verified state.
+// WO-54: a promotion attempt that is not yet truth
 type PromotionPendingRecord struct {
 	PendingMessageID string                `json:"pending_message_id"`       // WO-54: separate pending namespace for promotion attempts
 	Envelope         model.Envelope        `json:"envelope"`                 // WO-54: candidate promotion envelope kept out of the verified lane
@@ -27,6 +29,7 @@ type PromotionPendingRecord struct {
 	UpdatedAt        time.Time             `json:"updated_at"`               // WO-54: latest status transition for this pending record
 }
 
+// WO-54: a pending record needs an id, a time, a status and a matching envelope
 func (r PromotionPendingRecord) Validate() error {
 	switch {
 	case strings.TrimSpace(r.PendingMessageID) == "":
@@ -46,11 +49,13 @@ func (r PromotionPendingRecord) Validate() error {
 	return nil
 }
 
+// WO-54: marks a pending attempt as settled
 type promotionPendingResolution struct {
 	PendingMessageID string    `json:"pending_message_id"` // WO-54: resolves the pending lane after verified envelopes are written
 	UpdatedAt        time.Time `json:"updated_at"`         // WO-54: resolution timestamp for replay
 }
 
+// WO-54: a resolution must name what it resolves and when
 func (r promotionPendingResolution) Validate() error {
 	switch {
 	case strings.TrimSpace(r.PendingMessageID) == "":
@@ -62,6 +67,7 @@ func (r promotionPendingResolution) Validate() error {
 	return nil
 }
 
+// WO-54: records a pending or failed promotion apart from verified envelopes
 func (s *Store) RecordPromotionPending(ctx context.Context, record PromotionPendingRecord) error {
 	if err := record.Validate(); err != nil {
 		return err
@@ -92,6 +98,7 @@ func (s *Store) RecordPromotionPending(ctx context.Context, record PromotionPend
 	return nil
 }
 
+// WO-54: only a complete passed set enters the verified lane, atomically
 func (s *Store) FinalizePromotion(
 	ctx context.Context,
 	pendingMessageID string,
@@ -233,6 +240,7 @@ func validateFinalizedDiagnosisPayload(envelope model.Envelope) error {
 // WO-65/WO-67/WO-69: the work-order receipt must point back at this
 // exact thread and name the canonical Workledger WO before recovery can treat
 // it as authoritative.
+// WO-67: a finalized receipt must name its tracker, project, work order and thread
 func validateFinalizedWorkOrderPayload(threadID string, envelope model.Envelope) error {
 	var payload promotedWorkOrderPayload
 	if err := json.Unmarshal(envelope.Payload, &payload); err != nil {
@@ -265,6 +273,7 @@ func validateFinalizedWorkOrderPayload(threadID string, envelope model.Envelope)
 	return nil
 }
 
+// WO-54: records the pending attempt in the thread
 func insertPromotionPendingEventTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -296,6 +305,7 @@ func insertPromotionPendingEventTx(
 	return nil
 }
 
+// WO-54: closes a pending attempt inside the finalizing transaction
 func insertPromotionPendingResolutionEventTx(
 	ctx context.Context,
 	tx *sql.Tx,

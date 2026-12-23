@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-153: size, lifetime and polling limits for the message commands
 const (
 	boardroomMaxMessageBytes = 8192 // WO-153: keep generic boardroom messages bounded.
 	boardroomRandomBytes     = 16
@@ -27,6 +28,7 @@ const (
 	defaultListenPoll        = 500 * time.Millisecond
 )
 
+// WO-153: client, randomness and clock, replaceable in tests
 var (
 	boardroomHTTPClient askHTTPDoer = http.DefaultClient
 	boardroomRandom     io.Reader   = cryptoRand.Reader
@@ -34,6 +36,7 @@ var (
 	boardroomSleep                  = time.Sleep
 )
 
+// WO-153: flags shared by say, inbox and listen
 type boardroomOptions struct {
 	serverURL      string
 	sessionID      string
@@ -52,6 +55,7 @@ type boardroomOptions struct {
 	pollInterval   time.Duration
 }
 
+// WO-153: the send request body
 type boardroomSendRequest struct {
 	MessageID           string `json:"message_id"`
 	SenderSessionID     string `json:"sender_session_id"`
@@ -61,6 +65,7 @@ type boardroomSendRequest struct {
 	TTLSeconds          int    `json:"ttl_seconds,omitempty"`
 }
 
+// WO-153: what say prints
 type boardroomSendOutput struct {
 	Status              string `json:"status"`
 	MessageID           string `json:"message_id"`
@@ -70,17 +75,20 @@ type boardroomSendOutput struct {
 	TargetAgentID       string `json:"target_agent_id,omitempty"`
 }
 
+// WO-153: the server's reply to a send
 type boardroomSendResponse struct {
 	Status  string                `json:"status"`
 	Message boardroomAgentMessage `json:"message"`
 }
 
+// WO-153: the server's inbox reply
 type boardroomInboxResponse struct {
 	Status   string                   `json:"status"`
 	Session  boardroomAgentSession    `json:"session"`
 	Messages []boardroomMessageRecord `json:"messages"`
 }
 
+// WO-153: what inbox prints
 type boardroomInboxOutput struct {
 	Status    string                   `json:"status"`
 	Session   boardroomAgentSession    `json:"session"`
@@ -88,6 +96,7 @@ type boardroomInboxOutput struct {
 	Delivered []string                 `json:"delivered,omitempty"`
 }
 
+// WO-153: what listen prints for a message, timeout or bus failure
 type boardroomListenOutput struct {
 	Status    string                   `json:"status"`
 	Session   boardroomAgentSession    `json:"session,omitempty"`
@@ -96,6 +105,7 @@ type boardroomListenOutput struct {
 	Error     string                   `json:"error,omitempty"`
 }
 
+// WO-153: the session fields the commands read
 type boardroomAgentSession struct {
 	AgentID        string `json:"agent_id"`
 	InstallationID string `json:"installation_id"`
@@ -108,10 +118,12 @@ type boardroomAgentSession struct {
 	LastSeenAt     string `json:"last_seen_at"`
 }
 
+// WO-153: one inbox entry
 type boardroomMessageRecord struct {
 	Message boardroomAgentMessage `json:"message"`
 }
 
+// WO-153: the message fields the commands read
 type boardroomAgentMessage struct {
 	MessageID             string `json:"message_id"`
 	SenderSessionID       string `json:"sender_session_id"`
@@ -126,6 +138,7 @@ type boardroomAgentMessage struct {
 	State                 string `json:"state"`
 }
 
+// WO-153: the say command sends one bounded text message
 func newSayCommand() *cobra.Command {
 	options := boardroomOptions{
 		installationID: "local",
@@ -162,6 +175,7 @@ func newSayCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-153: the inbox command reads queued messages
 func newInboxCommand() *cobra.Command {
 	options := boardroomOptions{
 		installationID: "local",
@@ -183,6 +197,7 @@ func newInboxCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-153: the listen command polls until a message or timeout
 func newListenCommand() *cobra.Command {
 	options := boardroomOptions{
 		installationID: "local",
@@ -208,6 +223,7 @@ func newListenCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-153: flags shared by inbox and listen
 func addBoardroomInboxFlags(cmd *cobra.Command, options *boardroomOptions) {
 	cmd.Flags().StringVar(&options.serverURL, "server", "", "hivebus server URL")
 	cmd.Flags().StringVar(&options.sessionID, "session-id", "", "runtime session ID")
@@ -219,6 +235,7 @@ func addBoardroomInboxFlags(cmd *cobra.Command, options *boardroomOptions) {
 	cmd.Flags().BoolVar(&options.ack, "ack", false, "mark returned messages delivered")
 }
 
+// WO-153: registers the sender, then sends
 func runBoardroomSay(ctx context.Context, out io.Writer, options boardroomOptions, body string) error {
 	if err := options.validateSay(); err != nil {
 		return err
@@ -260,6 +277,7 @@ func runBoardroomSay(ctx context.Context, out io.Writer, options boardroomOption
 	})
 }
 
+// WO-153: prints the inbox and any acknowledged ids
 func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOptions) error {
 	if err := options.validateInbox(); err != nil {
 		return err
@@ -276,6 +294,7 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 	})
 }
 
+// WO-153: message, timeout and bus failure are reported distinctly
 func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOptions) error {
 	if err := options.validateListen(); err != nil {
 		return err
@@ -302,6 +321,7 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 	}
 }
 
+// WO-153: reads the inbox and acknowledges only when asked
 func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (boardroomInboxResponse, []string, error) {
 	if strings.TrimSpace(options.participantID) != "" {
 		if err := boardroomRegister(ctx, options, options.participantID); err != nil {
@@ -333,6 +353,7 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 	return response, delivered, nil
 }
 
+// WO-153: registers the participant's session
 func boardroomRegister(ctx context.Context, options boardroomOptions, participantID string) error {
 	participantID = strings.TrimSpace(participantID)
 	if participantID == "" {
@@ -352,6 +373,7 @@ func boardroomRegister(ctx context.Context, options boardroomOptions, participan
 	return boardroomRequest(ctx, options, http.MethodPost, "/v0/agents/sessions/register", options.workerToken, payload, nil)
 }
 
+// WO-153: marks one message delivered
 func boardroomDeliver(ctx context.Context, options boardroomOptions, messageID string) error {
 	payload := struct {
 		SessionID string `json:"session_id"`
@@ -360,6 +382,7 @@ func boardroomDeliver(ctx context.Context, options boardroomOptions, messageID s
 	return boardroomRequest(ctx, options, http.MethodPost, path, options.workerToken, payload, nil)
 }
 
+// WO-153: one JSON request with an optional bearer token
 func boardroomRequest(
 	ctx context.Context,
 	options boardroomOptions,
@@ -412,6 +435,7 @@ func boardroomRequest(
 	return nil
 }
 
+// WO-153: takes the message from arguments or stdin, within the limit
 func readBoardroomMessage(args []string, reader io.Reader) (string, error) {
 	if len(args) > 0 {
 		message := strings.TrimSpace(strings.Join(args, " "))
@@ -437,6 +461,7 @@ func readBoardroomMessage(args []string, reader io.Reader) (string, error) {
 	return message, nil
 }
 
+// WO-153: trims flag values and defaults the installation
 func (options *boardroomOptions) normalize() {
 	options.serverURL = strings.TrimRight(strings.TrimSpace(options.serverURL), "/")
 	options.sessionID = strings.TrimSpace(options.sessionID)
@@ -452,6 +477,7 @@ func (options *boardroomOptions) normalize() {
 	}
 }
 
+// WO-153: say needs sender, target and tokens unless insecure
 func (options boardroomOptions) validateSay() error {
 	if err := options.validateCommon(); err != nil {
 		return err
@@ -472,10 +498,12 @@ func (options boardroomOptions) validateSay() error {
 	}
 }
 
+// WO-153: inbox needs only the common flags
 func (options boardroomOptions) validateInbox() error {
 	return options.validateCommon()
 }
 
+// WO-153: listen also needs non-negative timing
 func (options boardroomOptions) validateListen() error {
 	if err := options.validateCommon(); err != nil {
 		return err
@@ -490,6 +518,7 @@ func (options boardroomOptions) validateListen() error {
 	}
 }
 
+// WO-153: server, session, lease and worker token checks
 func (options boardroomOptions) validateCommon() error {
 	switch {
 	case options.serverURL == "":
@@ -505,6 +534,7 @@ func (options boardroomOptions) validateCommon() error {
 	}
 }
 
+// WO-153: a random token for message ids
 func boardroomRandomToken(random io.Reader) (string, error) {
 	token := make([]byte, boardroomRandomBytes)
 	if _, err := io.ReadFull(random, token); err != nil {
@@ -513,6 +543,7 @@ func boardroomRandomToken(random io.Reader) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(token), nil
 }
 
+// WO-164: a positive lifetime rounds up, never to zero
 func boardroomTTLSeconds(ttl time.Duration) int {
 	if ttl <= 0 {
 		return 0
@@ -527,6 +558,7 @@ func boardroomTTLSeconds(ttl time.Duration) int {
 	return seconds
 }
 
+// WO-153: prefers the server's value over the local one
 func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if strings.TrimSpace(value) != "" {

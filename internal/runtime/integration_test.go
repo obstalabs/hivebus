@@ -13,12 +13,14 @@ import (
 	"github.com/obstalabs/hivebus/internal/work"
 )
 
+// WO-2: records drafts without a tracker
 type fakeWorkOrderBridge struct {
 	drafts []work.Draft
 	ref    WorkOrderRef
 	err    error
 }
 
+// WO-2: returns a fixed reference or error
 func (f *fakeWorkOrderBridge) CreateWorkOrder(_ context.Context, draft work.Draft) (WorkOrderRef, error) {
 	f.drafts = append(f.drafts, draft)
 	if f.err != nil {
@@ -27,10 +29,12 @@ func (f *fakeWorkOrderBridge) CreateWorkOrder(_ context.Context, draft work.Draf
 	return f.ref, nil
 }
 
+// WO-2: records sync calls
 type fakeSyncHook struct {
 	receipts []SyncReceipt
 }
 
+// WO-2: returns a fixed receipt
 func (f *fakeSyncHook) SyncWorkOrder(_ context.Context, _ work.Draft, _ WorkOrderRef) (SyncReceipt, error) {
 	receipt := SyncReceipt{
 		Target: "hiveram.com",
@@ -41,6 +45,7 @@ func (f *fakeSyncHook) SyncWorkOrder(_ context.Context, _ work.Draft, _ WorkOrde
 	return receipt, nil
 }
 
+// WO-2: intake leads into the clarification flow
 func TestNullbotIntakeCreatesThreadAndSupportsClarificationFlow(t *testing.T) {
 	t.Helper()
 
@@ -241,6 +246,7 @@ func TestNullbotIntakeCreatesThreadAndSupportsClarificationFlow(t *testing.T) {
 	}
 }
 
+// WO-2: promotion creates one work order and syncs a copy
 func TestPromoteThreadCreatesCanonicalWorkOrderAndOptionalSync(t *testing.T) {
 	t.Helper()
 
@@ -345,6 +351,7 @@ func TestPromoteThreadCreatesCanonicalWorkOrderAndOptionalSync(t *testing.T) {
 	}
 }
 
+// WO-61: unmarked promotion truth is refused
 func TestAppendEnvelopeRejectsVerifiedPromotionEnvelopeWithoutPromotionStatus(t *testing.T) {
 	t.Helper()
 
@@ -400,6 +407,7 @@ func TestAppendEnvelopeRejectsVerifiedPromotionEnvelopeWithoutPromotionStatus(t 
 	}
 }
 
+// WO-64: callers cannot append passed promotion state
 func TestAppendEnvelopeRejectsVerifiedPromotionPassedEnvelope(t *testing.T) {
 	t.Helper()
 

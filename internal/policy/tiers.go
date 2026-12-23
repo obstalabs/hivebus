@@ -6,9 +6,11 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-1: artifact limits are stated in mebibytes
 const mib = 1024 * 1024
 
 // Limits capture the commercial boundaries for each edition without changing protocol shape.
+// WO-1: editions differ by limits, not by protocol shape
 type Limits struct {
 	MaxRecipients     int   `json:"max_recipients"`
 	MaxArtifactCount  int   `json:"max_artifact_count"`
@@ -18,6 +20,7 @@ type Limits struct {
 	RequireAuditTrace bool  `json:"require_audit_trace"`
 }
 
+// WO-1: the numbers for each tier
 var limitsByTier = map[model.Tier]Limits{
 	model.TierFree: {
 		MaxRecipients:     4,
@@ -54,11 +57,13 @@ var limitsByTier = map[model.Tier]Limits{
 }
 
 // LimitsFor returns the edition policy for a given customer tier.
+// WO-1: looks up a tier's limits
 func LimitsFor(tier model.Tier) Limits {
 	return limitsByTier[tier]
 }
 
 // ValidateEnvelope combines structural validation with tier-specific safety bounds.
+// WO-1: structure first, then the tier's limits, signing and trace rules
 func ValidateEnvelope(tier model.Tier, envelope model.Envelope, artifacts []model.Artifact) error {
 	if err := envelope.Validate(); err != nil {
 		return err
