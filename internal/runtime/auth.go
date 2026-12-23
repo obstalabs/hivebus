@@ -1,17 +1,22 @@
 package runtime
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/obstalabs/hivebus/internal/model"
 )
 
 // WO-27: two roles keep operator and worker powers apart
@@ -65,12 +70,22 @@ func LoadKeyStore(path string) (*KeyStore, error) {
 
 // WO-27: rejects malformed credential entries up front
 func ParseKeyStore(data []byte) (*KeyStore, error) {
+	// WO-414: a field the server does not know may be a grant it would silently ignore.
 	var entries []TokenEntry
-	if err := json.Unmarshal(data, &entries); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&entries); err != nil {
+		return nil, fmt.Errorf("parse token store: %w", err)
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("parse token store: unexpected data after the list")
+	}
+	if err := refuseRepeatedFields(data); err != nil {
 		return nil, fmt.Errorf("parse token store: %w", err)
 	}
 
 	keys := make(map[string]*TokenEntry, len(entries))
+	roles := make(map[string]Role, len(entries))
 	for i := range entries {
 		if strings.TrimSpace(entries[i].ID) == "" {
 			return nil, fmt.Errorf("token entry %d is missing id", i)
@@ -82,10 +97,59 @@ func ParseKeyStore(data []byte) (*KeyStore, error) {
 			return nil, fmt.Errorf("token entry %q has unsupported role %q", entries[i].ID, entries[i].Role)
 		}
 
+		// WO-414: one ID form; one meaning per key and per ID. Two keys for one ID are for rotation.
+		if !model.ValidID(entries[i].ID) {
+			return nil, fmt.Errorf("token entry %d: id %q is not a valid ID (letters, digits and . _ : @ / -, 1 to 128)", i, entries[i].ID)
+		}
+		if _, repeated := keys[entries[i].KeyHash]; repeated {
+			return nil, fmt.Errorf("token entry %q repeats a key_hash", entries[i].ID)
+		}
+		if role, seen := roles[entries[i].ID]; seen && role != entries[i].Role {
+			return nil, fmt.Errorf("token entries for %q differ in role", entries[i].ID)
+		}
+		roles[entries[i].ID] = entries[i].Role
 		keys[entries[i].KeyHash] = &entries[i]
 	}
 
 	return &KeyStore{keys: keys}, nil
+}
+
+// WO-414: the decoder keeps the last of two equal fields, matching names without case, so a file could
+// read one way and load another. Run after a successful decode, so every value is a single token.
+func refuseRepeatedFields(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if first, err := decoder.Token(); err != nil || first != json.Delim('[') {
+		return errors.New("a list of entries is required")
+	}
+	for decoder.More() {
+		open, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if open != json.Delim('{') {
+			continue
+		}
+		var seen []string
+		for decoder.More() {
+			name, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key, _ := name.(string)
+			// EqualFold, because that is how the decoder matches a name to a field.
+			if slices.ContainsFunc(seen, func(other string) bool { return strings.EqualFold(other, key) }) {
+				return fmt.Errorf("field %q appears twice in one entry", key)
+			}
+			seen = append(seen, key)
+			if _, err := decoder.Token(); err != nil {
+				return err
+			}
+		}
+		if _, err := decoder.Token(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // WO-17: accepts signed keys using only a public key

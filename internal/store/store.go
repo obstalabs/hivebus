@@ -98,6 +98,10 @@ func (s *Store) AppendThread(ctx context.Context, thread model.Thread) (ThreadSn
 	if err := thread.Validate(); err != nil {
 		return ThreadSnapshot{}, err
 	}
+	// WO-414: refused here, where it would be stored.
+	if err := validateThreadIDs(thread); err != nil {
+		return ThreadSnapshot{}, err
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -126,6 +130,10 @@ func (s *Store) AppendThread(ctx context.Context, thread model.Thread) (ThreadSn
 // WO-22: validates and appends one message to a thread
 func (s *Store) AppendEnvelope(ctx context.Context, envelope model.Envelope) error {
 	if err := envelope.Validate(); err != nil {
+		return err
+	}
+	// WO-414: refused here, where it would be stored.
+	if err := validateEnvelopeIDs(envelope); err != nil {
 		return err
 	}
 	// WO-64: direct append must not mint legacy or promotion-passed recovery truth.

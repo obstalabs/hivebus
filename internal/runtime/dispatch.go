@@ -195,6 +195,15 @@ func buildDispatch(request dispatchRequest) (model.Thread, model.Envelope, error
 	if strings.TrimSpace(request.Target) != "" && strings.TrimSpace(request.Capability) != "" {
 		return model.Thread{}, model.Envelope{}, errors.New("target and capability are mutually exclusive")
 	}
+	// WO-414: checked as sent. The session ID and a blank target are kept in the payload, where nothing else looks.
+	if err := model.ValidateIDs(
+		model.IDCheck{Field: "sender.id", Value: request.Sender.ID},
+		model.IDCheck{Field: "sender.session_id", Value: request.Sender.SessionID, Kind: model.IDKindSession},
+		model.IDCheck{Field: "target", Value: request.Target},
+		model.IDCheck{Field: "capability", Value: request.Capability, Kind: model.IDKindLabel},
+	); err != nil {
+		return model.Thread{}, model.Envelope{}, err
+	}
 	now := currentTime()
 	threadID := newDispatchID("thr_dispatch")
 	messageID := newDispatchID("msg_dispatch")
@@ -286,7 +295,7 @@ func buildDispatch(request dispatchRequest) (model.Thread, model.Envelope, error
 		ThreadID:       threadID,
 		From:           sender.ID,
 		Type:           model.MessageTypeTaskRequest,
-		Capability:     strings.TrimSpace(request.Capability),
+		Capability:     request.Capability, // WO-414: refused if padded, never trimmed.
 		Payload:        payload,
 		ArtifactIDs:    request.ArtifactIDs,
 		SentAt:         now,
@@ -428,6 +437,10 @@ func resolveDispatchRequest(request dispatchRequest) (*dispatchIntent, dispatchR
 	signal := strings.TrimSpace(request.Signal)
 	if signal == "" {
 		return nil, request, nil
+	}
+	// WO-414: a blank target would read as absent below and be overwritten by the parsed one.
+	if request.Target != "" && strings.TrimSpace(request.Target) == "" {
+		return nil, dispatchRequest{}, model.ValidateIDs(model.IDCheck{Field: "target", Value: request.Target})
 	}
 
 	if strings.TrimSpace(request.Title) != "" ||

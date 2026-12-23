@@ -245,6 +245,17 @@ curl -H "Authorization: Bearer <operator-token>" \
 
 The recovery capsule contains verified diagnosis, evidence refs, stale/rejected fact labels, and the local promotion receipt. It deliberately excludes raw transcript, model narration, artifact bodies, and unlabeled stale hypotheses.
 
+### IDs and token files
+
+Token, participant, worker and agent IDs hold ASCII letters, digits and `.` `_` `:` `@` `/` `-`, start with a
+letter or digit, and are at most 128 characters. They are compared byte for byte. Session IDs follow the same
+form without `/`. Repository, role, capability and handle names hold no control characters and no surrounding
+space. A value outside these rules is refused, never trimmed.
+
+A token file is a JSON list of `id`, `key_hash` and `role` (`operator` or `worker`). The server does not start
+on an unknown field, a repeated `key_hash`, or one `id` with two roles. Two keys for one `id` with the same
+role are allowed, for rotation.
+
 ## Architecture
 
 In Hivebus, one agent asks another a read-only question -- "which checkout is canonical?

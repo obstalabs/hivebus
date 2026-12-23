@@ -134,8 +134,17 @@ func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) 
 	}
 
 	now := s.currentTime()
-	targetHandle := strings.TrimSpace(request.TargetHandle)
-	targetRepository := strings.TrimSpace(request.Repository)
+	// WO-414: checked as sent, because some of these are replaced or dropped before the store sees them.
+	if err := model.ValidateIDs(
+		model.IDCheck{Field: "target_participant_id", Value: request.TargetParticipantID},
+		model.IDCheck{Field: "target_handle", Value: request.TargetHandle, Kind: model.IDKindLabel},
+		model.IDCheck{Field: "repository", Value: request.Repository, Kind: model.IDKindLabel},
+	); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	targetHandle := request.TargetHandle
+	targetRepository := request.Repository
 	targetParticipantID := request.TargetParticipantID
 	var resolution *store.ResolvedTargetHandle
 	// WO-174: resolve a stable handle to the freshest-live participant only on a

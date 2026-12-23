@@ -148,6 +148,10 @@ func (s *Store) UpsertChannel(
 	if s == nil || s.db == nil {
 		return model.Channel{}, errors.New("store is not initialized")
 	}
+	// WO-414: refused here, where it would be stored.
+	if err := validateChannelIDs(channel); err != nil {
+		return model.Channel{}, err
+	}
 	if err := channel.Validate(); err != nil {
 		return model.Channel{}, err
 	}
@@ -316,6 +320,10 @@ func (s *Store) RegisterAgentSession(
 	if err := caller.require(); err != nil {
 		return AgentSession{}, err
 	}
+	// WO-414: refused here, where it would be stored.
+	if err := validateSessionIDs(payload); err != nil {
+		return AgentSession{}, err
+	}
 	if s == nil || s.db == nil {
 		return AgentSession{}, errors.New("store is not initialized")
 	}
@@ -467,6 +475,10 @@ func (s *Store) QueueAgentMessage(
 ) (AgentMessageRecord, error) {
 	if s == nil || s.db == nil {
 		return AgentMessageRecord{}, errors.New("store is not initialized")
+	}
+	// WO-414: refused here, where it would be stored.
+	if err := validateMessageIDs(input); err != nil {
+		return AgentMessageRecord{}, err
 	}
 	if strings.TrimSpace(input.MessageID) == "" {
 		return AgentMessageRecord{}, errors.New("message_id is required")

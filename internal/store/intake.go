@@ -22,6 +22,10 @@ func (s *Store) CreateIntake(
 	if err := thread.Validate(); err != nil {
 		return ThreadSnapshot{}, err
 	}
+	// WO-414: refused here, where it would be stored.
+	if err := validateThreadIDs(thread); err != nil {
+		return ThreadSnapshot{}, err
+	}
 	if err := initialTask.ValidateTaskRequest(); err != nil {
 		return ThreadSnapshot{}, err
 	}

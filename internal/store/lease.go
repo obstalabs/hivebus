@@ -112,6 +112,11 @@ func (s *Store) PollTask(
 	if err := caller.require(); err != nil {
 		return PollResult{}, err
 	}
+	// WO-414: refused here, where it would be stored.
+	if err := model.ValidateIDs(append(model.Labels("capabilities", capabilities),
+		model.IDCheck{Field: "worker_id", Value: workerID})...); err != nil {
+		return PollResult{}, err
+	}
 	if strings.TrimSpace(workerID) == "" {
 		return PollResult{}, errors.New("worker_id is required")
 	}
@@ -181,6 +186,10 @@ func (s *Store) ClaimTask(
 	now time.Time,
 ) (Lease, error) {
 	if err := caller.require(); err != nil {
+		return Lease{}, err
+	}
+	// WO-414: refused here, where it would be stored.
+	if err := model.ValidateIDs(model.IDCheck{Field: "worker_id", Value: workerID}); err != nil {
 		return Lease{}, err
 	}
 	if strings.TrimSpace(workerID) == "" {
@@ -916,6 +925,10 @@ func mapLeaseInsertError(err error) error {
 // WO-23: lease steps write their envelope in the same transaction
 func insertEnvelopeEventTx(ctx context.Context, tx *sql.Tx, envelope model.Envelope) error {
 	if err := envelope.Validate(); err != nil {
+		return err
+	}
+	// WO-414: refused here, where it would be stored.
+	if err := validateEnvelopeIDs(envelope); err != nil {
 		return err
 	}
 

@@ -19,6 +19,9 @@
 
 ### Changed
 
+- IDs have one stated form and are refused, never trimmed, outside it (hivebus/WO-414)
+- A token file with an unknown field, a repeated key hash or one ID with two roles now
+  stops the server (hivebus/WO-414)
 - Worker routes are registered through one router that applies authentication itself;
   no change in behaviour (hivebus/WO-413)
 - Worker routes can be registered only once; a second registration stops the server
