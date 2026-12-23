@@ -234,7 +234,12 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 	t.Helper()
 
 	st := openTestStore(t)
-	keys := mustTestKeyStore(t)
+	asWorker := t.Name() + "/w" // derived, not a stored credential
+	worker := TokenEntry{ID: "agent.field.nullbot", Role: RoleWorker}
+	worker.KeyHash = HashToken(asWorker)
+	operator := TokenEntry{ID: "op", Role: RoleOperator}
+	operator.KeyHash = HashToken("operator-secret")
+	keys := testKeys(t, worker, operator)
 	handler := NewHandler(st, openTestArtifactStore(t), keys)
 
 	channelBody := marshalJSON(t, model.Channel{
@@ -259,38 +264,24 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 	mustRegisterAgentSession(t, handler, "sess_nullbot_001", "agent.field.nullbot")
 	mustSendAgentMessage(t, handler, "msg_agent_hidden", "agent.field.nullbot", "security-private")
 
-	inboxReq := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/sess_nullbot_001/inbox", nil)
-	inboxReq.Header.Set("Authorization", "Bearer operator-secret")
-	inboxRec := httptest.NewRecorder()
-	handler.ServeHTTP(inboxRec, inboxReq)
-	if inboxRec.Code != http.StatusOK {
-		t.Fatalf("hidden inbox status = %d, body = %s", inboxRec.Code, inboxRec.Body.String())
+	read := func(as string) int {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/sess_nullbot_001/inbox", nil)
+		req.Header.Set("Authorization", "Bearer "+as)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		var inbox inboxResponse
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &inbox) != nil {
+			t.Fatalf("inbox status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		return len(inbox.Messages)
 	}
-
-	var hiddenInbox inboxResponse
-	if err := json.Unmarshal(inboxRec.Body.Bytes(), &hiddenInbox); err != nil {
-		t.Fatalf("Unmarshal(hiddenInbox) error = %v", err)
+	if got := read(asWorker); got != 0 {
+		t.Fatalf("the worker reads %d restricted messages, want none", got)
 	}
-	if len(hiddenInbox.Messages) != 0 {
-		t.Fatalf("expected hidden restricted inbox, got %#v", hiddenInbox.Messages)
-	}
-
-	mustRegisterAgentSession(t, handler, "sess_nullbot_secure", "agent.field.nullbot", "security")
-
-	secureReq := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/sess_nullbot_secure/inbox", nil)
-	secureReq.Header.Set("Authorization", "Bearer operator-secret")
-	secureRec := httptest.NewRecorder()
-	handler.ServeHTTP(secureRec, secureReq)
-	if secureRec.Code != http.StatusOK {
-		t.Fatalf("secure inbox status = %d, body = %s", secureRec.Code, secureRec.Body.String())
-	}
-
-	var secureInbox inboxResponse
-	if err := json.Unmarshal(secureRec.Body.Bytes(), &secureInbox); err != nil {
-		t.Fatalf("Unmarshal(secureInbox) error = %v", err)
-	}
-	if len(secureInbox.Messages) != 1 || secureInbox.Messages[0].Message.ChannelID != "security-private" {
-		t.Fatalf("expected secure restricted message, got %#v", secureInbox.Messages)
+	// WO-419: the operator sees what the channel keeps from the worker.
+	if got := read("operator-secret"); got != 1 {
+		t.Fatalf("the operator reads %d messages, want 1", got)
 	}
 
 	deliverBody := marshalJSON(t, deliverAgentMessageRequest{SessionID: "sess_nullbot_001"})
@@ -300,7 +291,7 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 		bytes.NewReader(deliverBody),
 	)
 	deliverReq.Header.Set("Content-Type", "application/json")
-	deliverReq.Header.Set("Authorization", "Bearer operator-secret")
+	deliverReq.Header.Set("Authorization", "Bearer "+asWorker)
 	deliverRec := httptest.NewRecorder()
 	handler.ServeHTTP(deliverRec, deliverReq)
 	if deliverRec.Code != http.StatusNotFound {

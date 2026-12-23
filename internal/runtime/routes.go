@@ -72,7 +72,7 @@ func (g tokenGate) Authenticate(w http.ResponseWriter, r *http.Request) (router.
 	if !ok {
 		return router.Principal{}, false
 	}
-	return router.Principal{ID: entry.ID, Role: string(entry.Role)}, true
+	return router.Principal{ID: entry.ID, Role: string(entry.Role), ChannelRoles: entry.ChannelRoles}, true
 }
 
 // WO-413: writes the 403 for a role the route does not admit.

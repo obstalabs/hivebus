@@ -267,7 +267,8 @@ space. A value outside these rules is refused, never trimmed.
 A token file is a JSON list of `id`, `key_hash` and `role` (`operator` or `worker`). An entry may also hold
 `handles` (a list of `handle` and optional `repository`), `channel_roles` and `capabilities`. Two keys for one
 `id` must grant the same, and one handle in one repository belongs to one `id`. The same list may be given in
-`HIVEBUS_TOKENS_JSON` in place of a file. The server does not start
+`HIVEBUS_TOKENS_JSON` in place of a file. A restricted channel admits a worker by its `id` or its
+`channel_roles`, whatever its session states. The server does not start
 on an unknown field, a repeated `key_hash`, or one `id` with two roles. Two keys for one `id` with the same
 role are allowed, for rotation.
 

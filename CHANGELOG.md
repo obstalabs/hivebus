@@ -34,6 +34,8 @@
 - A token file entry may grant `handles`, `channel_roles` and `capabilities`; two keys for one ID must
   grant the same, and a handle in a repository belongs to one ID; `HIVEBUS_TOKENS_JSON` takes the same
   list (hivebus/WO-418)
+- A restricted channel admits a worker by its token's ID or its token file `channel_roles`, not by what
+  its session states; operators and servers without authentication read every channel (hivebus/WO-419)
 - A token file with an unknown field, a repeated key hash or one ID with two roles now
   stops the server (hivebus/WO-414)
 - Worker routes are registered through one router that applies authentication itself;

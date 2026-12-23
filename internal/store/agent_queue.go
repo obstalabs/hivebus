@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -864,7 +865,7 @@ func (s *Store) PeekAgentInbox(
 		if err != nil {
 			return AgentSession{}, nil, err
 		}
-		if !channelAllowsSession(record.Channel, session) {
+		if !channelAdmits(record.Channel, caller) {
 			continue
 		}
 		records = append(records, record)
@@ -963,7 +964,7 @@ func (s *Store) DeliverAgentMessage(
 		return AgentMessageRecord{}, err
 	}
 	// WO-415: not yours is answered like unknown, and before the state says anything.
-	if record.Message.TargetParticipantID != session.ParticipantID || !channelAllowsSession(record.Channel, session) {
+	if record.Message.TargetParticipantID != session.ParticipantID || !channelAdmits(record.Channel, caller) {
 		return AgentMessageRecord{}, ErrAgentMessageNotFound
 	}
 	switch record.Message.State {
@@ -1371,28 +1372,18 @@ func loadChannelRow(row *sql.Row) (model.Channel, error) {
 }
 
 // WO-21: a restricted channel admits listed participants, agents or roles
-func channelAllowsSession(channel *model.Channel, session AgentSession) bool {
-	if channel == nil || !channel.Restricted {
+// WO-419: all three are matched against the token; a session's agent ID and roles count for nothing.
+// An operator and a local caller are not held to the channel.
+func channelAdmits(channel *model.Channel, caller Caller) bool {
+	if channel == nil || !channel.Restricted || caller.kind == callerOperator || caller.kind == callerLocal {
 		return true
 	}
-	for _, participantID := range channel.AllowedParticipants {
-		if participantID == session.ParticipantID {
-			return true
-		}
+	if caller.id == "" {
+		return false
 	}
-	for _, agentID := range channel.AllowedAgents {
-		if agentID == session.AgentID {
-			return true
-		}
-	}
-	for _, allowedRole := range channel.AllowedRoles {
-		for _, sessionRole := range session.Roles {
-			if allowedRole == sessionRole {
-				return true
-			}
-		}
-	}
-	return false
+	return slices.Contains(channel.AllowedParticipants, caller.id) ||
+		slices.Contains(channel.AllowedAgents, caller.id) ||
+		slices.ContainsFunc(channel.AllowedRoles, caller.holdsChannelRole)
 }
 
 // WO-21: the database keeps flags as integers

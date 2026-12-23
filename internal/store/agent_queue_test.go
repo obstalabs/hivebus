@@ -230,7 +230,7 @@ func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.
 		t.Fatalf("QueueAgentMessage() error = %v", err)
 	}
 
-	_, publicInbox, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_public", now.Add(2*time.Minute), 10)
+	_, publicInbox, err := st.PeekAgentInbox(t.Context(), WorkerCaller("agent.field.nullbot"), "sess_nullbot_public", now.Add(2*time.Minute), 10)
 	if err != nil {
 		t.Fatalf("PeekAgentInbox(public) error = %v", err)
 	}
@@ -249,7 +249,7 @@ func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.
 		t.Fatalf("RegisterAgentSession(secure) error = %v", err)
 	}
 
-	_, secureInbox, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_secure", now.Add(4*time.Minute), 10)
+	_, secureInbox, err := st.PeekAgentInbox(t.Context(), WorkerCaller("agent.field.nullbot", "security"), "sess_nullbot_secure", now.Add(4*time.Minute), 10)
 	if err != nil {
 		t.Fatalf("PeekAgentInbox(secure) error = %v", err)
 	}
@@ -300,7 +300,7 @@ func TestDeliverAgentMessageHidesRestrictedChannelFromUnauthorizedSession(t *tes
 	}
 
 	_, err := st.DeliverAgentMessage(
-		t.Context(), LocalCaller(),
+		t.Context(), WorkerCaller("agent.field.nullbot"),
 		"msg_agent_secret_deliver",
 		"sess_nullbot_public",
 		now.Add(2*time.Minute),

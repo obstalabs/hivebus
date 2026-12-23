@@ -1,6 +1,10 @@
 package store
 
-import "errors"
+import (
+	"errors"
+	"slices"
+	"strings"
+)
 
 // WO-413: a store call a worker route can reach says who is making it.
 var ErrNoCaller = errors.New("store call names no caller")
@@ -27,15 +31,24 @@ type Caller struct {
 	kind callerKind
 	// WO-413: the worker token's ID.
 	id string
+	// WO-419: the channel roles the token file grants, joined by NUL, which no role holds; a string so
+	// that two callers can still be compared.
+	channelRoles string
 }
 
 // WorkerCaller is a worker token; id is the token's ID.
 // WO-413: an empty ID names nobody, so it yields the refused zero value.
-func WorkerCaller(id string) Caller {
+// WO-419: channelRoles are what the token file grants this ID.
+func WorkerCaller(id string, channelRoles ...string) Caller {
 	if id == "" {
 		return Caller{}
 	}
-	return Caller{kind: callerWorker, id: id}
+	return Caller{kind: callerWorker, id: id, channelRoles: strings.Join(channelRoles, "\x00")}
+}
+
+// WO-419: whether the token holds a channel role.
+func (c Caller) holdsChannelRole(role string) bool {
+	return role != "" && slices.Contains(strings.Split(c.channelRoles, "\x00"), role)
 }
 
 // OperatorCaller is an operator token.
