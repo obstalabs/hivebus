@@ -402,7 +402,8 @@ func migrate(ctx context.Context, db execer) error {
 			task_message_id TEXT NOT NULL,
 			uploader TEXT NOT NULL,
 			artifact_id TEXT NOT NULL,
-			sha256 TEXT NOT NULL
+			sha256 TEXT NOT NULL,
+			content_type TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS artifact_uploads_thread_digest_idx
 			ON artifact_uploads(thread_id, sha256)`,

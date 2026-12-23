@@ -150,8 +150,11 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, calle
 	digest := r.PathValue("sha256")
 	// WO-423: a well formed digest is looked up only for a caller who may read it; a malformed one is
 	// refused by the blob store, the same for everyone.
+	// WO-435: what the reader is told of the file comes from the record that admits them.
+	contentType := ""
 	if model.IsSHA256Hex(digest) {
-		if err := s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {
+		var err error
+		if contentType, err = s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {
 			writeReadRefusal(w, err)
 			return
 		}
@@ -166,6 +169,10 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, calle
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, err)
 	default:
+		manifest.ContentType = contentType
+		if manifest.ContentType == "" {
+			manifest.ContentType = model.DefaultContentType(body)
+		}
 		var reply bytes.Buffer
 		if err := encodeJSON(&reply, getArtifactResponse{
 			Manifest:   manifest,
@@ -177,7 +184,7 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, calle
 		// WO-423: asked again as the last thing before the first byte is sent, since reading and encoding the
 		// file take time. A lease is judged when a check starts, and what the check admits may finish: it ends
 		// by the clock, so no check can be atomic with the bytes that follow it.
-		if err := s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {
+		if _, err := s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {
 			writeReadRefusal(w, err)
 			return
 		}

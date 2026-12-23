@@ -232,7 +232,7 @@ func TestFileChecksDoNotWaitForTheWriteLock(t *testing.T) {
 	defer release()
 
 	now := time.Now().UTC()
-	if err := st.MayReadArtifact(t.Context(), OperatorCaller(), "0123", now); !errors.Is(err, os.ErrNotExist) {
+	if _, err := st.MayReadArtifact(t.Context(), OperatorCaller(), "0123", now); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("MayReadArtifact() error = %v, want the answer for a file that is not there", err)
 	}
 	if _, err := st.MayAddArtifact(t.Context(), WorkerCaller("worker.1"), "thread_1", now); !errors.Is(err, ErrThreadNotFound) {

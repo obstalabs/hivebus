@@ -46,6 +46,8 @@
   registration (hivebus/WO-413)
 - Source comments name the work orders behind the embedding, conformance, boardroom, handle, version, ask and
   serve code (hivebus/WO-218)
+- A file read reports the content type of the record that admits it, not of another upload of the same
+  bytes (hivebus/WO-435)
 
 ### Added
 

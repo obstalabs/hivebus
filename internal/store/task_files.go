@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"time"
 
 	"github.com/obstalabs/hivebus/internal/model"
@@ -68,15 +67,17 @@ func (s *Store) MayAddArtifact(ctx context.Context, caller Caller, threadID stri
 
 // MayReadArtifact says whether the caller may read a digest. A digest alone opens nothing: for a worker it
 // answers os.ErrNotExist, as for unknown bytes, unless its task makes the file readable.
+// It returns the content type of the record that admits the read, which is empty if that record names none.
 // WO-423: the read side of the task boundary.
-func (s *Store) MayReadArtifact(ctx context.Context, caller Caller, digest string, now time.Time) error {
+// WO-435: the manifest beside the bytes is shared by every upload of them, so it says nothing to a reader.
+func (s *Store) MayReadArtifact(ctx context.Context, caller Caller, digest string, now time.Time) (string, error) {
 	if err := caller.require(); err != nil {
-		return err
+		return "", err
 	}
 	// WO-433: reads only, so it does not queue behind a writer.
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return fmt.Errorf("begin file check: %w", err)
+		return "", fmt.Errorf("begin file check: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback()
@@ -89,77 +90,94 @@ func (s *Store) MayReadArtifact(ctx context.Context, caller Caller, digest strin
 
 	lease, err := heldLeaseTx(ctx, tx, caller.id, now)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if lease == nil {
-		return os.ErrNotExist
+		return "", os.ErrNotExist
 	}
 
 	// added under this task, or by an operator
-	var recorded int
-	if err := tx.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM artifact_uploads
+	var contentType string
+	err = tx.QueryRowContext(ctx, `
+		SELECT content_type FROM artifact_uploads
 		WHERE thread_id = ? AND sha256 = ? AND (uploader = '' OR task_message_id = ?)
-	`, lease.ThreadID, digest, lease.TaskMessageID).Scan(&recorded); err != nil {
-		return fmt.Errorf("query file records: %w", err)
-	}
-	if recorded > 0 {
-		return nil
+		ORDER BY sequence DESC LIMIT 1
+	`, lease.ThreadID, digest, lease.TaskMessageID).Scan(&contentType)
+	switch {
+	case err == nil:
+		return contentType, nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return "", fmt.Errorf("query file records: %w", err)
 	}
 
 	open, err := openByThreadTx(ctx, tx, lease.ThreadID, lease.TaskMessageID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if slices.Contains(open, digest) {
-		return nil
+	for _, file := range open {
+		if file.digest == digest {
+			return file.contentType, nil
+		}
 	}
-	return os.ErrNotExist
+	return "", os.ErrNotExist
 }
 
 // WO-423: a digest is known if an upload, a file event or a thread's creation record names it.
-func recordedTx(ctx context.Context, tx *sql.Tx, digest string) error {
-	var known bool
-	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS(SELECT 1 FROM artifact_uploads WHERE sha256 = ?1)
-		OR EXISTS(
-			SELECT 1 FROM thread_events WHERE event_kind = ?2 AND
-			CASE WHEN json_valid(CAST(payload_json AS TEXT))
-				THEN json_extract(CAST(payload_json AS TEXT), '$.sha256') END = ?1)
-		OR EXISTS(
-			SELECT 1 FROM thread_events AS event, json_each(
+// WO-435: the latest upload speaks for it, else the record it came with.
+func recordedTx(ctx context.Context, tx *sql.Tx, digest string) (string, error) {
+	var contentType string
+	err := tx.QueryRowContext(ctx, `
+		SELECT content_type FROM (
+			SELECT 1 AS rank, sequence, content_type FROM artifact_uploads WHERE sha256 = ?1
+			UNION ALL
+			SELECT 2, sequence, COALESCE(CASE WHEN json_valid(CAST(payload_json AS TEXT))
+				THEN json_extract(CAST(payload_json AS TEXT), '$.content_type') END, '')
+			FROM thread_events WHERE event_kind = ?2 AND
+				CASE WHEN json_valid(CAST(payload_json AS TEXT))
+					THEN json_extract(CAST(payload_json AS TEXT), '$.sha256') END = ?1
+			UNION ALL
+			SELECT 3, event.sequence, COALESCE(json_extract(file.value, '$.content_type'), '')
+			FROM thread_events AS event, json_each(
 				CASE WHEN json_valid(CAST(event.payload_json AS TEXT)) THEN CAST(event.payload_json AS TEXT) ELSE '{}' END,
 				'$.evidence') AS file
-			WHERE event.event_kind = ?3 AND json_extract(file.value, '$.sha256') = ?1)
-	`, digest, eventKindArtifactRecorded, eventKindThreadCreated).Scan(&known); err != nil {
-		return fmt.Errorf("query file records: %w", err)
+			WHERE event.event_kind = ?3 AND json_extract(file.value, '$.sha256') = ?1
+		) ORDER BY rank, sequence DESC LIMIT 1
+	`, digest, eventKindArtifactRecorded, eventKindThreadCreated).Scan(&contentType)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", os.ErrNotExist
 	}
-	if !known {
-		return os.ErrNotExist
+	if err != nil {
+		return "", fmt.Errorf("query file records: %w", err)
 	}
-	return nil
+	return contentType, nil
+}
+
+// WO-435: a file a task may open, with the content type its own record gives it.
+type openFile struct {
+	digest      string
+	contentType string
 }
 
 // WO-423: the digests attached when a thread was created, which is all that is known of files from before
 // uploads were recorded, and the files the task request names. A name opens a recorded upload only, and only
 // one that stands before the request in the thread: an older file that was not attached at creation, and
 // whatever is later uploaded under a named ID, stay closed.
-func openByThreadTx(ctx context.Context, tx *sql.Tx, threadID, taskMessageID string) ([]string, error) {
+func openByThreadTx(ctx context.Context, tx *sql.Tx, threadID, taskMessageID string) ([]openFile, error) {
 	open, named, err := creationFilesTx(ctx, tx, threadID, taskMessageID)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range named {
-		var digest string
+		var file openFile
 		err := tx.QueryRowContext(ctx, `
-			SELECT sha256 FROM artifact_uploads WHERE thread_id = ? AND artifact_id = ?
-		`, threadID, id).Scan(&digest)
+			SELECT sha256, content_type FROM artifact_uploads WHERE thread_id = ? AND artifact_id = ?
+		`, threadID, id).Scan(&file.digest, &file.contentType)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 		case err != nil:
 			return nil, fmt.Errorf("query named file: %w", err)
 		default:
-			open = append(open, digest)
+			open = append(open, file)
 		}
 	}
 	return open, nil
@@ -167,7 +185,9 @@ func openByThreadTx(ctx context.Context, tx *sql.Tx, threadID, taskMessageID str
 
 // WO-423: from the thread's events, the digests attached at creation, and of the IDs the task request names
 // those whose file the thread already held when the request was written.
-func creationFilesTx(ctx context.Context, tx *sql.Tx, threadID, taskMessageID string) (open, named []string, err error) {
+func creationFilesTx(
+	ctx context.Context, tx *sql.Tx, threadID, taskMessageID string,
+) (open []openFile, named []string, err error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT event_kind, event_at, payload_json FROM thread_events WHERE thread_id = ? ORDER BY sequence ASC
 	`, threadID)
@@ -193,7 +213,7 @@ func creationFilesTx(ctx context.Context, tx *sql.Tx, threadID, taskMessageID st
 				return nil, nil, fmt.Errorf("unmarshal thread: %w", err)
 			}
 			for _, file := range thread.Evidence {
-				open = append(open, file.SHA256)
+				open = append(open, openFile{file.SHA256, file.ContentType})
 			}
 			createdAt, creating = at, true
 		case eventKindArtifactRecorded:
@@ -205,7 +225,7 @@ func creationFilesTx(ctx context.Context, tx *sql.Tx, threadID, taskMessageID st
 			}
 			held[file.ArtifactID] = true
 			if creating {
-				open = append(open, file.SHA256)
+				open = append(open, openFile{file.SHA256, file.ContentType})
 			}
 		default:
 			creating = false
@@ -247,9 +267,9 @@ func recordUploadTx(
 		task, uploader = lease.TaskMessageID, caller.id
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO artifact_uploads (thread_id, task_message_id, uploader, artifact_id, sha256)
-		VALUES (?, ?, ?, ?, ?)
-	`, threadID, task, uploader, artifact.ArtifactID, artifact.SHA256); err != nil {
+		INSERT INTO artifact_uploads (thread_id, task_message_id, uploader, artifact_id, sha256, content_type)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`, threadID, task, uploader, artifact.ArtifactID, artifact.SHA256, artifact.ContentType); err != nil {
 		return fmt.Errorf("insert file record: %w", err)
 	}
 	return nil

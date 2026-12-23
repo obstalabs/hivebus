@@ -87,7 +87,8 @@ func TestStoreCallsRefuseAnEmptyCaller(t *testing.T) {
 		return st.AppendArtifact(ctx, c, thread.ThreadID, artifact, formatTime(now))
 	})
 	check("MayReadArtifact", func(c Caller) error {
-		return st.MayReadArtifact(ctx, c, artifact.SHA256, now)
+		_, err := st.MayReadArtifact(ctx, c, artifact.SHA256, now)
+		return err
 	})
 	check("PollTask", func(c Caller) error {
 		_, err := st.PollTask(ctx, c, worker, nil, now)
