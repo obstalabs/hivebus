@@ -123,6 +123,14 @@ func OpenForServing(
 func upgrade(
 	ctx context.Context, path string, authDisabled bool, now time.Time, log io.Writer,
 ) (report UpgradeReport, err error) {
+	// WO-437: every failure says what it left and how to go back.
+	var copied string
+	defer func() {
+		if err != nil {
+			report, err = UpgradeReport{}, upgradeFailure(err, copied)
+		}
+	}()
+
 	if strings.TrimSpace(path) == "" {
 		return report, errors.New("path is required")
 	}
@@ -143,14 +151,6 @@ func upgrade(
 		return report, fmt.Errorf("open sqlite: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-
-	// WO-437: every failure from here on says what it left and how to go back.
-	var copied string
-	defer func() {
-		if err != nil {
-			report, err = UpgradeReport{}, upgradeFailure(err, copied)
-		}
-	}()
 
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

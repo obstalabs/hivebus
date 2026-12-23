@@ -423,6 +423,18 @@ func TestOnlyOpenForServingOpensAServingStore(t *testing.T) {
 	}
 }
 
+// WO-437: a failure before the database is even opened says how to go back too
+func TestUpgradeSaysHowToGoBackFromTheStart(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := OpenForServing(context.Background(), filepath.Join(file, "bus.db"), false, time.Now(), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "previous version") {
+		t.Errorf("OpenForServing() = %v, want it to say how to go back", err)
+	}
+}
+
 // WO-437: the copy holds everything the database held, so it is private whatever the original is
 func TestUpgradeCopyIsPrivate(t *testing.T) {
 	if runtime.GOOS == "windows" {
