@@ -36,6 +36,10 @@
   list (hivebus/WO-418)
 - A restricted channel admits a worker by its token's ID or its token file `channel_roles`, not by what
   its session states; operators and servers without authentication read every channel (hivebus/WO-419)
+- A task goes to a worker only when its `recipient`, `to` and `capability` all admit that worker, at poll
+  and at claim; with authentication, capabilities come from the token file or an operator's approval,
+  an operator acting for a worker is held to what that worker holds, and a task with no selector goes to
+  nobody (hivebus/WO-420)
 - A token file with an unknown field, a repeated key hash or one ID with two roles now
   stops the server (hivebus/WO-414)
 - Worker routes are registered through one router that applies authentication itself;

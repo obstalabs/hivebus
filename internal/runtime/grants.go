@@ -82,3 +82,16 @@ func canonicalGrants(entry TokenEntry) (string, error) {
 	})
 	return string(data), err
 }
+
+// WO-420: what the token file grants an ID; every key of one ID grants the same.
+func (ks *KeyStore) capabilitiesOf(id string) []string {
+	if ks == nil {
+		return nil
+	}
+	for _, entry := range ks.keys {
+		if entry.ID == id {
+			return entry.Capabilities
+		}
+	}
+	return nil
+}

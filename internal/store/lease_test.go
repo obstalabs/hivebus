@@ -153,6 +153,7 @@ func TestRenewExpiredLeaseAndDuplicateCompletionAreRejected(t *testing.T) {
 	}
 
 	request := sampleWorkerTask(thread.ThreadID, "msg_task", "idem_task", "worker.smokevm")
+	request.To = append(request.To, "worker.other") // WO-420: the second claimer is named too.
 	if err := st.AppendEnvelope(t.Context(), request); err != nil {
 		t.Fatalf("AppendEnvelope(task) error = %v", err)
 	}
@@ -323,6 +324,11 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 	if beforeApproval.Status != PollResultIdle {
 		t.Fatalf("expected idle before approval, got %#v", beforeApproval)
 	}
+	// WO-420: a worker token with no grant holds nothing until the operator approves.
+	asWorker := WorkerCaller("worker.smokevm")
+	if poll, err := st.PollTask(t.Context(), asWorker, "worker.smokevm", nil, capabilityTask.SentAt.Add(time.Minute)); err != nil || poll.Status != PollResultIdle {
+		t.Fatalf("worker token before approval = %#v, %v", poll, err)
+	}
 
 	approved, err := st.ApproveDiscoveredCapability(
 		t.Context(),
@@ -331,6 +337,9 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 		"operator.root",
 		baseTime.Add(6*time.Hour),
 	)
+	if poll, pollErr := st.PollTask(t.Context(), asWorker, "worker.smokevm", nil, capabilityTask.SentAt.Add(time.Minute)); pollErr != nil || poll.Status != PollResultAvailable {
+		t.Fatalf("worker token after approval = %#v, %v", poll, pollErr)
+	}
 	if err != nil {
 		t.Fatalf("ApproveDiscoveredCapability() error = %v", err)
 	}

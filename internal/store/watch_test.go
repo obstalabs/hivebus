@@ -33,6 +33,7 @@ func TestListThreadEventsReplaysInSequenceOrder(t *testing.T) {
 	}
 
 	request := sampleEnvelope(thread.ThreadID, "msg_task", "idem_task")
+	request.To = []string{"worker.smokevm"} // WO-420: only a named worker may claim.
 	if err := st.AppendEnvelope(t.Context(), request); err != nil {
 		t.Fatalf("AppendEnvelope(task) error = %v", err)
 	}
@@ -368,6 +369,7 @@ func TestListThreadEventsDecodesEveryStoreEventKindConstant(t *testing.T) {
 	}
 
 	task := sampleEnvelope(thread.ThreadID, "msg_all_task", "idem_all_task")
+	task.To = []string{"worker.smokevm"} // WO-420: only a named worker may claim.
 	task.SentAt = thread.UpdatedAt.Add(3 * time.Minute)
 	if err := st.AppendEnvelope(t.Context(), task); err != nil {
 		t.Fatalf("AppendEnvelope() error = %v", err)
@@ -669,6 +671,7 @@ func TestListThreadEventsOrderedPartialResultsAndResumeNoDuplicates(t *testing.T
 	}
 
 	request := sampleEnvelope(thread.ThreadID, "msg_ord_task", "idem_ord_task")
+	request.To = []string{"worker.smokevm"} // WO-420: only a named worker may claim.
 	if err := st.AppendEnvelope(t.Context(), request); err != nil {
 		t.Fatalf("AppendEnvelope(task) error = %v", err)
 	}

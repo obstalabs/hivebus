@@ -32,6 +32,7 @@ type server struct {
 	workOrders WorkOrderBridge
 	syncHooks  map[string]ExecutionSyncHook
 	now        func() time.Time // WO-161: test-only clock hook for exact HTTP fixtures.
+	keys       *KeyStore        // WO-420: what the token file grants a worker an operator acts for.
 }
 
 // WO-22: builds the API handler over the event store
@@ -56,6 +57,7 @@ func NewHandlerWithOptions(
 		workOrders: options.WorkOrders,
 		syncHooks:  options.SyncHooks,
 		now:        now,
+		keys:       keys,
 	}
 	// WO-413: the router owns the mux and guards what is registered on it.
 	api := newRouter(keys)

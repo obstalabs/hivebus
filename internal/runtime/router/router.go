@@ -29,6 +29,8 @@ type Principal struct {
 	Role string
 	// WO-419: the channel roles the token file grants.
 	ChannelRoles []string
+	// WO-420: the capabilities the token file grants.
+	Capabilities []string
 }
 
 // Gate authenticates requests. It is given to the router once, at construction.
@@ -143,7 +145,7 @@ func (router *Router) Worker(table []Route) {
 				handle(w, r, store.OperatorCaller())
 			case RoleWorker:
 				// An empty ID yields the empty caller, which every store call refuses.
-				handle(w, r, store.WorkerCaller(principal.ID, principal.ChannelRoles...))
+				handle(w, r, store.WorkerCaller(principal.ID, principal.ChannelRoles...).WithCapabilities(principal.Capabilities))
 			default:
 				router.gate.Forbid(w, principal)
 			}

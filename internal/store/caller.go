@@ -34,6 +34,24 @@ type Caller struct {
 	// WO-419: the channel roles the token file grants, joined by NUL, which no role holds; a string so
 	// that two callers can still be compared.
 	channelRoles string
+	// WO-420: the capabilities the token file grants, joined the same way.
+	capabilities string
+}
+
+// WO-420: the same worker caller, holding the capabilities the token file grants it.
+func (c Caller) WithCapabilities(capabilities []string) Caller {
+	if c.kind == callerWorker {
+		c.capabilities = strings.Join(capabilities, "\x00")
+	}
+	return c
+}
+
+// WO-420: the granted capabilities as a list.
+func (c Caller) grantedCapabilities() []string {
+	if c.capabilities == "" {
+		return nil
+	}
+	return strings.Split(c.capabilities, "\x00")
 }
 
 // WorkerCaller is a worker token; id is the token's ID.

@@ -48,7 +48,8 @@ func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request, caller
 		return
 	}
 
-	result, err := s.store.PollTask(r.Context(), caller, request.WorkerID, request.Capabilities, currentTime())
+	result, err := s.store.PollTask(r.Context(), caller.ForWorker(s.keys.capabilitiesOf(request.WorkerID)),
+		request.WorkerID, request.Capabilities, currentTime())
 	switch {
 	case errors.Is(err, store.ErrNotCallerParticipant):
 		writeError(w, http.StatusForbidden, err)
@@ -80,7 +81,7 @@ func (s *server) handleWorkerClaim(w http.ResponseWriter, r *http.Request, calle
 	}
 
 	lease, err := s.store.ClaimTask(
-		r.Context(), caller,
+		r.Context(), caller.ForWorker(s.keys.capabilitiesOf(request.WorkerID)),
 		request.WorkerID,
 		request.TaskMessageID,
 		request.AcceptedEnvelope,

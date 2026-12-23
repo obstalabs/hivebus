@@ -185,7 +185,7 @@ func TestDispatchCreatesClaimableTaskForCapabilityWorker(t *testing.T) {
 
 	st := openTestStore(t)
 	keys := testKeys(t,
-		TokenEntry{ID: "worker.reviewer", KeyHash: HashToken("worker-secret"), Role: RoleWorker},
+		TokenEntry{ID: "worker.reviewer", KeyHash: HashToken("worker-secret"), Role: RoleWorker, Capabilities: []string{"code.review"}},
 		TokenEntry{ID: "operator", KeyHash: HashToken("operator-secret"), Role: RoleOperator})
 	handler := NewHandler(st, openTestArtifactStore(t), keys)
 
@@ -399,7 +399,7 @@ func TestDispatchResumeCapsuleForCompletedTask(t *testing.T) {
 
 	st := openTestStore(t)
 	keys := testKeys(t,
-		TokenEntry{ID: "worker.reviewer", KeyHash: HashToken("worker-secret"), Role: RoleWorker},
+		TokenEntry{ID: "worker.reviewer", KeyHash: HashToken("worker-secret"), Role: RoleWorker, Capabilities: []string{"code.review"}},
 		TokenEntry{ID: "operator", KeyHash: HashToken("operator-secret"), Role: RoleOperator})
 	handler := NewHandler(st, openTestArtifactStore(t), keys)
 

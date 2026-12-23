@@ -160,7 +160,7 @@ func (s *Store) PollTask(
 	if err != nil {
 		return PollResult{}, err
 	}
-	task, err := findAvailableTaskTx(ctx, tx, workerID, effectiveCapabilities(capabilities, trusted))
+	task, err := findAvailableTaskTx(ctx, tx, workerID, caller.pollHolds(trusted, capabilities))
 	if err != nil {
 		return PollResult{}, err
 	}
@@ -236,6 +236,14 @@ func (s *Store) ClaimTask(
 	request, err := loadTaskEnvelopeTx(ctx, tx, taskMessageID)
 	if err != nil {
 		return Lease{}, err
+	}
+	approved, err := trustedCapabilitiesTx(ctx, tx, workerID, now)
+	if err != nil {
+		return Lease{}, err
+	}
+	// WO-420: a task that does not admit this worker is answered like an unknown one, before anything about it.
+	if !taskAdmits(request, workerID, caller.claimHolds(approved)) {
+		return Lease{}, ErrTaskNotFound
 	}
 	if err := accepted.ValidateTaskAccepted(request); err != nil {
 		return Lease{}, err
@@ -676,7 +684,7 @@ func findAvailableTaskTx(
 	ctx context.Context,
 	tx *sql.Tx,
 	workerID string,
-	capabilities []string,
+	holds func(string) bool,
 ) (*WorkerTask, error) {
 	rows, err := tx.QueryContext(
 		ctx,
@@ -711,7 +719,7 @@ func findAvailableTaskTx(
 		if err := envelope.ValidateTaskRequest(); err != nil {
 			return nil, err
 		}
-		if !matchesWorker(envelope, workerID, capabilities) {
+		if !taskAdmits(envelope, workerID, holds) {
 			continue
 		}
 
@@ -734,21 +742,6 @@ func findAvailableTaskTx(
 	}
 
 	return nil, nil
-}
-
-// WO-23: a task goes to its named worker or one with the capability
-func matchesWorker(envelope model.Envelope, workerID string, capabilities []string) bool {
-	if contains(envelope.To, workerID) {
-		return true
-	}
-	if len(envelope.To) > 0 {
-		return false
-	}
-	if strings.TrimSpace(envelope.Capability) == "" {
-		return false
-	}
-
-	return contains(capabilities, envelope.Capability)
 }
 
 // WO-23: a task is unavailable once claimed or completed
@@ -811,6 +804,10 @@ func loadTaskEnvelopeTx(ctx context.Context, tx *sql.Tx, messageID string) (mode
 	var envelope model.Envelope
 	if err := json.Unmarshal(payload, &envelope); err != nil {
 		return model.Envelope{}, fmt.Errorf("unmarshal task envelope: %w", err)
+	}
+	// WO-420: a message that is not a task is not found as one.
+	if envelope.Type != model.MessageTypeTaskRequest {
+		return model.Envelope{}, ErrTaskNotFound
 	}
 	if err := envelope.ValidateTaskRequest(); err != nil {
 		return model.Envelope{}, err
@@ -1010,14 +1007,4 @@ func pointerTime(value time.Time) *time.Time {
 	}
 	copy := value
 	return &copy
-}
-
-// WO-23: membership test for recipient and capability lists
-func contains(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
 }

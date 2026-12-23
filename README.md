@@ -268,7 +268,11 @@ A token file is a JSON list of `id`, `key_hash` and `role` (`operator` or `worke
 `handles` (a list of `handle` and optional `repository`), `channel_roles` and `capabilities`. Two keys for one
 `id` must grant the same, and one handle in one repository belongs to one `id`. The same list may be given in
 `HIVEBUS_TOKENS_JSON` in place of a file. A restricted channel admits a worker by its `id` or its
-`channel_roles`, whatever its session states. The server does not start
+`channel_roles`, whatever its session states.
+A task goes to a worker only if every selector it names admits that worker: `recipient`, `to`, and `capability`,
+which the worker holds from `capabilities` or from an operator's approval. The list a poll sends only narrows that.
+An operator polling or claiming for a worker is held
+to what that worker holds. A task with no selector goes to nobody. Without authentication, a poll's list counts as what the worker can do. The server does not start
 on an unknown field, a repeated `key_hash`, or one `id` with two roles. Two keys for one `id` with the same
 role are allowed, for rotation.
 
