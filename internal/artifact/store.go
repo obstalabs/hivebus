@@ -2,6 +2,7 @@ package artifact
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -143,7 +144,17 @@ func (s *Store) manifestPath(digest string) string {
 	return filepath.Join(s.digestDir(digest), "manifest.json")
 }
 
+// WO-365@v2: swapped in tests to fail the publishing step
+var renameFile = os.Rename
+
+// WO-365@v2: swapped in tests to fail the cleanup step
+var removeFile = os.Remove
+
+// WO-365@v2: swapped in tests to fail the write step
+var writeFile = (*os.File).Write
+
 // WO-24: skips the write when the file already exists
+// WO-365@v2: a writer that loses the race returns success and leaves no temp file
 func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileMode) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -154,20 +165,50 @@ func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileM
 		return fmt.Errorf("stat artifact path: %w", err)
 	}
 
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, data, mode); err != nil {
-		return fmt.Errorf("write temp artifact file: %w", err)
+	temp, err := writeTemp(path, data, mode)
+	if err != nil {
+		return err
 	}
-	if err := os.Rename(temp, path); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			_ = os.Remove(temp)
-			return nil
+	// WO-365@v2: a lost race is success only once this writer's temp file is gone
+	if err := renameFile(temp, path); err != nil {
+		cleanupErr := removeTemp(temp)
+		if cleanupErr == nil {
+			// Another writer of the same digest may have published first.
+			if _, statErr := os.Stat(path); statErr == nil {
+				return nil
+			}
 		}
-		if removeErr := os.Remove(temp); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
-			return fmt.Errorf("rename artifact file: %w (cleanup: %v)", err, removeErr)
-		}
-		return fmt.Errorf("rename artifact file: %w", err)
+		return fmt.Errorf("rename artifact file: %w", errors.Join(err, cleanupErr))
 	}
 
+	return nil
+}
+
+// WO-365@v2: each writer fills its own temp file beside the target, so no writer can truncate or move another's
+func writeTemp(path string, data []byte, mode os.FileMode) (string, error) {
+	var suffix [8]byte
+	if _, err := rand.Read(suffix[:]); err != nil {
+		return "", fmt.Errorf("name temp artifact file: %w", err)
+	}
+	temp := path + "." + hex.EncodeToString(suffix[:]) + ".tmp"
+
+	// Opened with mode rather than chmod afterwards, so the umask still applies.
+	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return "", fmt.Errorf("write temp artifact file: %w", err)
+	}
+	_, writeErr := writeFile(file, data)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return "", fmt.Errorf("write temp artifact file: %w", errors.Join(err, removeTemp(temp)))
+	}
+
+	return temp, nil
+}
+
+// WO-365@v2: removes a writer's temp file; one that is already gone counts as removed
+func removeTemp(temp string) error {
+	if err := removeFile(temp); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove temp artifact file: %w", err)
+	}
 	return nil
 }
