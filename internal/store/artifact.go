@@ -10,10 +10,13 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-24: artifact metadata is part of the thread's event stream
 const eventKindArtifactRecorded = "artifact.recorded"
 
+// WO-24: an artifact id may appear once in a thread
 var ErrDuplicateArtifactID = errors.New("artifact already exists in thread")
 
+// WO-24: ties stored artifact metadata to its thread for replay
 func (s *Store) AppendArtifact(ctx context.Context, threadID string, artifact model.Artifact, at string) error {
 	if strings.TrimSpace(threadID) == "" {
 		return errors.New("thread_id is required")

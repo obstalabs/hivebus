@@ -7,6 +7,7 @@ import (
 	"testing"
 )
 
+// WO-1: the binary's entry point reaches a command
 func TestMainRunsVersionCommand(t *testing.T) {
 	t.Helper()
 
@@ -20,6 +21,7 @@ func TestMainRunsVersionCommand(t *testing.T) {
 	main()
 }
 
+// WO-1: a bad command exits nonzero
 func TestMainExitsOnInvalidCommand(t *testing.T) {
 	t.Helper()
 

@@ -2,77 +2,92 @@
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-22
+
+### Changed
+
+- Cite the work order behind every changelog entry (hivebus/WO-215)
+- Check the changelog format in the test suite, and publish a release only after
+  tests, vet and lint pass, with its changelog section as the notes (hivebus/WO-216)
+- Pin the Trivy scan action to the commit of release v0.36.0 (hivebus/WO-221)
+- Take the Go version for release builds from `go.mod` (hivebus/WO-222)
+- Name the work order behind each declaration in comments; no code changes (hivebus/WO-218)
+
+### Fixed
+
+- Isolate git-backed CLI tests and resolver git subprocesses from host global, system, and environment git configuration (including `GIT_CONFIG`) and hooks so local test runs do not depend on machine git settings. (hivebus/WO-201)
+
 ## [0.3.3] - 2026-12-22
 
 ### Security
 
-- `GET /v0/threads/{threadID}/watch` and `hivebus watch` now require an operator token. Worker tokens could previously read thread history through watch. Affected versions: v0.2.0 to v0.3.2. Anyone tailing threads with a worker token must switch to an operator token.
+- `GET /v0/threads/{threadID}/watch` and `hivebus watch` now require an operator token. Worker tokens could previously read thread history through watch. Affected versions: v0.2.0 to v0.3.2. Anyone tailing threads with a worker token must switch to an operator token. (hivebus/WO-206)
 
 ## [0.3.2] - 2026-06-17
 
 ### Added
 
-- Prebuilt binaries for macOS and Linux (amd64/arm64) published on each tagged release, plus a Homebrew formula in `obstalabs/homebrew-tap`. Install without a Go toolchain.
+- Prebuilt binaries for macOS and Linux (amd64/arm64) published on each tagged release, plus a Homebrew formula in `obstalabs/homebrew-tap`. Install without a Go toolchain. (hivebus/WO-146)
 
 ## [0.3.1] - 2026-06-17
 
 ### Fixed
 
-- `go install github.com/obstalabs/hivebus/cmd/hivebus@latest` now resolves to a valid release. The `v0.1.1` and `v0.2.0` tags predate the module-path migration and declare the old path; they are now `retract`ed in `go.mod` so the toolchain skips them.
-- `hivebus version` now reports the real module version for `go install`-built binaries (via embedded build info) instead of the `dev` placeholder; `make build` still injects the exact version/commit/date.
+- `go install github.com/obstalabs/hivebus/cmd/hivebus@latest` now resolves to a valid release. The `v0.1.1` and `v0.2.0` tags predate the module-path migration and declare the old path; they are now `retract`ed in `go.mod` so the toolchain skips them. (hivebus/WO-142)
+- `hivebus version` now reports the real module version for `go install`-built binaries (via embedded build info) instead of the `dev` placeholder; `make build` still injects the exact version/commit/date. (hivebus/WO-142)
 
 ## [0.3.0] - 2026-06-17
 
 ### Added
 
-- `hivebus ask` read-only query/answer primitive for signed direct agent questions.
-- `hivebus ask --server` live delivery for signed localhost ask/answer dogfood loops.
-- `hivebus ask --insecure` for tokenless live ask against a `serve --auth-disabled` server.
-- Local ask/answer dogfood conveniences: insecure ask self-registration, answer public-key files, and auth-disabled serve env skipping.
-- `hivebus answer` conservative repo_status answerer loop for local signed ask/answer round trips.
-- Answerer key discovery with ask-side `known_answerers` pinning for live ask verification.
-- Signed repo_status observation context with repo ID, absolute git dir, and git-dir inode binding.
-- Named observation binding levels (`git_dir_inode` / `git_dir_path` / `repo_id_only`) reported on every verify — no silent downgrade — plus `--expect-remote` and local-clone-derived remote-fingerprint binding for cross-machine asks.
-- `docs/specs/observation-context-v0.md`: the dated, code-true specification of the observation-context binding and verification algorithm.
-- `docs/guides/remote-ask-over-ssh.md`: runbook for running the ask/answer loop across two machines over an SSH reverse tunnel, with a verified transcript.
-- README documents the cross-machine dispatch → remote-agent report-back flow, verified at the remote binding tier.
-- `SECURITY.md`: disclosure policy and the honest envelope-signature verification state.
-- Orthogonal envelope routing fields for visibility, scope, reply policy, redirects, and collection.
-- Signed envelope schema primitives for query, answer, request, and authority directive messages.
-- Typed NeuroRouter agent-run lifecycle envelopes (`nr.run.*`) — hivebus as receipts substrate for governed runs.
+- `hivebus ask` read-only query/answer primitive for signed direct agent questions. (hivebus/WO-84)
+- `hivebus ask --server` live delivery for signed localhost ask/answer dogfood loops. (hivebus/WO-94)
+- `hivebus ask --insecure` for tokenless live ask against a `serve --auth-disabled` server. (hivebus/WO-104)
+- Local ask/answer dogfood conveniences: insecure ask self-registration, answer public-key files, and auth-disabled serve env skipping. (hivebus/WO-108)
+- `hivebus answer` conservative repo_status answerer loop for local signed ask/answer round trips. (hivebus/WO-95)
+- Answerer key discovery with ask-side `known_answerers` pinning for live ask verification. (hivebus/WO-122)
+- Signed repo_status observation context with repo ID, absolute git dir, and git-dir inode binding. (hivebus/WO-119)
+- Named observation binding levels (`git_dir_inode` / `git_dir_path` / `repo_id_only`) reported on every verify — no silent downgrade — plus `--expect-remote` and local-clone-derived remote-fingerprint binding for cross-machine asks. (hivebus/WO-123)
+- `docs/specs/observation-context-v0.md`: the dated, code-true specification of the observation-context binding and verification algorithm. (hivebus/WO-137)
+- `docs/guides/remote-ask-over-ssh.md`: runbook for running the ask/answer loop across two machines over an SSH reverse tunnel, with a verified transcript. (hivebus/WO-128)
+- README documents the cross-machine dispatch → remote-agent report-back flow, verified at the remote binding tier. (hivebus/WO-136)
+- `SECURITY.md`: disclosure policy and the honest envelope-signature verification state. (hivebus/WO-145)
+- Orthogonal envelope routing fields for visibility, scope, reply policy, redirects, and collection. (hivebus/WO-82)
+- Signed envelope schema primitives for query, answer, request, and authority directive messages. (hivebus/WO-87)
+- Typed NeuroRouter agent-run lifecycle envelopes (`nr.run.*`) — hivebus as receipts substrate for governed runs. (hivebus/WO-47)
 
 ### Changed
 
-- Quick Start rewritten as the "ride a second agent" loop: `go install`, then serve/answer/ask across terminals — no environment-variable ceremony.
-- README explains the wider product stack (`workledger` is the CLI for [Hiveram](https://hiveram.com); NeuroRouter is the live-session bridge) so the open-core-vs-paid line is explicit.
-- `hivebus ask --server` now exits 0 for delivered queries with no trusted answer and reports `delivered=true`, `answers=0`; delivery failures still exit non-zero.
-- `hivebus ask --server` now prefers a later valid signed answer over an earlier unverified candidate in the same inbox batch.
-- `hivebus answer --print-public-key` now requires `--signing-key` instead of printing a throwaway random key.
-- Module path migrated to `github.com/obstalabs/hivebus`; LICENSE copyright is `Obsta Labs LLC`.
-- Contributions now require a Developer Certificate of Origin sign-off (`git commit -s`); CI rejects unsigned-off pull request commits.
+- Quick Start rewritten as the "ride a second agent" loop: `go install`, then serve/answer/ask across terminals — no environment-variable ceremony. (hivebus/WO-140)
+- README explains the wider product stack (`workledger` is the CLI for [Hiveram](https://hiveram.com); NeuroRouter is the live-session bridge) so the open-core-vs-paid line is explicit. (hivebus/WO-144)
+- `hivebus ask --server` now exits 0 for delivered queries with no trusted answer and reports `delivered=true`, `answers=0`; delivery failures still exit non-zero. (hivebus/WO-109)
+- `hivebus ask --server` now prefers a later valid signed answer over an earlier unverified candidate in the same inbox batch. (hivebus/WO-110)
+- `hivebus answer --print-public-key` now requires `--signing-key` instead of printing a throwaway random key. (hivebus/WO-112)
+- Module path migrated to `github.com/obstalabs/hivebus`; LICENSE copyright is `Obsta Labs LLC`. (hivebus/WO-129, hivebus/WO-134)
+- Contributions now require a Developer Certificate of Origin sign-off (`git commit -s`); CI rejects unsigned-off pull request commits. (hivebus/WO-129)
 
 ## [0.2.0] - 2026-04-20
 
-- Add worker leases, runtime auth, dispatch, context snapshots, and resume capsules for the v0 HTTP runtime.
-- Add artifact manifests, thread artifact storage, SSE thread watching, partial result streaming, and clarification request flow.
-- Define capability lifecycle, artifact trust, edge routing, authorization, clarification lifecycle, participant type, and channel access schemas.
-- Add nullbot intake, work-order bridge promotion, agent messaging queues, channel access control, and inferred worker capabilities.
-- Add unified Obstalabs `ol_` license verification for billing v2 entitlements and document the shared billing contract.
-- Clarify that deployment location is not the edition boundary: Free stays self-hostable, Pro is single-tenant on any deployment target, Teams adds shared coordination, and Enterprise adds corporate controls.
+- Add worker leases, runtime auth, dispatch, context snapshots, and resume capsules for the v0 HTTP runtime. (hivebus/WO-23, hivebus/WO-27, hivebus/WO-29, hivebus/WO-32, hivebus/WO-41)
+- Add artifact manifests, thread artifact storage, SSE thread watching, partial result streaming, and clarification request flow. (hivebus/WO-24, hivebus/WO-25, hivebus/WO-26)
+- Define capability lifecycle, artifact trust, edge routing, authorization, clarification lifecycle, participant type, and channel access schemas. (hivebus/WO-7, hivebus/WO-8, hivebus/WO-9, hivebus/WO-10, hivebus/WO-11, hivebus/WO-12, hivebus/WO-21)
+- Add nullbot intake, work-order bridge promotion, agent messaging queues, channel access control, and inferred worker capabilities. (hivebus/WO-2, hivebus/WO-20, hivebus/WO-21, hivebus/WO-35)
+- Add unified Obstalabs `ol_` license verification for billing v2 entitlements and document the shared billing contract. (hivebus/WO-42, hivebus/WO-43)
+- Clarify that deployment location is not the edition boundary: Free stays self-hostable, Pro is single-tenant on any deployment target, Teams adds shared coordination, and Enterprise adds corporate controls. (hivebus/WO-28)
 
 ## [0.1.1] - 2026-04-15
 
-- Add `hivebus serve` as the first runnable v0 HTTP runtime.
-- Persist thread events in an append-only SQLite log with deterministic replay.
-- Expose thread create, append, replay, and health endpoints for local smoke use.
-- Document the new runtime surface and update wording around optional Hiveram execution integration.
+- Add `hivebus serve` as the first runnable v0 HTTP runtime. (hivebus/WO-22)
+- Persist thread events in an append-only SQLite log with deterministic replay. (hivebus/WO-3, hivebus/WO-22)
+- Expose thread create, append, replay, and health endpoints for local smoke use. (hivebus/WO-22)
+- Document the new runtime surface and update wording around optional Hiveram execution integration. (hivebus/WO-22)
 
 ## [0.1.0] - 2026-03-31
 
-- Scaffold Hivebus as a Go project with CLI, CI, release config, and documentation.
-- Add typed protocol models for envelopes, threads, diagnoses, and artifacts.
-- Add edition policy limits and deterministic work-order drafting rules.
-- Add a sample nullbot-to-workledger case bundle for the v0 protocol.
-- Clarify the repo split: free stays in `hivebus`, while non-free tiers live in `hivebus-pro`.
-- Define the community vs paid feature boundary and formalize the canonical workledger integration contract.
-- Name the paid-side background guidance layer `Adaptive Optimization`.
+- Scaffold Hivebus as a Go project with CLI, CI, release config, and documentation. (hivebus/WO-1)
+- Add typed protocol models for envelopes, threads, diagnoses, and artifacts. (hivebus/WO-1)
+- Add edition policy limits and deterministic work-order drafting rules. (hivebus/WO-1)
+- Add a sample nullbot-to-workledger case bundle for the v0 protocol. (hivebus/WO-1)
+- Clarify the repo split: free stays in `hivebus`, while non-free tiers live in `hivebus-pro`. (hivebus/WO-4)
+- Define the community vs paid feature boundary and formalize the canonical workledger integration contract. (hivebus/WO-5)
+- Name the paid-side background guidance layer `Adaptive Optimization`. (hivebus/WO-6)

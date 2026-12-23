@@ -12,6 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-25@v3: watch output can be piped line by line
 func TestRunWatchPrintsStructuredJSONLines(t *testing.T) {
 	t.Helper()
 

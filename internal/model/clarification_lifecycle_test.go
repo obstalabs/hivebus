@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// WO-11: a queued receipt passes
 func TestClarificationReceiptPayloadValidateAcceptsQueuedReceipt(t *testing.T) {
 	t.Helper()
 
@@ -20,6 +21,7 @@ func TestClarificationReceiptPayloadValidateAcceptsQueuedReceipt(t *testing.T) {
 	}
 }
 
+// WO-11: a failure without its state is invalid
 func TestClarificationOutcomePayloadValidateRejectsMissingFailureState(t *testing.T) {
 	t.Helper()
 
@@ -37,6 +39,7 @@ func TestClarificationOutcomePayloadValidateRejectsMissingFailureState(t *testin
 	}
 }
 
+// WO-11: an outcome envelope passes
 func TestEnvelopeValidateClarificationLifecycleAcceptsOutcome(t *testing.T) {
 	t.Helper()
 

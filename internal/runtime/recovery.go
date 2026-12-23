@@ -7,6 +7,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-44: serves the recovery view of a promoted thread
 func (s *server) handleThreadRecovery(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := s.store.LoadThread(r.Context(), r.PathValue("threadID"))
 	switch {

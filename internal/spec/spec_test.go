@@ -7,6 +7,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-1: the sample draft points back to its thread
 func TestSampleCaseBuildsWorkOrderForSameThread(t *testing.T) {
 	t.Helper()
 
@@ -21,6 +22,7 @@ func TestSampleCaseBuildsWorkOrderForSameThread(t *testing.T) {
 	}
 }
 
+// WO-1: the contract names the tracking system
 func TestV0DeclaresWorkledgerAsTrackingSystem(t *testing.T) {
 	t.Helper()
 
@@ -271,6 +273,7 @@ func TestV0DeclaresWorkledgerAsTrackingSystem(t *testing.T) {
 	}
 }
 
+// WO-7: the lifecycle sample stays valid
 func TestSampleCapabilityLifecycleValidatesAllEvents(t *testing.T) {
 	t.Helper()
 
@@ -286,6 +289,7 @@ func TestSampleCapabilityLifecycleValidatesAllEvents(t *testing.T) {
 	}
 }
 
+// WO-9: the routing sample stays valid
 func TestSampleEdgeRoutingValidatesAllEvents(t *testing.T) {
 	t.Helper()
 
@@ -315,6 +319,7 @@ func TestSampleEdgeRoutingValidatesAllEvents(t *testing.T) {
 	}
 }
 
+// WO-10: the sample question carries authorization fields
 func TestSampleCaseClarificationPayloadUsesStructuredAuthorization(t *testing.T) {
 	t.Helper()
 
@@ -330,6 +335,7 @@ func TestSampleCaseClarificationPayloadUsesStructuredAuthorization(t *testing.T)
 	}
 }
 
+// WO-11: the clarification sample stays valid
 func TestSampleClarificationLifecycleValidatesAllEvents(t *testing.T) {
 	t.Helper()
 
@@ -358,6 +364,7 @@ func TestSampleClarificationLifecycleValidatesAllEvents(t *testing.T) {
 	}
 }
 
+// WO-12: the participant sample stays valid
 func TestSampleParticipantModelValidatesAllEvents(t *testing.T) {
 	t.Helper()
 
@@ -387,6 +394,7 @@ func TestSampleParticipantModelValidatesAllEvents(t *testing.T) {
 	}
 }
 
+// WO-47: the run lifecycle sample stays valid
 func TestSampleNeuroRouterRunLifecycleValidatesAllEvents(t *testing.T) {
 	t.Helper()
 

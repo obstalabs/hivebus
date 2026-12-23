@@ -15,6 +15,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// WO-22: names the storage driver and the thread event kinds
 const (
 	sqliteDriver              = "sqlite"
 	eventKindThreadCreated    = "thread.created"
@@ -22,6 +23,7 @@ const (
 	eventKindEnvelopeAppended = "envelope.appended"
 )
 
+// WO-22: callers map missing and duplicate records to clear responses
 var (
 	ErrThreadNotFound          = errors.New("thread not found")
 	ErrDuplicateThread         = errors.New("thread already exists")
@@ -29,10 +31,12 @@ var (
 	ErrDuplicateIdempotencyKey = errors.New("idempotency key already exists")
 )
 
+// WO-22: the append-only SQLite event log behind every thread
 type Store struct {
 	db *sql.DB
 }
 
+// WO-22: a thread as replayed from its events
 type ThreadSnapshot struct {
 	Thread            model.Thread             `json:"thread"`
 	Envelopes         []model.Envelope         `json:"envelopes"`
@@ -40,6 +44,7 @@ type ThreadSnapshot struct {
 	LeaseReceipts     []LeaseReceipt           `json:"lease_receipts,omitempty"`
 }
 
+// WO-22: opens or creates the database and its schema without setup
 func Open(path string) (*Store, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, errors.New("path is required")
@@ -68,6 +73,7 @@ func Open(path string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
+// WO-22: releases the database handle
 func (s *Store) Close() error {
 	if s == nil || s.db == nil {
 		return nil
@@ -75,6 +81,7 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// WO-22: health checks need proof the database answers
 func (s *Store) Ping(ctx context.Context) error {
 	if s == nil || s.db == nil {
 		return errors.New("store is not initialized")
@@ -86,6 +93,7 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
 }
 
+// WO-22: a thread begins with one created event
 func (s *Store) AppendThread(ctx context.Context, thread model.Thread) (ThreadSnapshot, error) {
 	if err := thread.Validate(); err != nil {
 		return ThreadSnapshot{}, err
@@ -115,6 +123,7 @@ func (s *Store) AppendThread(ctx context.Context, thread model.Thread) (ThreadSn
 	return ThreadSnapshot{Thread: thread}, nil
 }
 
+// WO-22: validates and appends one message to a thread
 func (s *Store) AppendEnvelope(ctx context.Context, envelope model.Envelope) error {
 	if err := envelope.Validate(); err != nil {
 		return err
@@ -169,6 +178,7 @@ func (s *Store) AppendEnvelope(ctx context.Context, envelope model.Envelope) err
 	return nil
 }
 
+// WO-22: replay rebuilds thread state from stored events only
 func (s *Store) LoadThread(ctx context.Context, threadID string) (ThreadSnapshot, error) {
 	if s == nil || s.db == nil {
 		return ThreadSnapshot{}, errors.New("store is not initialized")
@@ -196,6 +206,7 @@ func (s *Store) LoadThread(ctx context.Context, threadID string) (ThreadSnapshot
 	return loadThreadSnapshotRows(rows, threadID)
 }
 
+// WO-22: one decoder rebuilds snapshots for plain and transactional reads
 func loadThreadSnapshotRows(
 	rows *sql.Rows,
 	threadID string,
@@ -320,6 +331,7 @@ func loadThreadSnapshotRows(
 	return snapshot, nil
 }
 
+// WO-22: creates missing tables and indexes on open
 func migrate(ctx context.Context, db *sql.DB) error {
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS thread_events (
@@ -475,10 +487,12 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
+// WO-22: timestamps are stored in UTC with nanoseconds
 func formatTime(value time.Time) string {
 	return value.UTC().Format(time.RFC3339Nano)
 }
 
+// WO-22: uniqueness violations become named duplicate errors
 func mapInsertError(err error) error {
 	if err == nil {
 		return nil
@@ -497,6 +511,7 @@ func mapInsertError(err error) error {
 	}
 }
 
+// WO-21: re-running a column migration is harmless
 func execIgnoreDuplicateColumn(ctx context.Context, db *sql.DB, statement string) error {
 	if _, err := db.ExecContext(ctx, statement); err != nil {
 		if strings.Contains(err.Error(), "duplicate column name") {
@@ -507,6 +522,7 @@ func execIgnoreDuplicateColumn(ctx context.Context, db *sql.DB, statement string
 	return nil
 }
 
+// WO-22: reports whether a matching event is already stored
 func (s *Store) eventExists(ctx context.Context, predicate string, args ...any) (bool, error) {
 	query := "SELECT 1 FROM thread_events WHERE " + predicate + " LIMIT 1"
 

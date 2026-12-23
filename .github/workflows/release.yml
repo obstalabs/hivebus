@@ -9,8 +9,29 @@ permissions:
   contents: write
 
 jobs:
+  # WO-216@v3: a tag can sit on a commit no pull request checked, so check the tagged commit itself.
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make test
+      - run: make vet
+      # WO-216@v3: same action and version as ci.yml, so both give the same verdict.
+      - uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.9.0
+          args: --timeout=5m
+
   goreleaser:
     name: GoReleaser
+    # WO-216@v3: nothing is published unless the checks pass.
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,12 +39,23 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.26"
+          # WO-222: go.mod is the one place the Go version is set.
+          go-version-file: go.mod
+      # WO-216@v3: the release body is the version's CHANGELOG section; one with no entries stops here.
+      - name: Take release notes from CHANGELOG.md
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v want="[${GITHUB_REF_NAME#v}]" '$1 == "##" { on = ($2 == want); next } on' CHANGELOG.md > "$notes"
+          if ! grep -q '^- ' "$notes"; then
+            echo "::error::CHANGELOG.md has no entries for $GITHUB_REF_NAME"
+            exit 1
+          fi
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
           version: "~> v2.13"
-          args: release --clean
+          # WO-216@v3: publish the notes taken above instead of a commit list.
+          args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Personal access token with write access to obstalabs/homebrew-tap.

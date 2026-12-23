@@ -18,6 +18,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-95: a query gets a signed status answer
 func TestAnswerRunnerAnswersRepoStatusOverHTTPContract(t *testing.T) {
 	answerPublicKey, answerPrivateKey := deterministicAskSigningKey(31)
 	queryPublicKey, queryPrivateKey := deterministicAskSigningKey(32)
@@ -232,6 +233,7 @@ func TestAnswerRunnerAnswersRepoStatusOverHTTPContract(t *testing.T) {
 	}
 }
 
+// WO-95: other questions get a signed refusal
 func TestAnswerRunnerReturnsSignedUnsupportedQueryClass(t *testing.T) {
 	answerPublicKey, answerPrivateKey := deterministicAskSigningKey(41)
 	queryPublicKey, queryPrivateKey := deterministicAskSigningKey(42)
@@ -270,6 +272,7 @@ func TestAnswerRunnerReturnsSignedUnsupportedQueryClass(t *testing.T) {
 	}
 }
 
+// WO-95: unverifiable queries are not answered
 func TestAnswerRunnerRefusesQueryWithoutVerificationKey(t *testing.T) {
 	answerPublicKey, answerPrivateKey := deterministicAskSigningKey(51)
 	_, queryPrivateKey := deterministicAskSigningKey(52)
@@ -293,6 +296,7 @@ func TestAnswerRunnerRefusesQueryWithoutVerificationKey(t *testing.T) {
 	}
 }
 
+// WO-95: queries carry the key that checks them
 func TestBuildSignedAskQueryCarriesVerificationKeyForAnswerer(t *testing.T) {
 	publicKey, privateKey := deterministicAskSigningKey(61)
 	query, err := buildSignedAskQuery(
@@ -321,6 +325,7 @@ func TestBuildSignedAskQueryCarriesVerificationKeyForAnswerer(t *testing.T) {
 	}
 }
 
+// WO-95: answers reflect current repository state
 func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
@@ -390,6 +395,7 @@ func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	}
 }
 
+// WO-95: the answer command is reachable
 func TestRootCommandIncludesAnswerCommand(t *testing.T) {
 	cmd := NewRootCommand()
 	found, _, err := cmd.Find([]string{"answer"})
@@ -401,6 +407,7 @@ func TestRootCommandIncludesAnswerCommand(t *testing.T) {
 	}
 }
 
+// WO-108: printing the key does not start the loop
 func TestAnswerCommandPrintPublicKeyExitsWithoutLoop(t *testing.T) {
 	publicKey, privateKey := deterministicAskSigningKey(71)
 
@@ -426,6 +433,7 @@ func TestAnswerCommandPrintPublicKeyExitsWithoutLoop(t *testing.T) {
 	}
 }
 
+// WO-112: printing a throwaway key is refused
 func TestAnswerCommandPrintPublicKeyRequiresSigningKey(t *testing.T) {
 	cmd := newAnswerCommand()
 	cmd.SetArgs([]string{"--print-public-key"})
@@ -447,6 +455,7 @@ func TestAnswerCommandPrintPublicKeyRequiresSigningKey(t *testing.T) {
 	}
 }
 
+// WO-108: the written key file loads as the key ask parses
 func TestAnswerPublicKeyFileRoundTripWithAsk(t *testing.T) {
 	publicKey, privateKey := deterministicAskSigningKey(72)
 	publicKeyFile := filepath.Join(t.TempDir(), "keys", "answer.pub")
@@ -523,14 +532,17 @@ func TestAnswerPublicKeyFileRoundTripWithAsk(t *testing.T) {
 	}
 }
 
+// WO-95: serves requests in-process for tests
 type handlerRoundTripper struct {
 	handler http.Handler
 }
 
+// WO-95: a client backed by a handler, without a network
 func handlerBackedClient(handler http.Handler) askHTTPDoer {
 	return &http.Client{Transport: handlerRoundTripper{handler: handler}}
 }
 
+// WO-95: turns a request into a recorded response
 func (transport handlerRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
 	recorder := httptest.NewRecorder()
 	cloned := request.Clone(request.Context())
@@ -539,12 +551,14 @@ func (transport handlerRoundTripper) RoundTrip(request *http.Request) (*http.Res
 	return recorder.Result(), nil
 }
 
+// WO-95: fixed repository facts for tests
 type fakeRepoStatusResolver struct {
 	facts repoStatusFacts
 	err   error
 	calls int
 }
 
+// WO-95: returns the fixed facts and counts calls
 func (resolver *fakeRepoStatusResolver) ResolveRepoStatus(context.Context, repoStatusRequest) (repoStatusFacts, error) {
 	resolver.calls++
 	if resolver.err != nil {
@@ -554,34 +568,41 @@ func (resolver *fakeRepoStatusResolver) ResolveRepoStatus(context.Context, repoS
 	return resolver.facts, nil
 }
 
+// WO-95: records what the loop sends
 type fakeAnswerTransport struct {
 	inbox     []answerAgentMessageRecord
 	sent      []answerSendAgentMessageRequest
 	delivered []string
 }
 
+// WO-95: accepts registration
 func (transport *fakeAnswerTransport) RegisterSession(context.Context, model.AgentSessionPayload) error {
 	return nil
 }
 
+// WO-95: accepts heartbeats
 func (transport *fakeAnswerTransport) HeartbeatSession(context.Context, model.AgentSessionPayload) error {
 	return nil
 }
 
+// WO-95: returns the prepared inbox
 func (transport *fakeAnswerTransport) FetchInbox(context.Context, string) ([]answerAgentMessageRecord, error) {
 	return transport.inbox, nil
 }
 
+// WO-95: captures the answer
 func (transport *fakeAnswerTransport) SendAnswer(_ context.Context, request answerSendAgentMessageRequest) error {
 	transport.sent = append(transport.sent, request)
 	return nil
 }
 
+// WO-95: captures acknowledgements
 func (transport *fakeAnswerTransport) DeliverMessage(_ context.Context, messageID string, _ string) error {
 	transport.delivered = append(transport.delivered, messageID)
 	return nil
 }
 
+// WO-95: builds a runner with fakes
 func fakeAnswerRunner(
 	publicKey ed25519.PublicKey,
 	privateKey ed25519.PrivateKey,
@@ -609,6 +630,7 @@ func fakeAnswerRunner(
 	}
 }
 
+// WO-95: a signed query carrying its key
 func signedAnswerTestQuery(
 	t *testing.T,
 	questionType string,
@@ -630,6 +652,7 @@ func signedAnswerTestQuery(
 	return signAnswerTestQuery(t, questionType, payload, privateKey)
 }
 
+// WO-95: a signed query that omits its key
 func signedAnswerTestQueryWithoutPayloadKey(
 	t *testing.T,
 	questionType string,
@@ -649,6 +672,7 @@ func signedAnswerTestQueryWithoutPayloadKey(
 	return signAnswerTestQuery(t, questionType, payload, privateKey)
 }
 
+// WO-95: shared signing for the two query fixtures
 func signAnswerTestQuery(
 	t *testing.T,
 	questionType string,
@@ -684,6 +708,7 @@ func signAnswerTestQuery(
 	return signed
 }
 
+// WO-95: wraps a query as an inbox entry
 func answerRecordForQuery(t *testing.T, query model.Envelope) answerAgentMessageRecord {
 	t.Helper()
 
@@ -700,6 +725,7 @@ func answerRecordForQuery(t *testing.T, query model.Envelope) answerAgentMessage
 	}
 }
 
+// WO-95: checks which token a call used
 func requireAnswerAuth(t *testing.T, request *http.Request, want string) {
 	t.Helper()
 
@@ -708,14 +734,62 @@ func requireAnswerAuth(t *testing.T, request *http.Request, want string) {
 	}
 }
 
+// WO-201: identify inherited git configuration and template env vars that can leak host settings into tests.
+func isIsolatedGitEnvKey(key string) bool {
+	upper := strings.ToUpper(key)
+	return upper == "GIT_CONFIG" ||
+		strings.HasPrefix(upper, "GIT_CONFIG_") ||
+		upper == "GIT_TEMPLATE_DIR"
+}
+
+// WO-201: isolate the test process git environment so product git subprocesses ignore host config and hooks.
+func isolateGitTestProcessEnv(t *testing.T) {
+	t.Helper()
+
+	for _, entry := range os.Environ() {
+		key, val, hasSep := strings.Cut(entry, "=")
+		if !hasSep || !isIsolatedGitEnvKey(key) {
+			continue
+		}
+		if (key == "GIT_CONFIG_GLOBAL" && val == os.DevNull) ||
+			(key == "GIT_CONFIG_SYSTEM" && val == os.DevNull) ||
+			(key == "GIT_CONFIG_NOSYSTEM" && val == "1") ||
+			(key == "GIT_TEMPLATE_DIR" && val == "") {
+			continue
+		}
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatalf("Unsetenv(%q) error = %v", key, err)
+		}
+	}
+	if val, ok := os.LookupEnv("GIT_CONFIG_GLOBAL"); !ok || val != os.DevNull {
+		t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	}
+	if val, ok := os.LookupEnv("GIT_CONFIG_SYSTEM"); !ok || val != os.DevNull {
+		t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	}
+	if val, ok := os.LookupEnv("GIT_CONFIG_NOSYSTEM"); !ok || val != "1" {
+		t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	}
+	if val, ok := os.LookupEnv("GIT_TEMPLATE_DIR"); !ok || val != "" {
+		t.Setenv("GIT_TEMPLATE_DIR", "")
+	}
+}
+
+// WO-201: isolate git test subprocesses and the test process from host global/system config and hooks.
 func runGitTestCommand(t *testing.T, repoPath string, args ...string) string {
 	t.Helper()
+
+	// WO-201: isolate the test process env so subsequent product git subprocesses inherit clean config settings.
+	isolateGitTestProcessEnv(t)
 
 	commandArgs := append([]string(nil), args...)
 	if repoPath != "" {
 		commandArgs = append([]string{"-C", repoPath}, args...)
 	}
 	command := exec.Command("git", commandArgs...)
+	// WO-201: scrub inherited git config/template env vars and disable host config lookup.
+	command.Env = isolatedGitTestEnv(os.Environ())
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %s error = %v\n%s", strings.Join(commandArgs, " "), err, strings.TrimSpace(string(output)))
@@ -724,6 +798,186 @@ func runGitTestCommand(t *testing.T, repoPath string, args ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
+// WO-201: build a subprocess environment that ignores host global, system, and env git config.
+func isolatedGitTestEnv(base []string) []string {
+	filtered := make([]string, 0, len(base)+4)
+	for _, entry := range base {
+		key, _, hasSep := strings.Cut(entry, "=")
+		if !hasSep {
+			filtered = append(filtered, entry)
+			continue
+		}
+		if isIsolatedGitEnvKey(key) {
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+	return append(filtered,
+		"GIT_CONFIG_GLOBAL="+os.DevNull,
+		"GIT_CONFIG_SYSTEM="+os.DevNull,
+		"GIT_CONFIG_NOSYSTEM=1",
+		"GIT_TEMPLATE_DIR=",
+	)
+}
+
+// WO-201: verify the shared git test helper stays isolated when a global pre-commit hook rejects commits.
+func TestRunGitTestCommandIgnoresGlobalGitHooks(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+
+	fakeHome := t.TempDir()
+	hooksDir := filepath.Join(fakeHome, "hooks")
+	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
+		t.Fatalf("MkdirAll(hooks) error = %v", err)
+	}
+	hookPath := filepath.Join(hooksDir, "pre-commit")
+	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\necho 'rejected by global hook' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatalf("WriteFile(pre-commit) error = %v", err)
+	}
+	globalConfig := filepath.Join(fakeHome, ".gitconfig")
+	if err := os.WriteFile(globalConfig, []byte("[core]\n\thooksPath = "+hooksDir+"\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(.gitconfig) error = %v", err)
+	}
+
+	t.Setenv("HOME", fakeHome)
+	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+	t.Setenv("GIT_CONFIG_SYSTEM", globalConfig)
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.hooksPath")
+	t.Setenv("GIT_CONFIG_VALUE_0", hooksDir)
+
+	repoPath := t.TempDir()
+	runGitTestCommand(t, "", "init", repoPath)
+	runGitTestCommand(t, repoPath, "checkout", "-b", "main")
+	runGitTestCommand(t, repoPath, "config", "user.email", "test@example.com")
+	runGitTestCommand(t, repoPath, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoPath, "README.md"), []byte("isolated\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(README.md) error = %v", err)
+	}
+	runGitTestCommand(t, repoPath, "add", "README.md")
+	runGitTestCommand(t, repoPath, "commit", "-m", "initial")
+
+	if got := runGitTestCommand(t, repoPath, "rev-parse", "--short", "HEAD"); got == "" {
+		t.Fatal("rev-parse --short HEAD returned empty SHA")
+	}
+}
+
+// WO-201: verify resolver git subprocesses ignore host global git config that hides untracked files.
+func TestGitRepoStatusResolverIgnoresGlobalGitConfig(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+
+	globalConfig := filepath.Join(t.TempDir(), "global.gitconfig")
+	if err := os.WriteFile(globalConfig, []byte("[status]\n\tshowUntrackedFiles = no\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(global.gitconfig) error = %v", err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
+
+	repoPath := initAskRepoStatusGitRepo(t, "repo")
+	if err := os.WriteFile(filepath.Join(repoPath, "untracked.txt"), []byte("dirty\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile(untracked.txt) error = %v", err)
+	}
+
+	facts, err := gitRepoStatusResolver{}.ResolveRepoStatus(context.Background(), repoStatusRequest{
+		AgentID:   "workledger/agent",
+		Project:   "hivebus",
+		RepoPath:  repoPath,
+		LeaseID:   "lease-1",
+		WorkOrder: "hivebus/WO-95",
+	})
+	if err != nil {
+		t.Fatalf("ResolveRepoStatus() error = %v", err)
+	}
+	if !facts.Dirty {
+		t.Fatal("dirty = false, want true from untracked file despite global status.showUntrackedFiles=no")
+	}
+}
+
+// WO-201: verify plain GIT_CONFIG is scrubbed so fixture git config commands never mutate external files.
+func TestRunGitTestCommandIgnoresExternalGitConfigEnv(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+
+	externalConfig := filepath.Join(t.TempDir(), "external.gitconfig")
+	original := "[user]\n\tname = External User\n\temail = external@example.com\n"
+	if err := os.WriteFile(externalConfig, []byte(original), 0o644); err != nil {
+		t.Fatalf("WriteFile(external.gitconfig) error = %v", err)
+	}
+	t.Setenv("GIT_CONFIG", externalConfig)
+
+	repoPath := initAskRepoStatusGitRepo(t, "repo")
+	gotBytes, err := os.ReadFile(externalConfig)
+	if err != nil {
+		t.Fatalf("ReadFile(external.gitconfig) error = %v", err)
+	}
+	if string(gotBytes) != original {
+		t.Fatalf("external.gitconfig was modified:\ngot:\n%s\nwant:\n%s", string(gotBytes), original)
+	}
+	if got := runGitTestCommand(t, repoPath, "config", "--local", "user.name"); got != "Test User" {
+		t.Fatalf("local user.name = %q, want %q", got, "Test User")
+	}
+	if got := runGitTestCommand(t, repoPath, "config", "--local", "user.email"); got != "test@example.com" {
+		t.Fatalf("local user.email = %q, want %q", got, "test@example.com")
+	}
+}
+
+// WO-201: verify isolatedGitTestEnv scrubs every GIT_CONFIG* and template variable while setting isolated defaults.
+func TestIsolatedGitTestEnvScrubsAllGitConfigVars(t *testing.T) {
+	base := []string{
+		"PATH=/usr/bin",
+		"GIT_CONFIG=/tmp/external.gitconfig",
+		"GIT_CONFIG_GLOBAL=/tmp/global.gitconfig",
+		"GIT_CONFIG_SYSTEM=/tmp/system.gitconfig",
+		"GIT_CONFIG_NOSYSTEM=0",
+		"GIT_CONFIG_PARAMETERS='status.showUntrackedFiles=no'",
+		"GIT_CONFIG_COUNT=1",
+		"GIT_CONFIG_KEY_0=status.showUntrackedFiles",
+		"GIT_CONFIG_VALUE_0=no",
+		"GIT_TEMPLATE_DIR=/tmp/templates",
+	}
+
+	got := isolatedGitTestEnv(base)
+	values := make(map[string]string, len(got))
+	for _, entry := range got {
+		key, value, hasSep := strings.Cut(entry, "=")
+		if !hasSep {
+			continue
+		}
+		values[key] = value
+	}
+
+	if values["PATH"] != "/usr/bin" {
+		t.Fatalf("PATH = %q, want /usr/bin", values["PATH"])
+	}
+	for _, scrubbed := range []string{
+		"GIT_CONFIG",
+		"GIT_CONFIG_PARAMETERS",
+		"GIT_CONFIG_COUNT",
+		"GIT_CONFIG_KEY_0",
+		"GIT_CONFIG_VALUE_0",
+	} {
+		if value, exists := values[scrubbed]; exists {
+			t.Fatalf("env var %s remained set to %q", scrubbed, value)
+		}
+	}
+	if values["GIT_CONFIG_GLOBAL"] != os.DevNull {
+		t.Fatalf("GIT_CONFIG_GLOBAL = %q, want %q", values["GIT_CONFIG_GLOBAL"], os.DevNull)
+	}
+	if values["GIT_CONFIG_SYSTEM"] != os.DevNull {
+		t.Fatalf("GIT_CONFIG_SYSTEM = %q, want %q", values["GIT_CONFIG_SYSTEM"], os.DevNull)
+	}
+	if values["GIT_CONFIG_NOSYSTEM"] != "1" {
+		t.Fatalf("GIT_CONFIG_NOSYSTEM = %q, want 1", values["GIT_CONFIG_NOSYSTEM"])
+	}
+	if value, exists := values["GIT_TEMPLATE_DIR"]; !exists || value != "" {
+		t.Fatalf("GIT_TEMPLATE_DIR = %q (exists=%v), want empty string", value, exists)
+	}
+}
+
+// WO-95: a fixed clock for repeatable answers
 func fixedAnswerTime() time.Time {
 	return time.Date(2026, time.June, 6, 5, 0, 0, 0, time.UTC)
 }

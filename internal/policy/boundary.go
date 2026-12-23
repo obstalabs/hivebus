@@ -6,6 +6,7 @@ import (
 )
 
 // EditionBoundary keeps pricing boundaries structural instead of aspirational.
+// WO-4: states the edition split as data, not prose
 type EditionBoundary struct {
 	OpenSourceRepo           string                `json:"open_source_repo"`
 	CommercialRepo           string                `json:"commercial_repo"`
@@ -18,6 +19,7 @@ type EditionBoundary struct {
 }
 
 // BillingContract describes Hivebus expectations for the shared billing service.
+// WO-42: what the shared billing service must provide
 type BillingContract struct {
 	RequiredForCoreRuntime bool     `json:"required_for_core_runtime"`
 	LicensePrefix          string   `json:"license_prefix"`
@@ -31,6 +33,7 @@ type BillingContract struct {
 	RejectedLegacyPrefixes []string `json:"rejected_legacy_prefixes"`
 }
 
+// WO-4: each tier is owned by exactly one repository
 var repoByTier = map[model.Tier]string{
 	model.TierFree:       "hivebus",
 	model.TierPro:        "hivebus-pro",
@@ -39,6 +42,7 @@ var repoByTier = map[model.Tier]string{
 }
 
 // Boundary returns the repository split for free vs commercial editions.
+// WO-4: the free and commercial repository split
 func Boundary() EditionBoundary {
 	return EditionBoundary{
 		OpenSourceRepo:         "hivebus",
@@ -79,6 +83,7 @@ func Boundary() EditionBoundary {
 }
 
 // RepoForTier returns the repository that owns the given tier.
+// WO-4: looks up the owning repository
 func RepoForTier(tier model.Tier) string {
 	return repoByTier[tier]
 }

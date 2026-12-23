@@ -2,6 +2,7 @@ package model
 
 import "testing"
 
+// WO-12: all three types pass
 func TestParticipantValidateAcceptsHumanAgentAndService(t *testing.T) {
 	t.Helper()
 
@@ -55,6 +56,7 @@ func TestParticipantValidateAcceptsHumanAgentAndService(t *testing.T) {
 	}
 }
 
+// WO-12: a person without an id is invalid
 func TestParticipantValidateRejectsHumanWithoutIdentity(t *testing.T) {
 	t.Helper()
 
@@ -71,6 +73,7 @@ func TestParticipantValidateRejectsHumanWithoutIdentity(t *testing.T) {
 	}
 }
 
+// WO-12: role and type must agree
 func TestParticipantValidateRejectsKindTypeMismatch(t *testing.T) {
 	t.Helper()
 
@@ -90,6 +93,7 @@ func TestParticipantValidateRejectsKindTypeMismatch(t *testing.T) {
 	}
 }
 
+// WO-12: repeated capabilities are invalid
 func TestParticipantValidateRejectsDuplicateCapabilities(t *testing.T) {
 	t.Helper()
 

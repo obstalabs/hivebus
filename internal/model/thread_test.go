@@ -5,6 +5,7 @@ import (
 	"time"
 )
 
+// WO-1: the normal path is allowed
 func TestThreadTransitionAllowsInvestigationFlow(t *testing.T) {
 	t.Helper()
 
@@ -34,6 +35,7 @@ func TestThreadTransitionAllowsInvestigationFlow(t *testing.T) {
 	}
 }
 
+// WO-1: steps cannot be skipped
 func TestThreadTransitionRejectsSkippingToDone(t *testing.T) {
 	t.Helper()
 
@@ -55,6 +57,7 @@ func TestThreadTransitionRejectsSkippingToDone(t *testing.T) {
 	}
 }
 
+// WO-1: a participant appears once
 func TestThreadValidateRejectsDuplicateParticipants(t *testing.T) {
 	t.Helper()
 
@@ -77,6 +80,7 @@ func TestThreadValidateRejectsDuplicateParticipants(t *testing.T) {
 	}
 }
 
+// WO-1: repeating the current status only updates the time
 func TestThreadTransitionAllowsStatusTouch(t *testing.T) {
 	t.Helper()
 
@@ -104,6 +108,7 @@ func TestThreadTransitionAllowsStatusTouch(t *testing.T) {
 	}
 }
 
+// WO-1: each required field is enforced
 func TestThreadValidateRejectsMissingRequiredFields(t *testing.T) {
 	t.Helper()
 
@@ -206,6 +211,7 @@ func TestThreadValidateRejectsMissingRequiredFields(t *testing.T) {
 	}
 }
 
+// WO-1: disallowed moves fail
 func TestThreadTransitionRejectsInvalidStateChanges(t *testing.T) {
 	t.Helper()
 
@@ -235,6 +241,7 @@ func TestThreadTransitionRejectsInvalidStateChanges(t *testing.T) {
 	}
 }
 
+// WO-26: an unanswered question is pending
 func TestPendingClarificationTracksOpenRequest(t *testing.T) {
 	t.Helper()
 
@@ -301,6 +308,7 @@ func TestPendingClarificationTracksOpenRequest(t *testing.T) {
 	}
 }
 
+// WO-26: an answer clears it
 func TestPendingClarificationClearsAfterResponse(t *testing.T) {
 	t.Helper()
 
@@ -380,6 +388,7 @@ func TestPendingClarificationClearsAfterResponse(t *testing.T) {
 	}
 }
 
+// WO-12: a collector for tests
 func testCollectorParticipant() Participant {
 	return Participant{
 		ID:          "collector.nullbot",
@@ -393,6 +402,7 @@ func testCollectorParticipant() Participant {
 	}
 }
 
+// WO-12: an agent for tests
 func testAgentParticipant(id string) Participant {
 	return Participant{
 		ID:          id,

@@ -8,14 +8,17 @@ import (
 )
 
 // Confidence describes how safe it is to turn a diagnosis into a WO.
+// WO-1: how safe it is to turn a diagnosis into work
 type Confidence string
 
+// WO-1: the confidence grades
 const (
 	ConfidenceLow    Confidence = "low"
 	ConfidenceMedium Confidence = "medium"
 	ConfidenceHigh   Confidence = "high"
 )
 
+// WO-1: validation accepts only listed grades
 var validConfidenceLevels = []Confidence{
 	ConfidenceLow,
 	ConfidenceMedium,
@@ -23,6 +26,7 @@ var validConfidenceLevels = []Confidence{
 }
 
 // Diagnosis is the structured output of an investigation thread.
+// WO-1: the structured result of an investigation
 type Diagnosis struct {
 	Problem             string     `json:"problem"`
 	LikelyCause         string     `json:"likely_cause"`
@@ -34,6 +38,7 @@ type Diagnosis struct {
 }
 
 // Validate keeps speculation out of WO creation by forcing structured evidence.
+// WO-1: work needs a complete, evidence-backed diagnosis
 func (d Diagnosis) Validate() error {
 	switch {
 	case strings.TrimSpace(d.Problem) == "":

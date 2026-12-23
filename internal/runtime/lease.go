@@ -9,26 +9,31 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-23: asks to extend a held lease
 type leaseRenewRequest struct {
 	WorkerID     string `json:"worker_id"`
 	LeaseSeconds int    `json:"lease_seconds,omitempty"`
 }
 
+// WO-23: carries the final result that closes the lease
 type leaseCompleteRequest struct {
 	WorkerID       string         `json:"worker_id"`
 	ResultEnvelope model.Envelope `json:"result_envelope"`
 }
 
+// WO-25@v3: carries one piece of partial output
 type leasePartialRequest struct {
 	WorkerID       string         `json:"worker_id"`
 	ResultEnvelope model.Envelope `json:"result_envelope"`
 }
 
+// WO-23: returns the lease after the change
 type leaseResponse struct {
 	Status string      `json:"status"`
 	Lease  store.Lease `json:"lease"`
 }
 
+// WO-23: keeps a long task from being reassigned
 func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request) {
 	var request leaseRenewRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -67,6 +72,7 @@ func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-23: records the result and ends the lease
 func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request) {
 	var request leaseCompleteRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -101,6 +107,7 @@ func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-25@v3: streams progress from the lease holder
 func (s *server) handleLeasePartial(w http.ResponseWriter, r *http.Request) {
 	var request leasePartialRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
