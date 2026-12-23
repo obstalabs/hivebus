@@ -79,6 +79,11 @@ func TestRouterRefusesAnUnguardedConstruction(t *testing.T) {
 	for name, build := range map[string]func(){
 		"row without a check": func() { NewWithoutAuth().Worker([]Route{{Pattern: "POST /x"}}) },
 		"nil gate":            func() { New(nil) },
+		"second worker table": func() {
+			router := NewWithoutAuth()
+			router.Worker(nil)
+			router.Worker(nil)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer func() {

@@ -59,6 +59,8 @@ type Router struct {
 	gate Gate
 	// WO-413: the patterns registered as operator-only.
 	operator []string
+	// WO-413: set once the worker table is registered.
+	hasWorkers bool
 }
 
 // New builds a router that authenticates every operator and worker route with gate.
@@ -115,6 +117,11 @@ func (router *Router) OperatorRoutes() []string {
 // Worker registers the worker table. A row that names no check stops the server.
 // WO-413: the caller handed to a handler is derived here, from the token, and nowhere else.
 func (router *Router) Worker(table []Route) {
+	// WO-413: one table, so the tests that read it see every worker route.
+	if router.hasWorkers {
+		panic("worker routes are already registered")
+	}
+	router.hasWorkers = true
 	for _, route := range table {
 		if len(route.Checks) == 0 {
 			panic("worker route names no check: " + route.Pattern)
