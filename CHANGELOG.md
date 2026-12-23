@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Changed
 
 - Read [Upgrading to 0.4.0](docs/guides/upgrade-0.4.0.md) before the first start: workers that share a token
