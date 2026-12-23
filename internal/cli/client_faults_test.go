@@ -58,9 +58,13 @@ func TestMessageIDIsEscapedOnce(t *testing.T) {
 	client := faultBus(t, nil)
 	registerRuntimeAskSession(t, client, faultServer, faultReader, "reader-1", faultReader)
 	sayTo(t, "sender-1", "note one%")
+	sayTo(t, "sender-1", "team/note")
 
 	out, err := runBoardroom(newInboxCommand(), "--session-id", "reader-1", "--worker-token", faultReader, "--ack")
-	if err != nil || !strings.Contains(out, `"delivered"`) {
+	var printed struct {
+		Delivered []string `json:"delivered"`
+	}
+	if err != nil || json.Unmarshal([]byte(out), &printed) != nil || len(printed.Delivered) != 2 {
 		t.Fatalf("inbox --ack = %v, %s", err, out)
 	}
 }

@@ -91,6 +91,8 @@
 - A message ID that needs escaping can be marked delivered; inbox and listen print what they read when marking
   fails; say, inbox and listen leave a live session and its answer key as they are; and one failed query no longer
   holds back the answers behind it (hivebus/WO-440)
+- Half a surrogate pair is refused wherever a worker payload escapes it, and a worker's own field may hold any JSON
+  number (hivebus/WO-438)
 
 ## [0.3.5] - 2026-12-23
 

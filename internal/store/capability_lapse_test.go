@@ -86,6 +86,16 @@ func TestLapsedApproval(t *testing.T) {
 		}
 	})
 
+	t.Run("a result under a new approval keeps it", func(t *testing.T) {
+		_, observe, approve, counts := setup(t)
+		observe(day(0))
+		approve(day(40))
+		observe(day(41))
+		if !counts(day(42)) {
+			t.Errorf("an observation took away an approval just given")
+		}
+	})
+
 	t.Run("a new approval counts from when it is given", func(t *testing.T) {
 		st, observe, approve, counts := setup(t)
 		observe(day(0))

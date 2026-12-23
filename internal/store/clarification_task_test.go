@@ -122,6 +122,11 @@ func TestWorkerPayloadsDecodeExactly(t *testing.T) {
 		"wrong type":       `{"tools_used":"docker"}`,
 		"half a surrogate": `{"summary":"` + "\\" + `ud800"}`,
 		"not UTF-8":        "{\"summary\":\"\xff\"}",
+		// the escape is judged as written: a real U+FFFD elsewhere excuses nothing
+		"half beside one":  `{"summary":"` + "�" + `","extra":"` + "\\" + `ud800"}`,
+		"second half only": `{"extra":"` + "\\" + `udc00"}`,
+		"half then letter": `{"extra":"` + "\\" + `ud800x"}`,
+		"half as a name":   `{"` + "\\" + `ud800":1}`,
 	} {
 		result := sampleResultEnvelope(tasks["w.a"], "w.a", "bad_"+name[:3]+name[len(name)-3:], "idem_"+name, now)
 		result.Payload = json.RawMessage(payload)
@@ -131,7 +136,8 @@ func TestWorkerPayloadsDecodeExactly(t *testing.T) {
 	}
 	// a replacement character that the worker wrote is text like any other
 	result := sampleResultEnvelope(tasks["w.a"], "w.a", "good", "idem_good", now)
-	result.Payload = json.RawMessage(`{"status":"done","summary":"log held ` + "�" + `","extra":{"n":null}}`)
+	result.Payload = json.RawMessage(`{"status":"done","summary":"log held ` + "�" + `","extra":{"n":null,"big":1e400,"pair":"` + "\\" + `ud83d` + "\\" + `ude00",` +
+		`"text":"` + "\\\\" + `ud800"}}`)
 	if _, err := st.CompleteLease(t.Context(), WorkerCaller("w.a"), leases["w.a"].LeaseID, "w.a", result, now); err != nil {
 		t.Fatalf("CompleteLease() error = %v", err)
 	}

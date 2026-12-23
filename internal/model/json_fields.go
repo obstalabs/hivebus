@@ -14,6 +14,7 @@ import (
 // WO-422: shared by the token file and worker payloads.
 func RefuseRepeatedFields(data []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber() // WO-438: a number that does not fit a float64 is still one value
 	first, err := decoder.Token()
 	if err != nil {
 		return err

@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/obstalabs/hivebus/internal/model"
@@ -96,13 +98,17 @@ func exactPayload(kind model.MessageType, data []byte) error {
 	if !utf8.Valid(data) {
 		return errors.New("text must be valid UTF-8")
 	}
+	// WO-438: numbers stay as written, so a worker's own field may hold any of them
+	if !json.Valid(data) {
+		return errors.New("payload must be one JSON value")
+	}
 	var written any
-	if err := json.Unmarshal(data, &written); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	if err := decoder.Decode(&written); err != nil {
 		return err
 	}
-	// half a surrogate pair decodes to U+FFFD, which the worker did not write
-	literal := bytes.ContainsRune(data, utf8.RuneError) || bytes.Contains(bytes.ToLower(data), []byte(`\ufffd`))
-	if !literal && holdsRune(written, utf8.RuneError) {
+	if hasHalfSurrogate(data) {
 		return errors.New("text must be valid Unicode")
 	}
 	if err := model.RefuseRepeatedFields(data); err != nil {
@@ -123,23 +129,33 @@ func exactPayload(kind model.MessageType, data []byte) error {
 	return json.Unmarshal(data, &result)
 }
 
-// WO-438: whether any name or string of a decoded value holds r.
-func holdsRune(value any, r rune) bool {
-	switch v := value.(type) {
-	case string:
-		return strings.ContainsRune(v, r)
-	case map[string]any:
-		for name, inner := range v {
-			if strings.ContainsRune(name, r) || holdsRune(inner, r) {
-				return true
-			}
+// WO-438: whether valid JSON escapes one half of a surrogate pair without the other. The decoder turns that into
+// U+FFFD, which cannot be told from one the worker wrote, so the bytes are judged. A backslash stands only in a
+// string, so no string has to be found first.
+func hasHalfSurrogate(data []byte) bool {
+	escaped := func(at int) rune {
+		if at+6 > len(data) || data[at] != '\\' || data[at+1] != 'u' {
+			return -1
 		}
-	case []any:
-		for _, inner := range v {
-			if holdsRune(inner, r) {
-				return true
-			}
+		unit, err := strconv.ParseUint(string(data[at+2:at+6]), 16, 16)
+		if err != nil {
+			return -1
 		}
+		return rune(unit)
+	}
+	for i := 0; i < len(data); i++ {
+		if data[i] != '\\' {
+			continue
+		}
+		unit := escaped(i)
+		if !utf16.IsSurrogate(unit) {
+			i++ // past the escaped byte, which may itself be a backslash
+			continue
+		}
+		if utf16.DecodeRune(unit, escaped(i+6)) == utf8.RuneError {
+			return true
+		}
+		i += 11
 	}
 	return false
 }
