@@ -25,7 +25,9 @@
 
 ### Changed
 
-- Name the work order behind each declaration in comments; no code changes (hivebus/WO-218)
+- Cite the work order behind every changelog entry (hivebus/WO-215)
+- Check the changelog format in the test suite, and publish a release only after
+  tests, vet and lint pass, with its changelog section as the notes (hivebus/WO-216)
 
 ### Fixed
 
