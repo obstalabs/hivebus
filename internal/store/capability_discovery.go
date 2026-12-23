@@ -161,7 +161,7 @@ func trustedCapabilitiesTx(
 	now time.Time,
 ) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT capability_id, last_observed_at
+		SELECT capability_id, last_observed_at, approved_at
 		FROM worker_capabilities
 		WHERE worker_id = ? AND trust_level = ?
 	`, workerID, string(model.CapabilityTrustTrusted))
@@ -175,11 +175,11 @@ func trustedCapabilitiesTx(
 	var trusted []string
 	for rows.Next() {
 		var capabilityID string
-		var lastObservedAt string
-		if err := rows.Scan(&capabilityID, &lastObservedAt); err != nil {
+		var lastObservedAt, approvedAt string
+		if err := rows.Scan(&capabilityID, &lastObservedAt, &approvedAt); err != nil {
 			return nil, fmt.Errorf("scan trusted capability: %w", err)
 		}
-		if capabilityDecayed(parseTime(lastObservedAt), now) {
+		if capabilityDecayed(lapsesFrom(parseTime(lastObservedAt), parseTime(approvedAt)), now) {
 			continue
 		}
 		trusted = append(trusted, capabilityID)
@@ -308,6 +308,17 @@ func upsertDiscoveredCapabilityTx(
 		}
 		return nil
 	default:
+		// WO-439: judged before this result moves the date. What the worker reports cannot bring a lapsed
+		// approval back: it falls to what its own counts give, as the upgrade does.
+		approvedAt := time.Time{}
+		if existing.ApprovedAt != nil {
+			approvedAt = *existing.ApprovedAt
+		}
+		if existing.TrustLevel == model.CapabilityTrustTrusted &&
+			capabilityDecayed(lapsesFrom(existing.LastObservedAt, approvedAt), now) {
+			existing.TrustLevel = model.CapabilityTrustObserved
+			existing.ApprovedBy, existing.ApprovedAt = "", nil
+		}
 		existing.ObservationCount++
 		if success {
 			existing.SuccessCount++
@@ -495,8 +506,20 @@ func withDerivedCapabilityState(
 ) model.DiscoveredCapability {
 	record.PendingApproval = record.TrustLevel == model.CapabilityTrustValidated &&
 		strings.TrimSpace(record.ApprovedBy) == ""
-	record.Decayed = capabilityDecayed(record.LastObservedAt, now)
+	approvedAt := time.Time{}
+	if record.ApprovedAt != nil {
+		approvedAt = *record.ApprovedAt
+	}
+	record.Decayed = capabilityDecayed(lapsesFrom(record.LastObservedAt, approvedAt), now)
 	return record
+}
+
+// WO-439: the window runs from the later of the last use and the approval.
+func lapsesFrom(lastObservedAt, approvedAt time.Time) time.Time {
+	if approvedAt.After(lastObservedAt) {
+		return approvedAt
+	}
+	return lastObservedAt
 }
 
 // WO-35: an unused capability stops counting after the window

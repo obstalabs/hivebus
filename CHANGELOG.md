@@ -52,6 +52,8 @@
   to the previous version (hivebus/WO-437)
 - An open clarification holds up its own task only. A worker's question needs text, a round and a deadline in the
   future, and a payload that does not say one thing exactly is refused (hivebus/WO-438)
+- An approval that has lapsed does not come back through the worker's own results, and a new approval counts from
+  the moment it is given (hivebus/WO-439)
 
 ### Added
 
