@@ -15,7 +15,7 @@ func TestBoardroomSayInboxRoundTripThroughRealRuntime(t *testing.T) {
 	const (
 		serverURL     = "http://hivebus.test"
 		operatorToken = "operator-secret"
-		workerToken   = "worker-secret"
+		workerToken   = "peer/hivebus" // WO-415: a worker token is its participant's.
 		senderSession = "sess-codex"
 		sender        = "codex/hivebus"
 		targetSession = "sess-peer"
@@ -38,7 +38,7 @@ func TestBoardroomSayInboxRoundTripThroughRealRuntime(t *testing.T) {
 		"--session-id", senderSession,
 		"--message-id", messageID,
 		"--operator-token", operatorToken,
-		"--worker-token", workerToken,
+		"--worker-token", sender,
 	})
 	sayCmd.SetIn(strings.NewReader("hello from codex over boardroom\n"))
 	var sayOut bytes.Buffer
@@ -105,7 +105,7 @@ func TestBoardroomListenAckReportsDeliveredIDs(t *testing.T) {
 	const (
 		serverURL     = "http://hivebus.test"
 		operatorToken = "operator-secret"
-		workerToken   = "worker-secret"
+		workerToken   = "peer/hivebus"
 		senderSession = "sess-codex-listen"
 		sender        = "codex/hivebus"
 		targetSession = "sess-peer-listen"
@@ -128,7 +128,7 @@ func TestBoardroomListenAckReportsDeliveredIDs(t *testing.T) {
 		"--session-id", senderSession,
 		"--message-id", messageID,
 		"--operator-token", operatorToken,
-		"--worker-token", workerToken,
+		"--worker-token", sender,
 	})
 	sayCmd.SetIn(strings.NewReader("ack this boardroom message\n"))
 	var sayOut bytes.Buffer
@@ -166,7 +166,7 @@ func TestBoardroomListenAckReportsDeliveredIDs(t *testing.T) {
 func TestBoardroomListenTimeoutThroughRealRuntime(t *testing.T) {
 	const (
 		serverURL     = "http://hivebus.test"
-		workerToken   = "worker-secret"
+		workerToken   = "empty/listener"
 		targetSession = "sess-empty-listener"
 		target        = "empty/listener"
 	)

@@ -20,6 +20,9 @@
 ### Changed
 
 - IDs have one stated form and are refused, never trimmed, outside it (hivebus/WO-414)
+- A worker token registers, heartbeats, reads and delivers only as the participant
+  with its ID; a heartbeat no longer creates or revives a session, and another's
+  session or message answers like an unknown one (hivebus/WO-415)
 - A token file with an unknown field, a repeated key hash or one ID with two roles now
   stops the server (hivebus/WO-414)
 - Worker routes are registered through one router that applies authentication itself;

@@ -32,7 +32,11 @@ var agentMessageResolutionColumns = []string{
 
 // WO-20: callers tell a missing session or message apart from a finished one
 var (
-	ErrAgentSessionNotFound   = errors.New("agent session not found")
+	ErrAgentSessionNotFound = errors.New("agent session not found")
+	// WO-415: a worker named a participant other than its own.
+	ErrNotCallerParticipant = errors.New("a worker token acts only as the participant with its ID")
+	// WO-415: says nothing about who holds it.
+	ErrSessionInUse           = errors.New("session_id is in use")
 	ErrAgentMessageNotFound   = errors.New("agent message not found")
 	ErrAgentMessageFinalized  = errors.New("agent message is already finalized")
 	ErrAgentMessageWrongQueue = errors.New("agent message does not belong to the requesting session")
@@ -324,6 +328,10 @@ func (s *Store) RegisterAgentSession(
 	if err := validateSessionIDs(payload); err != nil {
 		return AgentSession{}, err
 	}
+	// WO-415: who the caller is comes before anything stored.
+	if !caller.actsFor(payload.ParticipantID) {
+		return AgentSession{}, ErrNotCallerParticipant
+	}
 	if s == nil || s.db == nil {
 		return AgentSession{}, errors.New("store is not initialized")
 	}
@@ -353,6 +361,11 @@ func (s *Store) RegisterAgentSession(
 		_ = tx.Rollback()
 	}()
 
+	// WO-415: checked inside the transaction that writes.
+	if err := checkSessionHolderTx(ctx, tx, payload, eventType); err != nil {
+		return AgentSession{}, err
+	}
+
 	if eventType == model.MessageTypeAgentSessionRegistered {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE agent_sessions
@@ -370,7 +383,7 @@ func (s *Store) RegisterAgentSession(
 	}
 
 	// WO-176: omitted heartbeat route keys preserve the existing handle/repository.
-	if _, err := tx.ExecContext(ctx, `
+	written, err := tx.ExecContext(ctx, `
 		INSERT INTO agent_sessions (
 			agent_id,
 			installation_id,
@@ -414,6 +427,7 @@ func (s *Store) RegisterAgentSession(
 				ELSE agent_sessions.registered_at
 			END,
 			last_seen_at = excluded.last_seen_at
+		WHERE agent_sessions.participant_id = excluded.participant_id
 	`,
 		payload.AgentID,
 		payload.InstallationID,
@@ -431,8 +445,15 @@ func (s *Store) RegisterAgentSession(
 		payload.ReplacesSessionID,
 		formatTime(at),
 		formatTime(at),
-	); err != nil {
+	)
+	if err != nil {
 		return AgentSession{}, fmt.Errorf("upsert agent session: %w", err)
+	}
+	// WO-415: the write itself never takes over another participant's row, even if it raced the check.
+	if rows, err := written.RowsAffected(); err != nil {
+		return AgentSession{}, fmt.Errorf("upsert agent session: %w", err)
+	} else if rows == 0 {
+		return AgentSession{}, ErrSessionInUse
 	}
 
 	session, err := loadAgentSessionRow(tx.QueryRowContext(ctx, `
@@ -814,7 +835,8 @@ func (s *Store) PeekAgentInbox(
 	if err != nil {
 		return AgentSession{}, nil, err
 	}
-	if session.SessionStatus != model.AgentSessionOnline || !session.LeaseExpiresAt.After(now) {
+	if !caller.actsFor(session.ParticipantID) || // WO-415: ownership, answered like an unknown session.
+		session.SessionStatus != model.AgentSessionOnline || !session.LeaseExpiresAt.After(now) {
 		return AgentSession{}, nil, ErrAgentSessionNotFound
 	}
 
@@ -930,7 +952,8 @@ func (s *Store) DeliverAgentMessage(
 	if err != nil {
 		return AgentMessageRecord{}, err
 	}
-	if session.SessionStatus != model.AgentSessionOnline || !session.LeaseExpiresAt.After(now) {
+	if !caller.actsFor(session.ParticipantID) || // WO-415: ownership, answered like an unknown session.
+		session.SessionStatus != model.AgentSessionOnline || !session.LeaseExpiresAt.After(now) {
 		return AgentMessageRecord{}, ErrAgentSessionNotFound
 	}
 
@@ -938,15 +961,13 @@ func (s *Store) DeliverAgentMessage(
 	if err != nil {
 		return AgentMessageRecord{}, err
 	}
+	// WO-415: not yours is answered like unknown, and before the state says anything.
+	if record.Message.TargetParticipantID != session.ParticipantID || !channelAllowsSession(record.Channel, session) {
+		return AgentMessageRecord{}, ErrAgentMessageNotFound
+	}
 	switch record.Message.State {
 	case model.DeliveryReceiptDelivered, model.DeliveryReceiptExpired, model.DeliveryReceiptRefused:
 		return AgentMessageRecord{}, ErrAgentMessageFinalized
-	}
-	if record.Message.TargetParticipantID != session.ParticipantID {
-		return AgentMessageRecord{}, ErrAgentMessageWrongQueue
-	}
-	if !channelAllowsSession(record.Channel, session) {
-		return AgentMessageRecord{}, ErrAgentMessageNotFound
 	}
 
 	if _, err := tx.ExecContext(ctx, `
@@ -1379,4 +1400,33 @@ func boolToInt(value bool) int {
 		return 1
 	}
 	return 0
+}
+
+// WO-415: register refuses a session another participant holds; heartbeat only keeps an existing,
+// not replaced session of the same participant.
+func checkSessionHolderTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	payload model.AgentSessionPayload,
+	eventType model.MessageType,
+) error {
+	var holder, status string
+	err := tx.QueryRowContext(ctx,
+		`SELECT participant_id, session_status FROM agent_sessions WHERE session_id = ?`, payload.SessionID,
+	).Scan(&holder, &status)
+	found := err == nil
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("read session holder: %w", err)
+	}
+
+	if eventType == model.MessageTypeAgentSessionHeartbeat {
+		if !found || holder != payload.ParticipantID || status == string(model.AgentSessionReplaced) {
+			return ErrAgentSessionNotFound
+		}
+		return nil
+	}
+	if found && holder != payload.ParticipantID {
+		return ErrSessionInUse
+	}
+	return nil
 }

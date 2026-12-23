@@ -125,7 +125,9 @@ func TestInternalTypesMatchConformanceContract(t *testing.T) {
 // WO-161: the real inbox response matches the fixture
 func TestRuntimeInboxHTTPResponseMatchesConformanceContract(t *testing.T) {
 	st := openTestStore(t)
-	keys := mustTestKeyStore(t)
+	keys := testKeys(t,
+		TokenEntry{ID: conformanceInboxAgentSessionPayload().ParticipantID, KeyHash: HashToken("nr-participant-2"), Role: RoleWorker},
+		TokenEntry{ID: "op", KeyHash: HashToken("op"), Role: RoleOperator})
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	handler := NewHandlerWithOptions(st, openTestArtifactStore(t), keys, HandlerOptions{
 		Now: func() time.Time { return now },
@@ -183,12 +185,11 @@ func TestRuntimeInboxHTTPResponseMatchesConformanceContract(t *testing.T) {
 
 // WO-161: the test token for each role
 func conformanceAuthHeader(role Role) string {
-	switch role {
-	case RoleOperator:
-		return "Bearer operator-secret"
-	default:
-		return "Bearer worker-secret"
+	if role == RoleOperator {
+		return "Bearer op"
 	}
+	// WO-415: the worker token whose ID is the fixtures' participant.
+	return "Bearer nr-participant-2"
 }
 
 // WO-151: the registration used by the wire tests

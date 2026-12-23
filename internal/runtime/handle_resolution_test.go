@@ -31,7 +31,7 @@ func registerHandleSession(t *testing.T, handler http.Handler, sessionID, partic
 	})
 	req := httptest.NewRequest(http.MethodPost, "/v0/agents/sessions/register", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer worker-secret")
+	req.Header.Set("Authorization", "Bearer operator-secret")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
@@ -135,7 +135,7 @@ func TestHeartbeatOmittingHandleStillAllowsHandleSendOverHTTP(t *testing.T) {
 	})
 	heartbeatReq := httptest.NewRequest(http.MethodPost, "/v0/agents/sessions/heartbeat", bytes.NewReader(heartbeatBody))
 	heartbeatReq.Header.Set("Content-Type", "application/json")
-	heartbeatReq.Header.Set("Authorization", "Bearer worker-secret")
+	heartbeatReq.Header.Set("Authorization", "Bearer operator-secret")
 	heartbeatRec := httptest.NewRecorder()
 	handler.ServeHTTP(heartbeatRec, heartbeatReq)
 	if heartbeatRec.Code != http.StatusOK {
@@ -257,7 +257,7 @@ func getAgentMessage(t *testing.T, handler http.Handler, messageID string) store
 func peekAgentInbox(t *testing.T, handler http.Handler, sessionID string) inboxResponse {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/"+sessionID+"/inbox", nil)
-	req.Header.Set("Authorization", "Bearer worker-secret")
+	req.Header.Set("Authorization", "Bearer operator-secret")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -276,7 +276,7 @@ func deliverAgentMessage(t *testing.T, handler http.Handler, messageID, sessionI
 	body := marshalJSON(t, deliverAgentMessageRequest{SessionID: sessionID})
 	req := httptest.NewRequest(http.MethodPost, "/v0/agents/messages/"+messageID+"/deliver", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer worker-secret")
+	req.Header.Set("Authorization", "Bearer operator-secret")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {

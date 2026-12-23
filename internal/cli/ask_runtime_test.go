@@ -49,7 +49,7 @@ func TestAskCommandRoundTripsThroughRealRuntimeHandler(t *testing.T) {
 	// resolving the target participant to an online session, so an unregistered
 	// target would be dropped — a real-contract fact a fake handler hides.
 	registerRuntimeAskSession(t, client, serverURL, workerToken, askerSession, askerAgent)
-	registerRuntimeAskSession(t, client, serverURL, workerToken, answererSession, answererAgent)
+	registerRuntimeAskSession(t, client, serverURL, answererAgent, answererSession, answererAgent)
 
 	answerPublicKey, answerPrivateKey := deterministicAskSigningKey(11)
 
@@ -58,7 +58,7 @@ func TestAskCommandRoundTripsThroughRealRuntimeHandler(t *testing.T) {
 	// back to the asker through the same real /send path.
 	answerer := startRuntimeAnswerer(t, client, serverURL, runtimeAnswererConfig{
 		operatorToken:   operatorToken,
-		workerToken:     workerToken,
+		workerToken:     answererAgent,
 		answererSession: answererSession,
 		answererAgent:   answererAgent,
 		answerPrivate:   answerPrivateKey,
@@ -145,7 +145,7 @@ func TestAskCommandDeliveredNoAnswerThroughRealRuntimeHandler(t *testing.T) {
 	})
 
 	registerRuntimeAskSession(t, client, serverURL, workerToken, askerSession, askerAgent)
-	registerRuntimeAskSession(t, client, serverURL, workerToken, answererSession, answererAgent)
+	registerRuntimeAskSession(t, client, serverURL, answererAgent, answererSession, answererAgent)
 
 	answerPublicKey, _ := deterministicAskSigningKey(12)
 
@@ -197,7 +197,7 @@ func TestAskCommandDeliveredNoAnswerThroughRealRuntimeHandler(t *testing.T) {
 		t.Fatalf("answer type = %q, want empty", exchange.Answer.Type)
 	}
 
-	delivered := pollRuntimeInbox(t, client, serverURL, workerToken, answererSession)
+	delivered := pollRuntimeInbox(t, client, serverURL, answererAgent, answererSession)
 	if len(delivered) != 1 {
 		t.Fatalf("answerer inbox messages = %d, want 1", len(delivered))
 	}
@@ -222,7 +222,12 @@ func newRuntimeAskHandler(t *testing.T) http.Handler {
 	}
 
 	entries := []runtime.TokenEntry{
-		{ID: "worker", KeyHash: runtime.HashToken("worker-secret"), Role: runtime.RoleWorker},
+		// WO-415: one token per participant, its ID the participant's.
+		{ID: "architect/agent", KeyHash: runtime.HashToken("worker-secret"), Role: runtime.RoleWorker},
+		{ID: "workledger/agent", KeyHash: runtime.HashToken("workledger/agent"), Role: runtime.RoleWorker},
+		{ID: "codex/hivebus", KeyHash: runtime.HashToken("codex/hivebus"), Role: runtime.RoleWorker},
+		{ID: "peer/hivebus", KeyHash: runtime.HashToken("peer/hivebus"), Role: runtime.RoleWorker},
+		{ID: "empty/listener", KeyHash: runtime.HashToken("empty/listener"), Role: runtime.RoleWorker},
 		{ID: "operator", KeyHash: runtime.HashToken("operator-secret"), Role: runtime.RoleOperator},
 	}
 	data, err := json.Marshal(entries)

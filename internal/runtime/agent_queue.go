@@ -80,6 +80,7 @@ func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Reque
 		s.currentTime(),
 	)
 	switch {
+	case err != nil && writeSessionError(w, err):
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -108,6 +109,7 @@ func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Requ
 		s.currentTime(),
 	)
 	switch {
+	case err != nil && writeSessionError(w, err):
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -118,6 +120,21 @@ func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Requ
 			Session: session,
 		})
 	}
+}
+
+// WO-415: the refusals register and heartbeat share; false leaves err to the caller.
+func writeSessionError(w http.ResponseWriter, err error) bool {
+	switch {
+	case errors.Is(err, store.ErrNotCallerParticipant):
+		writeError(w, http.StatusForbidden, err)
+	case errors.Is(err, store.ErrSessionInUse):
+		writeError(w, http.StatusConflict, err)
+	case errors.Is(err, store.ErrAgentSessionNotFound):
+		writeError(w, http.StatusNotFound, err)
+	default:
+		return false
+	}
+	return true
 }
 
 // WO-20: queues a directed message and returns a receipt
@@ -266,7 +283,7 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 // WO-20: shows waiting messages without consuming them
 // WO-413: the route table supplies the caller.
 func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request, caller store.Caller) {
-	sessionID := strings.TrimSpace(r.PathValue("sessionID"))
+	sessionID := r.PathValue("sessionID") // WO-415: compared as sent.
 	limit := 0
 	session, messages, err := s.store.PeekAgentInbox(r.Context(), caller, sessionID, s.currentTime(), limit)
 	switch {

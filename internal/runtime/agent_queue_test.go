@@ -39,7 +39,7 @@ func TestAgentMessagingLifecycleOverHTTP(t *testing.T) {
 		bytes.NewReader(registerBody),
 	)
 	registerReq.Header.Set("Content-Type", "application/json")
-	registerReq.Header.Set("Authorization", "Bearer worker-secret")
+	registerReq.Header.Set("Authorization", "Bearer operator-secret")
 	registerRec := httptest.NewRecorder()
 	handler.ServeHTTP(registerRec, registerReq)
 	if registerRec.Code != http.StatusCreated {
@@ -85,7 +85,7 @@ func TestAgentMessagingLifecycleOverHTTP(t *testing.T) {
 		"/v0/agents/sessions/sess_nullbot_001/inbox",
 		nil,
 	)
-	inboxReq.Header.Set("Authorization", "Bearer worker-secret")
+	inboxReq.Header.Set("Authorization", "Bearer operator-secret")
 	inboxRec := httptest.NewRecorder()
 	handler.ServeHTTP(inboxRec, inboxReq)
 	if inboxRec.Code != http.StatusOK {
@@ -110,7 +110,7 @@ func TestAgentMessagingLifecycleOverHTTP(t *testing.T) {
 		bytes.NewReader(deliverBody),
 	)
 	deliverReq.Header.Set("Content-Type", "application/json")
-	deliverReq.Header.Set("Authorization", "Bearer worker-secret")
+	deliverReq.Header.Set("Authorization", "Bearer operator-secret")
 	deliverRec := httptest.NewRecorder()
 	handler.ServeHTTP(deliverRec, deliverReq)
 	if deliverRec.Code != http.StatusOK {
@@ -179,7 +179,7 @@ func TestAgentMessagingAcceptsSignedAskQueryBodyOverHTTP(t *testing.T) {
 	}
 
 	inboxReq := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/sess_answerer_001/inbox", nil)
-	inboxReq.Header.Set("Authorization", "Bearer worker-secret")
+	inboxReq.Header.Set("Authorization", "Bearer operator-secret")
 	inboxRec := httptest.NewRecorder()
 	handler.ServeHTTP(inboxRec, inboxReq)
 	if inboxRec.Code != http.StatusOK {
@@ -220,11 +220,12 @@ func TestAgentMessagingRequiresMatchingQueueOnDeliver(t *testing.T) {
 		bytes.NewReader(deliverBody),
 	)
 	deliverReq.Header.Set("Content-Type", "application/json")
-	deliverReq.Header.Set("Authorization", "Bearer worker-secret")
+	deliverReq.Header.Set("Authorization", "Bearer operator-secret")
 	deliverRec := httptest.NewRecorder()
 	handler.ServeHTTP(deliverRec, deliverReq)
-	if deliverRec.Code != http.StatusConflict {
-		t.Fatalf("deliver conflict status = %d, body = %s", deliverRec.Code, deliverRec.Body.String())
+	// WO-415: a message that is not this session's is answered like an unknown one.
+	if deliverRec.Code != http.StatusNotFound {
+		t.Fatalf("deliver status = %d, body = %s", deliverRec.Code, deliverRec.Body.String())
 	}
 }
 
@@ -259,7 +260,7 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 	mustSendAgentMessage(t, handler, "msg_agent_hidden", "agent.field.nullbot", "security-private")
 
 	inboxReq := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/sess_nullbot_001/inbox", nil)
-	inboxReq.Header.Set("Authorization", "Bearer worker-secret")
+	inboxReq.Header.Set("Authorization", "Bearer operator-secret")
 	inboxRec := httptest.NewRecorder()
 	handler.ServeHTTP(inboxRec, inboxReq)
 	if inboxRec.Code != http.StatusOK {
@@ -277,7 +278,7 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 	mustRegisterAgentSession(t, handler, "sess_nullbot_secure", "agent.field.nullbot", "security")
 
 	secureReq := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/sess_nullbot_secure/inbox", nil)
-	secureReq.Header.Set("Authorization", "Bearer worker-secret")
+	secureReq.Header.Set("Authorization", "Bearer operator-secret")
 	secureRec := httptest.NewRecorder()
 	handler.ServeHTTP(secureRec, secureReq)
 	if secureRec.Code != http.StatusOK {
@@ -299,7 +300,7 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 		bytes.NewReader(deliverBody),
 	)
 	deliverReq.Header.Set("Content-Type", "application/json")
-	deliverReq.Header.Set("Authorization", "Bearer worker-secret")
+	deliverReq.Header.Set("Authorization", "Bearer operator-secret")
 	deliverRec := httptest.NewRecorder()
 	handler.ServeHTTP(deliverRec, deliverReq)
 	if deliverRec.Code != http.StatusNotFound {
@@ -367,7 +368,8 @@ func mustRegisterAgentSession(
 	})
 	req := httptest.NewRequest(http.MethodPost, "/v0/agents/sessions/register", bytes.NewReader(registerBody))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer worker-secret")
+	// WO-415: the operator registers for any participant; worker identity has its own tests.
+	req.Header.Set("Authorization", "Bearer operator-secret")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {

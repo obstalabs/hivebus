@@ -53,3 +53,8 @@ func (c Caller) require() error {
 	}
 	return nil
 }
+
+// WO-415: a worker acts only as the participant named by its token; operator and local callers act for anyone.
+func (c Caller) actsFor(participantID string) bool {
+	return c.kind != callerWorker || c.id == participantID
+}

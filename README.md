@@ -245,6 +245,12 @@ curl -H "Authorization: Bearer <operator-token>" \
 
 The recovery capsule contains verified diagnosis, evidence refs, stale/rejected fact labels, and the local promotion receipt. It deliberately excludes raw transcript, model narration, artifact bodies, and unlabeled stale hypotheses.
 
+### What a worker token may do with sessions
+
+A worker token registers, heartbeats, reads its inbox and delivers only as the participant whose ID is the
+token's ID. Registering a `session_id` that another participant holds is refused. A heartbeat keeps an existing
+session alive; after a `404`, register again.
+
 ### IDs and token files
 
 Token, participant, worker and agent IDs hold ASCII letters, digits and `.` `_` `:` `@` `/` `-`, start with a
