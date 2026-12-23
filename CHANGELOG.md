@@ -48,10 +48,11 @@
   serve code (hivebus/WO-218)
 - A file read reports the content type of the record that admits it, not of another upload of the same
   bytes (hivebus/WO-435)
-- The copy the upgrade makes is readable only by the account that ran it, and a start that fails says how to go back
-  to the previous version (hivebus/WO-437)
+- The copy the upgrade makes is readable only by the account that ran it, and a start that fails at any step says
+  how to go back to the previous version (hivebus/WO-437)
 - An open clarification holds up its own task only. A worker's question needs text, a round and a deadline in the
-  future, and a payload that does not say one thing exactly is refused (hivebus/WO-438)
+  future, and a payload that does not say one thing exactly is refused, half a surrogate pair included; a worker's
+  own field may hold any JSON number (hivebus/WO-438)
 - An approval that has lapsed does not come back through the worker's own results, and a new approval counts from
   the moment it is given (hivebus/WO-439)
 - Files added under a task are read by whoever holds its lease next; the conformance samples give one agent the same
@@ -78,8 +79,9 @@
   fails when private tooling names or personal signing identifiers are tracked, or when its search
   fails (hivebus/WO-364)
 - `--worker-token-file`, `--operator-token-file` and `--signing-key-file` read a token or key from a file only you
-  can read, so it need not be a program argument; the guides use them and set the mode of the signing seed before
-  writing it (hivebus/WO-436)
+  can read, so it need not be a program argument; `watch` reads `--token-file`; the guides use the files and write
+  secret files only once their mode is set; and `say`, `inbox` and `listen` do not renew a live
+  session (hivebus/WO-436)
 
 ### Fixed
 
@@ -91,12 +93,6 @@
 - A message ID that needs escaping can be marked delivered; inbox and listen print what they read when marking
   fails; say, inbox and listen leave a live session and its answer key as they are; and one failed query no longer
   holds back the answers behind it (hivebus/WO-440)
-- Half a surrogate pair is refused wherever a worker payload escapes it, and a worker's own field may hold any JSON
-  number (hivebus/WO-438)
-- `watch` reads its token from `--token-file` too; the guides write secret files only once their mode is set, and
-  say that say, inbox and listen do not renew a live session (hivebus/WO-436)
-- An upgrade that fails before the database is opened also says how to go back (hivebus/WO-437)
-- The token-file tests no longer expect one system's error text (hivebus/WO-436)
 
 ## [0.3.5] - 2026-12-23
 

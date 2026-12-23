@@ -56,8 +56,8 @@ TOKEN="$(openssl rand -hex 32)"
 printf %s "$TOKEN" | shasum -a 256 | cut -d' ' -f1
 ```
 
-On Linux use `sha256sum` in place of `shasum -a 256`. Give the token to the agent through its environment or a
-secret manager; only the hash goes in the file.
+On Linux use `sha256sum` in place of `shasum -a 256`. Give the token to the agent in a file only the agent's
+account can read, or through a secret manager; only the hash goes in the file.
 
 ```json
 [
@@ -96,8 +96,8 @@ grants are allowed, for rotation. `HIVEBUS_TOKENS_JSON` takes the same list in p
   at most 128 characters. Session IDs are the same without `/`. A value outside this form is refused.
 - **Sessions.** A heartbeat keeps a session and no longer creates one; after a `404`, register again.
   Registering a session replaces every earlier session of that participant.
-- **Handles**, new in this release, come from the token file. What a session registers as its handle routes nothing. A send by
-  handle reaches the ID that holds it, online or not.
+- **Handles**, new in this release, come from the token file. What a session registers as its handle routes
+  nothing. A send by handle reaches the ID that holds it, online or not.
 - **Channels and capabilities** are granted by the token file, or for capabilities by an operator's approval.
   What a session states is ignored. An existing worker gets no capability work until it is granted or approved.
 - **Tasks** go to a worker only if every selector admits it: `recipient`, `to` and `capability`. A task that
@@ -148,9 +148,9 @@ machine, use an SSH tunnel.
 Pass the token's `id` as `--from`, `--agent` or `--participant`. `ask` registers its session under `--from`,
 and `answer` registers again when its session is gone.
 
-These commands also read `--operator-token-file`, `--worker-token-file` and, for `answer`,
-`--signing-key-file`, and `watch` reads `--token-file`: a file only you can read, so that the value is not among the program's arguments, which
-other users of the machine can see.
+These commands also read `--operator-token-file`, `--worker-token-file` and, for `answer`, `--signing-key-file`,
+and `watch` reads `--token-file`: a file only you can read, so that the value is not among the program's arguments,
+which other users of the machine can see.
 
 `ask`, `answer` and `say` send messages, and sending needs an operator token. **An operator token is admitted
 to everything on the server:** it sends as any participant, reads every inbox and file, creates and dispatches
