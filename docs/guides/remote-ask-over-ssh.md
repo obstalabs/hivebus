@@ -239,7 +239,7 @@ and pin it explicitly with `--answer-public-key-file`.
 
 | Symptom | Cause | Reading |
 |---|---|---|
-| `Error: register live ask session: Post "http://127.0.0.1:7097/...": dial tcp ... connect: connection refused` — **non-zero exit** | the `ssh -R` tunnel is down (or never opened) | **delivery failure**, distinct from `no_answer`; reopen the tunnel |
+| `Error: poll live ask inbox: Get "http://127.0.0.1:7097/...": dial tcp ... connect: connection refused` — **non-zero exit** | the `ssh -R` tunnel is down (or never opened) | **delivery failure**, distinct from `no_answer`; reopen the tunnel |
 | `delivered: true, answers: 0, response_status: no_answer` — exit 0 | the addressed agent is registered but nobody answered in time | channel success; start/restart that agent's `answer` loop |
 | `Error: answer public key for agent X is not available from bus session record` — non-zero exit | the addressed agent has **no live session** on the bus (never registered, or its lease expired) | not the same as `no_answer`; ensure the answerer is running and its heartbeat is current |
 | `delivered: true, answers: 0, response_status: unverified` (+ `verification_error`) | an answer arrived but failed signature / route / freshness / observation-context | rejected on purpose; check the answerer's stable `--signing-key` and that `--repo` names the right repo |
@@ -289,5 +289,5 @@ addressed the repo by an operator-local path and was correctly rejected
 (`answer observed wrong repo: /home/<worker>/demo-repo != /Users/<operator>/demo-repo`),
 which is why the runbook addresses the repo by its **remote** absolute path. A tunnel taken
 down produces a transport error and a non-zero exit
-(`register live ask session: … dial tcp …: connect: connection refused`), distinct from
+(`poll live ask inbox: … dial tcp …: connect: connection refused`), distinct from
 `no_answer`.

@@ -71,7 +71,7 @@ func TestInternalTypesMatchConformanceContract(t *testing.T) {
 					SenderSessionID:             "nr-session-2",
 					SenderParticipantID:         "nr-participant-2",
 					TargetParticipantID:         "nr-participant-1",
-					TargetAgentID:               "claude/hivebus",
+					TargetAgentID:               "nr-participant-1",
 					TargetAnswerPublicKey:       "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
 					TargetHandle:                "architect",
 					TargetRepository:            "neurorouter-pro",
@@ -201,7 +201,7 @@ func conformanceAgentSessionPayload() model.AgentSessionPayload {
 // WO-179: a session with a handle and repository
 func conformanceInboxAgentSessionPayload() model.AgentSessionPayload {
 	return model.AgentSessionPayload{
-		AgentID:         "claude/hivebus",
+		AgentID:         "nr-participant-1",
 		InstallationID:  "install-1",
 		SessionID:       "nr-session-1",
 		ParticipantID:   "nr-participant-1",
@@ -220,7 +220,7 @@ func conformanceInboxAgentSessionPayload() model.AgentSessionPayload {
 // WO-179: the stored session with a handle and repository
 func conformanceAgentSession() store.AgentSession {
 	return store.AgentSession{
-		AgentID:         "claude/hivebus",
+		AgentID:         "nr-participant-1",
 		InstallationID:  "install-1",
 		SessionID:       "nr-session-1",
 		ParticipantID:   "nr-participant-1",

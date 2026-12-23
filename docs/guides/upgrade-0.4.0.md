@@ -112,7 +112,8 @@ grants are allowed, for rotation. `HIVEBUS_TOKENS_JSON` takes the same list in p
   answered `400`; so is a final result that writes `status`, `summary` or `tools_used` under another case or
   type. Other fields are yours.
 - **Files.** A worker adds files only to the task it holds a lease on. It reads that task's files, the
-  operator's, and those the task names. Files uploaded before 0.4.0 stay readable to a worker only if they
+  operator's, and those the task names. Files stay with their task: whoever holds its lease next reads what
+  earlier holders added. Files uploaded before 0.4.0 stay readable to a worker only if they
   were attached when the thread was created; operators read them all.
 
 For dispatched work: make each task's `to` the worker's `id`, add `capabilities` to each worker that is chosen
@@ -134,7 +135,8 @@ auth | curl -X POST -H @- -d '{"approved_by": "operator"}' \
 ## Signed keys
 
 Signed worker keys are refused, and the reply says to use the token file. Signed operator keys work as before,
-and may be used beside a token file.
+and may be used beside a token file. Know their limits: a signed operator key names no server and no purpose,
+can be used again until it expires, and cannot be revoked on its own.
 
 ## Running without authentication
 
@@ -165,3 +167,6 @@ if unset). `embed.ServeLocal` upgrades the database the same way before it liste
 The protocol version goes from 0.2.0 to 0.4.0, and the `conformance` package, with `conformance.Version`, is
 new. No field is removed or retyped. The watch stream has a new event kind, `clarification.closed`, with the
 field `clarification_closed`, and thread snapshots have `closed_clarifications`.
+
+The `conformance` package asks a consumer to refuse a peer whose version is more than one minor away from its
+own. A client that checks this and is built for 0.2.0 will refuse a 0.4.0 server: update it with the server.

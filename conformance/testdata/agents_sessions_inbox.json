@@ -25,7 +25,7 @@
         "sender_participant_id": "nr-participant-2",
         "sender_session_id": "nr-session-2",
         "state": "queued",
-        "target_agent_id": "claude/hivebus",
+        "target_agent_id": "nr-participant-1",
         "target_answer_public_key": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
         "target_handle": "architect",
         "target_participant_id": "nr-participant-1",
@@ -34,7 +34,7 @@
     }
   ],
   "session": {
-    "agent_id": "claude/hivebus",
+    "agent_id": "nr-participant-1",
     "answer_public_key": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
     "capabilities": [
       "repo_status",

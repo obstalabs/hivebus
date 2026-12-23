@@ -161,7 +161,7 @@ func Sample(route Route) any {
 	switch route {
 	case RouteSessionRegister, RouteSessionHeartbeat:
 		return SessionPayload{
-			AgentID:         "claude/hivebus",
+			AgentID:         "nr-participant-1",
 			InstallationID:  "install-1",
 			SessionID:       "nr-session-1",
 			ParticipantID:   "nr-participant-1",
@@ -239,7 +239,7 @@ func Sample(route Route) any {
 						SenderSessionID:             "nr-session-2",
 						SenderParticipantID:         "nr-participant-2",
 						TargetParticipantID:         "nr-participant-1",
-						TargetAgentID:               "claude/hivebus",
+						TargetAgentID:               "nr-participant-1",
 						TargetAnswerPublicKey:       "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
 						TargetHandle:                "architect",
 						TargetRepository:            "neurorouter-pro",
@@ -275,7 +275,7 @@ func Sample(route Route) any {
 // WO-159: the session used in the inbox sample
 func sampleAgentSession() AgentSession {
 	return AgentSession{
-		AgentID:         "claude/hivebus",
+		AgentID:         "nr-participant-1",
 		InstallationID:  "install-1",
 		SessionID:       "nr-session-1",
 		ParticipantID:   "nr-participant-1",

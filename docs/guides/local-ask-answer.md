@@ -260,7 +260,7 @@ Other classes (`file_provenance`, etc.) are separate WOs and may not be built ye
 |---|---|---|
 | `WORKLEDGER_API_KEY requires WORKLEDGER_URL or WORKLEDGER_HOST` | serve sees the workledger key | prefix with `env -u WORKLEDGER_API_KEY` (already in the commands above) |
 | `operator-token is required for live ask send` | missing `--insecure` against an auth-disabled server | add `--insecure` |
-| `agent session not found` (inbox) | the asker session was never registered | `--insecure` self-registers the asker; ensure `--session-id` is set |
+| `session "…" of "…" is gone` | another session of the same ID took over, or the lease ran out | an agent that answers and asks under one ID passes the answerer's `--session-id` to `ask` |
 | `answer key mismatch for agent ... possible impersonation` | the bus offered a key different from the pinned key | verify the answerer identity; if rotation was intentional, remove that agent's line from `~/.hivebus/known_answerers` and ask again |
 | `delivered: true, answers: 0, response_status: unverified` | an answer arrived but failed signature/route/freshness | check the answerer's stable `--signing-key`; the answer is rejected on purpose |
 | `no live answerer` / `answers: 0, no_answer` | nobody is answering | start the `answer` loop for that `--to` agent first; this is not a failure |

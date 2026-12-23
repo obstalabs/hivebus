@@ -54,6 +54,9 @@
   future, and a payload that does not say one thing exactly is refused (hivebus/WO-438)
 - An approval that has lapsed does not come back through the worker's own results, and a new approval counts from
   the moment it is given (hivebus/WO-439)
+- Files added under a task are read by whoever holds its lease next; the conformance samples give one agent the same
+  agent and participant ID; and the guides and `ask` help describe what is shown, what a signed operator key lacks
+  and what an older client will do (hivebus/WO-441)
 
 ### Added
 

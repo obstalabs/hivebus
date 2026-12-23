@@ -186,7 +186,7 @@ func newAskCommand() *cobra.Command {
 			"would replace the answerer's, which then replaces ask's at its next heartbeat.",
 			"",
 			"Live ask exit semantics:",
-			"  delivery failed: non-zero error; the query did not reach the addressed recipient set",
+			"  failed: non-zero error; if it came after the query was sent, the recipient may still get and answer it",
 			"  delivered answered: exit 0 with delivered=true and answers=1",
 			"  delivered no-answer or unverified answer: exit 0 with delivered=true and answers=0",
 		}, "\n"),
