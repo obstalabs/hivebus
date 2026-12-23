@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -92,6 +93,11 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 
 	draft, err := work.DraftFromThread(request.WorkledgerProject, snapshot.Thread, request.Diagnosis)
 	if err != nil {
+		// WO-73@v6: a refused request leaves no pending record on a thread that already has its work order
+		if hasPromotionReceipt(snapshot, threadID, request.WorkledgerProject) {
+			writeError(w, http.StatusConflict, errAlreadyPromoted)
+			return
+		}
 		if recordErr := recordFailedPendingPromotion(r.Context(), s.store, pendingRecord, err, currentTime()); recordErr != nil {
 			writeError(w, http.StatusInternalServerError, recordErr)
 			return
@@ -112,6 +118,13 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+
+	// WO-73@v6: after a finished promotion only an exact retry is accepted, and nothing is sent or written otherwise
+	if hasPromotionReceipt(snapshot, threadID, request.WorkledgerProject) {
+		writeError(w, http.StatusConflict, errAlreadyPromoted)
+		return
+	}
+	draft.DiagnosisDigest = promotionPayloadSHA256(diagnosisEnvelope.Payload)
 
 	if err := s.store.RecordPromotionPending(r.Context(), pendingRecord); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
@@ -385,6 +398,74 @@ func promotedRetryReceiptMatchesDraft(receipt promotedRetryReceipt, draft work.D
 		slices.Equal(receipt.OptionalSyncTargets, draft.OptionalSyncTargets)
 }
 
+// WO-73@v6: the refusal of a second, different promotion
+var errAlreadyPromoted = errors.New("thread already has a work order for this project; only an exact retry is accepted")
+
+// WO-73@v6: reports a finished promotion for the thread and project. A receipt that cannot be read
+// in full counts, so a damaged one never opens the way to a second work order.
+func hasPromotionReceipt(snapshot store.ThreadSnapshot, threadID string, project string) bool {
+	for _, envelope := range snapshot.Envelopes {
+		if envelope.Type != model.MessageTypeWorkOrderCreate ||
+			!envelope.Trace.Verified ||
+			envelope.Trace.PromotionStatus != model.PromotionStatusPassed {
+			continue
+		}
+
+		if !isWholeReceiptOfAnotherProject(envelope.Payload, threadID, project) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// WO-73@v6: the one way a receipt is written: a map, so sorted and compact. Older receipts have no binding fields.
+func workOrderReceiptPayload(receipt promotedRetryReceipt, bound bool) ([]byte, error) {
+	fields := map[string]any{
+		"tracking_system":       receipt.TrackingSystem,
+		"workledger_project":    receipt.WorkledgerProject,
+		"work_order_id":         receipt.WorkOrderID,
+		"work_order_title":      receipt.WorkOrderTitle,
+		"source_thread_id":      receipt.SourceThreadID,
+		"optional_sync_targets": receipt.OptionalSyncTargets,
+		"confidence":            receipt.Confidence,
+		"evidence_ids":          receipt.EvidenceIDs,
+	}
+	if bound {
+		fields["diagnosis_message_id"] = receipt.DiagnosisMessageID
+		fields["diagnosis_payload_sha256"] = receipt.DiagnosisPayloadSHA256
+	}
+
+	return json.Marshal(fields)
+}
+
+// WO-73@v6: a receipt stands aside only if it is exactly what Hivebus writes, and names another project
+func isWholeReceiptOfAnotherProject(payload []byte, threadID string, project string) bool {
+	var receipt promotedRetryReceipt
+	if err := json.Unmarshal(payload, &receipt); err != nil {
+		return false
+	}
+	bound := receipt.DiagnosisMessageID != "" || receipt.DiagnosisPayloadSHA256 != ""
+	written, err := workOrderReceiptPayload(receipt, bound)
+	if err != nil || !bytes.Equal(written, payload) {
+		return false
+	}
+	digest, prefixed := strings.CutPrefix(receipt.DiagnosisPayloadSHA256, "sha256:")
+	if bound && (!strings.HasPrefix(receipt.DiagnosisMessageID, "msg_diagnosis_") || !prefixed || !model.IsSHA256Hex(digest)) {
+		return false
+	}
+	blankEvidence := slices.ContainsFunc(receipt.EvidenceIDs, func(id string) bool { return strings.TrimSpace(id) == "" })
+	other := strings.TrimSpace(receipt.WorkledgerProject)
+
+	return receipt.TrackingSystem == "workledger" &&
+		receipt.SourceThreadID == threadID &&
+		receipt.WorkOrderID > 0 &&
+		strings.TrimSpace(receipt.WorkOrderTitle) != "" &&
+		slices.Contains([]model.Confidence{model.ConfidenceLow, model.ConfidenceMedium, model.ConfidenceHigh}, receipt.Confidence) &&
+		len(receipt.EvidenceIDs) > 0 && !blankEvidence &&
+		other != "" && other != strings.TrimSpace(project)
+}
+
 // WO-2: rejects incomplete promotion requests
 func validatePromoteThreadRequest(request promoteThreadRequest) error {
 	if strings.TrimSpace(request.RequestedBy) == "" {
@@ -461,18 +542,19 @@ func buildWorkOrderEnvelope(
 	if err != nil {
 		return model.Envelope{}, fmt.Errorf("marshal diagnosis binding payload: %w", err)
 	}
-	payload, err := json.Marshal(map[string]any{
-		"tracking_system":          draft.TrackingSystem,
-		"workledger_project":       draft.WorkledgerProject,
-		"work_order_id":            canonical.ID,
-		"work_order_title":         canonical.Title,
-		"source_thread_id":         draft.SourceThreadID,
-		"optional_sync_targets":    request.OptionalSyncTargets,
-		"confidence":               draft.Confidence,
-		"evidence_ids":             draft.EvidenceIDs,
-		"diagnosis_message_id":     promotionDiagnosisMessageID(threadID, request),
-		"diagnosis_payload_sha256": promotionPayloadSHA256(diagnosisPayload),
-	})
+	// WO-73@v6: the same builder checks a stored receipt byte for byte
+	payload, err := workOrderReceiptPayload(promotedRetryReceipt{
+		TrackingSystem:         draft.TrackingSystem,
+		WorkledgerProject:      draft.WorkledgerProject,
+		WorkOrderID:            canonical.ID,
+		WorkOrderTitle:         canonical.Title,
+		SourceThreadID:         draft.SourceThreadID,
+		OptionalSyncTargets:    request.OptionalSyncTargets,
+		Confidence:             draft.Confidence,
+		EvidenceIDs:            draft.EvidenceIDs,
+		DiagnosisMessageID:     promotionDiagnosisMessageID(threadID, request),
+		DiagnosisPayloadSHA256: promotionPayloadSHA256(diagnosisPayload),
+	}, true)
 	if err != nil {
 		return model.Envelope{}, fmt.Errorf("marshal work order payload: %w", err)
 	}

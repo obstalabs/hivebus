@@ -34,6 +34,17 @@ WO-54 draws a hard line between promotion attempts and promotion truth.
   payload hash, evidence IDs, confidence, optional sync targets, title,
   thread, and Workledger project; a nearby receipt from the same thread is not
   enough.
+- The tracker request carries the idempotency key
+  `hivebus:<workledger_project>:<thread_id>:<digest>`, where the digest is the
+  SHA-256 of the whole diagnosis payload, the same one the receipt is bound to.
+  An exact retry repeats the key; a different diagnosis never does. An attempt
+  made before this key changed, whose answer was lost, sends a new key when it
+  is retried after the upgrade, so it can create a second work order.
+- Once a thread has a finalized receipt for a Workledger project, a promotion to
+  that project that is not an exact retry is refused with 409. Nothing is sent
+  to the tracker and no pending record is written. A receipt counts as existing
+  unless it is byte for byte what Hivebus writes, so a damaged one never
+  passes. Promotion to another project is unaffected.
 - WO-74 keeps a bounded compatibility window for finalized receipts created
   before the diagnosis message ID and payload hash fields existed. That legacy
   duplicate no-op path is allowed only when the verified lane contains exactly
