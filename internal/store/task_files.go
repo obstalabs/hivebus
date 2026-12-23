@@ -49,7 +49,8 @@ func (s *Store) MayAddArtifact(ctx context.Context, caller Caller, threadID stri
 	if caller.kind != callerWorker {
 		return caller, nil
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	// WO-433: reads only, so it does not queue behind a writer.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return Caller{}, fmt.Errorf("begin file check: %w", err)
 	}
@@ -72,7 +73,8 @@ func (s *Store) MayReadArtifact(ctx context.Context, caller Caller, digest strin
 	if err := caller.require(); err != nil {
 		return err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	// WO-433: reads only, so it does not queue behind a writer.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return fmt.Errorf("begin file check: %w", err)
 	}

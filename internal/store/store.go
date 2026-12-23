@@ -74,9 +74,12 @@ func Open(path string) (*Store, error) {
 		}
 	}
 
+	// WO-433: a transaction takes the write lock as it begins. Nearly all of them read and then write, and one
+	// that started as a reader is refused outright, without waiting, when another has written since. Those
+	// that only read say so with sql.TxOptions.ReadOnly and take no lock.
 	db, err := sql.Open(
 		sqliteDriver,
-		path+"?_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
+		path+"?_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)

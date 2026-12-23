@@ -8,7 +8,8 @@
   or use a signed key stop working until each has its own token (hivebus/WO-426)
 - A worker token acts only as the participant with its ID: it registers, heartbeats, reads and delivers only
   its own sessions and messages, and polls, claims, renews, completes, streams and asks only under its own ID.
-  Another participant's session, message or lease answers like an unknown one (hivebus/WO-415, hivebus/WO-416)
+  Another participant's session, message or lease answers like an unknown one (hivebus/WO-415, hivebus/WO-416,
+  hivebus/WO-433)
 - A heartbeat keeps a session and no longer creates or revives one, and registering a session replaces every
   earlier session of that participant (hivebus/WO-415, hivebus/WO-428)
 - Workers authenticate with a token file; signed worker keys are refused, and the reply says what to use

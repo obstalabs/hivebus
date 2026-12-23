@@ -42,11 +42,6 @@ func (s *Store) AppendArtifact(ctx context.Context, caller Caller, threadID stri
 		_ = tx.Rollback()
 	}()
 
-	// The write lock first: a transaction that reads and then writes is refused if another one committed in
-	// between, and uploads from several workers do exactly that.
-	if _, err := tx.ExecContext(ctx, `UPDATE artifact_uploads SET sequence = sequence WHERE 0`); err != nil {
-		return fmt.Errorf("lock artifact records: %w", err)
-	}
 	// the clock is read once the lock is held, not when the upload arrived
 	if err := recordUploadTx(ctx, tx, caller, threadID, artifact, time.Now().UTC()); err != nil {
 		return err
