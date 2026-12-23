@@ -55,7 +55,7 @@ func TestListThreadEventsReplaysInSequenceOrder(t *testing.T) {
 			Nonce:  "nonce_accept",
 		},
 	}
-	lease, err := st.ClaimTask(t.Context(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, request.SentAt.Add(1*time.Minute))
+	lease, err := st.ClaimTask(t.Context(), LocalCaller(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, request.SentAt.Add(1*time.Minute))
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
@@ -78,7 +78,7 @@ func TestListThreadEventsReplaysInSequenceOrder(t *testing.T) {
 			Nonce:  "nonce_partial",
 		},
 	}
-	if err := st.AppendLeaseResultPart(t.Context(), lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
+	if err := st.AppendLeaseResultPart(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
 		t.Fatalf("AppendLeaseResultPart() error = %v", err)
 	}
 
@@ -363,7 +363,7 @@ func TestListThreadEventsDecodesEveryStoreEventKindConstant(t *testing.T) {
 		SizeBytes:   12,
 		ContentType: "text/plain",
 	}
-	if err := st.AppendArtifact(t.Context(), thread.ThreadID, artifact, formatTime(thread.UpdatedAt.Add(2*time.Minute))); err != nil {
+	if err := st.AppendArtifact(t.Context(), LocalCaller(), thread.ThreadID, artifact, formatTime(thread.UpdatedAt.Add(2*time.Minute))); err != nil {
 		t.Fatalf("AppendArtifact() error = %v", err)
 	}
 
@@ -386,7 +386,7 @@ func TestListThreadEventsDecodesEveryStoreEventKindConstant(t *testing.T) {
 		Trace:          model.Trace{CorrelationID: task.Trace.CorrelationID},
 		Security:       model.Security{Scheme: "ed25519", Nonce: "nonce_all_accept"},
 	}
-	if _, err := st.ClaimTask(t.Context(), "worker.smokevm", task.MessageID, accepted, 5*time.Minute, accepted.SentAt); err != nil {
+	if _, err := st.ClaimTask(t.Context(), LocalCaller(), "worker.smokevm", task.MessageID, accepted, 5*time.Minute, accepted.SentAt); err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
 
@@ -686,7 +686,7 @@ func TestListThreadEventsOrderedPartialResultsAndResumeNoDuplicates(t *testing.T
 		Trace:          model.Trace{CorrelationID: request.Trace.CorrelationID},
 		Security:       model.Security{Scheme: "ed25519", Nonce: "nonce_ord_accept"},
 	}
-	lease, err := st.ClaimTask(t.Context(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, accepted.SentAt)
+	lease, err := st.ClaimTask(t.Context(), LocalCaller(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, accepted.SentAt)
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
@@ -706,7 +706,7 @@ func TestListThreadEventsOrderedPartialResultsAndResumeNoDuplicates(t *testing.T
 			Trace:          model.Trace{CorrelationID: request.Trace.CorrelationID},
 			Security:       model.Security{Scheme: "ed25519", Nonce: "nonce_" + msgID},
 		}
-		if err := st.AppendLeaseResultPart(t.Context(), lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
+		if err := st.AppendLeaseResultPart(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
 			t.Fatalf("AppendLeaseResultPart(%s) error = %v", msgID, err)
 		}
 	}
@@ -724,7 +724,7 @@ func TestListThreadEventsOrderedPartialResultsAndResumeNoDuplicates(t *testing.T
 		Trace:          model.Trace{CorrelationID: request.Trace.CorrelationID},
 		Security:       model.Security{Scheme: "ed25519", Nonce: "nonce_ord_final"},
 	}
-	if _, err := st.CompleteLease(t.Context(), lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
+	if _, err := st.CompleteLease(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
 		t.Fatalf("CompleteLease() error = %v", err)
 	}
 

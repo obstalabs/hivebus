@@ -134,7 +134,7 @@ func seedObservedCapability(
 			request.SentAt.Add(time.Minute),
 		)
 		lease, err := st.ClaimTask(
-			t.Context(),
+			t.Context(), store.LocalCaller(),
 			workerID,
 			request.MessageID,
 			accepted,
@@ -154,7 +154,7 @@ func seedObservedCapability(
 			capabilityID,
 		)
 		if _, err := st.CompleteLease(
-			t.Context(),
+			t.Context(), store.LocalCaller(),
 			lease.LeaseID,
 			workerID,
 			result,

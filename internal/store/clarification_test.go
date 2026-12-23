@@ -25,7 +25,7 @@ func TestClarificationBlocksCompletionUntilResponse(t *testing.T) {
 
 	now := request.SentAt.Add(1 * time.Minute)
 	accepted := sampleAcceptedEnvelope(request, "worker.smokevm", "msg_accepted", "idem_accepted", now)
-	lease, err := st.ClaimTask(t.Context(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, now)
+	lease, err := st.ClaimTask(t.Context(), LocalCaller(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, now)
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
@@ -50,12 +50,12 @@ func TestClarificationBlocksCompletionUntilResponse(t *testing.T) {
 			Nonce:  "nonce_clarify",
 		},
 	}
-	if err := st.AppendClarificationRequest(t.Context(), lease.LeaseID, "worker.smokevm", clarification, clarification.SentAt); err != nil {
+	if err := st.AppendClarificationRequest(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", clarification, clarification.SentAt); err != nil {
 		t.Fatalf("AppendClarificationRequest() error = %v", err)
 	}
 
 	result := sampleResultEnvelope(request, "worker.smokevm", "msg_result", "idem_result", now.Add(2*time.Minute))
-	if _, err := st.CompleteLease(t.Context(), lease.LeaseID, "worker.smokevm", result, now.Add(2*time.Minute)); !errors.Is(err, ErrClarificationPending) {
+	if _, err := st.CompleteLease(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", result, now.Add(2*time.Minute)); !errors.Is(err, ErrClarificationPending) {
 		t.Fatalf("CompleteLease() error = %v, want %v", err, ErrClarificationPending)
 	}
 
@@ -81,7 +81,7 @@ func TestClarificationBlocksCompletionUntilResponse(t *testing.T) {
 		t.Fatalf("AppendClarificationResponse() error = %v", err)
 	}
 
-	completed, err := st.CompleteLease(t.Context(), lease.LeaseID, "worker.smokevm", result, now.Add(4*time.Minute))
+	completed, err := st.CompleteLease(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", result, now.Add(4*time.Minute))
 	if err != nil {
 		t.Fatalf("CompleteLease() after clarification error = %v", err)
 	}
@@ -107,7 +107,7 @@ func TestClarificationResponseRejectsExpiredAndStaleReplies(t *testing.T) {
 
 	now := request.SentAt.Add(1 * time.Minute)
 	accepted := sampleAcceptedEnvelope(request, "worker.smokevm", "msg_accepted", "idem_accepted", now)
-	lease, err := st.ClaimTask(t.Context(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, now)
+	lease, err := st.ClaimTask(t.Context(), LocalCaller(), "worker.smokevm", request.MessageID, accepted, 5*time.Minute, now)
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
@@ -132,7 +132,7 @@ func TestClarificationResponseRejectsExpiredAndStaleReplies(t *testing.T) {
 			Nonce:  "nonce_clarify",
 		},
 	}
-	if err := st.AppendClarificationRequest(t.Context(), lease.LeaseID, "worker.smokevm", clarification, clarification.SentAt); err != nil {
+	if err := st.AppendClarificationRequest(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", clarification, clarification.SentAt); err != nil {
 		t.Fatalf("AppendClarificationRequest() error = %v", err)
 	}
 

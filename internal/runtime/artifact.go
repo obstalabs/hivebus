@@ -38,7 +38,8 @@ type getArtifactResponse struct {
 }
 
 // WO-24: stores the body and records it as thread evidence
-func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	if s.artifacts == nil {
 		writeError(w, http.StatusInternalServerError, errors.New("artifact store is not configured"))
 		return
@@ -87,7 +88,7 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request) {
 		Redacted:    request.Redacted,
 	}
 
-	err = s.store.AppendArtifact(r.Context(), threadID, artifact, currentTime().UTC().Format(time.RFC3339Nano))
+	err = s.store.AppendArtifact(r.Context(), caller, threadID, artifact, currentTime().UTC().Format(time.RFC3339Nano))
 	switch {
 	case errors.Is(err, store.ErrThreadNotFound):
 		writeError(w, http.StatusNotFound, err)
@@ -108,7 +109,8 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request) {
 }
 
 // WO-24: serves a recorded artifact back
-func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, _ store.Caller) {
 	if s.artifacts == nil {
 		writeError(w, http.StatusInternalServerError, errors.New("artifact store is not configured"))
 		return

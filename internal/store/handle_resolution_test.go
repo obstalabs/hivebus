@@ -21,7 +21,7 @@ func handlePayload(sessionID, participantID, handle, repository string, leaseUnt
 func registerHandleSession(t *testing.T, st *Store, sessionID, participantID, handle, repository string, leaseUntil, at time.Time) {
 	t.Helper()
 	if _, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		handlePayload(sessionID, participantID, handle, repository, leaseUntil),
 		model.MessageTypeAgentSessionRegistered,
 		at,
@@ -72,7 +72,7 @@ func TestRegisterAgentSessionHeartbeatPreservesHandleAndRepository(t *testing.T)
 
 	heartbeat := sampleAgentSessionPayload("sess_live", "participant-live", now.Add(30*time.Minute))
 	session, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		heartbeat,
 		model.MessageTypeAgentSessionHeartbeat,
 		now.Add(time.Minute),
@@ -96,7 +96,7 @@ func TestRegisterAgentSessionHeartbeatPreservesHandleAndRepository(t *testing.T)
 	replacement.Handle = "reviewer"
 	replacement.Repository = "hivebus"
 	session, err = st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		replacement,
 		model.MessageTypeAgentSessionHeartbeat,
 		now.Add(3*time.Minute),

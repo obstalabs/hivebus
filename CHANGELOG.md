@@ -19,6 +19,8 @@
 
 ### Changed
 
+- Worker routes are registered through one router that applies authentication itself;
+  no change in behaviour (hivebus/WO-413)
 - Name the work order behind each declaration of the embed, conformance, boardroom,
   handle-resolution, version-output, live ask and serve code, leading each
   declaration;

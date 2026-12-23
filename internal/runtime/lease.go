@@ -34,7 +34,8 @@ type leaseResponse struct {
 }
 
 // WO-23: keeps a long task from being reassigned
-func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request leaseRenewRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -47,7 +48,7 @@ func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lease, err := s.store.RenewLease(
-		r.Context(),
+		r.Context(), caller,
 		r.PathValue("leaseID"),
 		request.WorkerID,
 		leaseDuration,
@@ -73,7 +74,8 @@ func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request) {
 }
 
 // WO-23: records the result and ends the lease
-func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request leaseCompleteRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -81,7 +83,7 @@ func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lease, err := s.store.CompleteLease(
-		r.Context(),
+		r.Context(), caller,
 		r.PathValue("leaseID"),
 		request.WorkerID,
 		request.ResultEnvelope,
@@ -108,7 +110,8 @@ func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request) {
 }
 
 // WO-25@v3: streams progress from the lease holder
-func (s *server) handleLeasePartial(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleLeasePartial(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request leasePartialRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -116,7 +119,7 @@ func (s *server) handleLeasePartial(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err := s.store.AppendLeaseResultPart(
-		r.Context(),
+		r.Context(), caller,
 		r.PathValue("leaseID"),
 		request.WorkerID,
 		request.ResultEnvelope,

@@ -101,12 +101,17 @@ type PollResult struct {
 }
 
 // WO-23: workers ask for work outbound, so they need no open port
+// WO-413: refuses a call that names no caller.
 func (s *Store) PollTask(
 	ctx context.Context,
+	caller Caller,
 	workerID string,
 	capabilities []string,
 	now time.Time,
 ) (PollResult, error) {
+	if err := caller.require(); err != nil {
+		return PollResult{}, err
+	}
 	if strings.TrimSpace(workerID) == "" {
 		return PollResult{}, errors.New("worker_id is required")
 	}
@@ -165,14 +170,19 @@ func (s *Store) PollTask(
 }
 
 // WO-23: an unclaimed task is taken exactly once
+// WO-413: refuses a call that names no caller.
 func (s *Store) ClaimTask(
 	ctx context.Context,
+	caller Caller,
 	workerID string,
 	taskMessageID string,
 	accepted model.Envelope,
 	leaseDuration time.Duration,
 	now time.Time,
 ) (Lease, error) {
+	if err := caller.require(); err != nil {
+		return Lease{}, err
+	}
 	if strings.TrimSpace(workerID) == "" {
 		return Lease{}, errors.New("worker_id is required")
 	}
@@ -264,13 +274,18 @@ func (s *Store) ClaimTask(
 }
 
 // WO-23: only the holder extends an unexpired lease
+// WO-413: refuses a call that names no caller.
 func (s *Store) RenewLease(
 	ctx context.Context,
+	caller Caller,
 	leaseID string,
 	workerID string,
 	leaseDuration time.Duration,
 	now time.Time,
 ) (Lease, error) {
+	if err := caller.require(); err != nil {
+		return Lease{}, err
+	}
 	if strings.TrimSpace(leaseID) == "" {
 		return Lease{}, errors.New("lease_id is required")
 	}
@@ -346,13 +361,18 @@ func (s *Store) RenewLease(
 }
 
 // WO-23: completion closes the claim once and records the final result
+// WO-413: refuses a call that names no caller.
 func (s *Store) CompleteLease(
 	ctx context.Context,
+	caller Caller,
 	leaseID string,
 	workerID string,
 	result model.Envelope,
 	now time.Time,
 ) (Lease, error) {
+	if err := caller.require(); err != nil {
+		return Lease{}, err
+	}
 	if strings.TrimSpace(leaseID) == "" {
 		return Lease{}, errors.New("lease_id is required")
 	}
@@ -465,13 +485,18 @@ func (s *Store) CompleteLease(
 }
 
 // WO-25@v3: a lease holder streams ordered partial output
+// WO-413: refuses a call that names no caller.
 func (s *Store) AppendLeaseResultPart(
 	ctx context.Context,
+	caller Caller,
 	leaseID string,
 	workerID string,
 	result model.Envelope,
 	now time.Time,
 ) error {
+	if err := caller.require(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(leaseID) == "" {
 		return errors.New("lease_id is required")
 	}

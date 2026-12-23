@@ -26,7 +26,7 @@ func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 	}
 
 	now := request.SentAt.Add(1 * time.Minute)
-	poll, err := st.PollTask(t.Context(), "worker.smokevm", []string{}, now)
+	poll, err := st.PollTask(t.Context(), LocalCaller(), "worker.smokevm", []string{}, now)
 	if err != nil {
 		t.Fatalf("PollTask() error = %v", err)
 	}
@@ -39,7 +39,7 @@ func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 
 	accepted := sampleAcceptedEnvelope(request, "worker.smokevm", "msg_accepted", "idem_accepted", now)
 	lease, err := st.ClaimTask(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		"worker.smokevm",
 		request.MessageID,
 		accepted,
@@ -50,7 +50,7 @@ func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
 
-	busyPoll, err := st.PollTask(t.Context(), "worker.smokevm", nil, now.Add(30*time.Second))
+	busyPoll, err := st.PollTask(t.Context(), LocalCaller(), "worker.smokevm", nil, now.Add(30*time.Second))
 	if err != nil {
 		t.Fatalf("PollTask(busy) error = %v", err)
 	}
@@ -58,7 +58,7 @@ func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 		t.Fatalf("expected busy, got %q", busyPoll.Status)
 	}
 
-	renewed, err := st.RenewLease(t.Context(), lease.LeaseID, "worker.smokevm", 3*time.Minute, now.Add(1*time.Minute))
+	renewed, err := st.RenewLease(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", 3*time.Minute, now.Add(1*time.Minute))
 	if err != nil {
 		t.Fatalf("RenewLease() error = %v", err)
 	}
@@ -67,7 +67,7 @@ func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 	}
 
 	result := sampleResultEnvelope(request, "worker.smokevm", "msg_result", "idem_result", now.Add(2*time.Minute))
-	completed, err := st.CompleteLease(t.Context(), lease.LeaseID, "worker.smokevm", result, now.Add(2*time.Minute))
+	completed, err := st.CompleteLease(t.Context(), LocalCaller(), lease.LeaseID, "worker.smokevm", result, now.Add(2*time.Minute))
 	if err != nil {
 		t.Fatalf("CompleteLease() error = %v", err)
 	}
@@ -75,7 +75,7 @@ func TestPollClaimRenewCompleteLifecycle(t *testing.T) {
 		t.Fatalf("expected completed lease, got %q", completed.Status)
 	}
 
-	idlePoll, err := st.PollTask(t.Context(), "worker.smokevm", nil, now.Add(3*time.Minute))
+	idlePoll, err := st.PollTask(t.Context(), LocalCaller(), "worker.smokevm", nil, now.Add(3*time.Minute))
 	if err != nil {
 		t.Fatalf("PollTask(idle) error = %v", err)
 	}
@@ -109,13 +109,13 @@ func TestLeaseExpiryReturnsTaskToQueueDeterministically(t *testing.T) {
 
 	now := request.SentAt.Add(1 * time.Minute)
 	accepted := sampleAcceptedEnvelope(request, "worker.one", "msg_accepted_1", "idem_accepted_1", now)
-	lease, err := st.ClaimTask(t.Context(), "worker.one", request.MessageID, accepted, 1*time.Minute, now)
+	lease, err := st.ClaimTask(t.Context(), LocalCaller(), "worker.one", request.MessageID, accepted, 1*time.Minute, now)
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
 
 	poll, err := st.PollTask(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		"worker.two",
 		[]string{"incident.diagnose"},
 		lease.LeasedUntil.Add(1*time.Second),
@@ -159,13 +159,13 @@ func TestRenewExpiredLeaseAndDuplicateCompletionAreRejected(t *testing.T) {
 
 	now := request.SentAt.Add(1 * time.Minute)
 	accepted := sampleAcceptedEnvelope(request, "worker.smokevm", "msg_accepted", "idem_accepted", now)
-	lease, err := st.ClaimTask(t.Context(), "worker.smokevm", request.MessageID, accepted, 1*time.Minute, now)
+	lease, err := st.ClaimTask(t.Context(), LocalCaller(), "worker.smokevm", request.MessageID, accepted, 1*time.Minute, now)
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
 
 	if _, err := st.RenewLease(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		lease.LeaseID,
 		"worker.smokevm",
 		1*time.Minute,
@@ -182,7 +182,7 @@ func TestRenewExpiredLeaseAndDuplicateCompletionAreRejected(t *testing.T) {
 		lease.LeasedUntil.Add(2*time.Second),
 	)
 	reclaimedLease, err := st.ClaimTask(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		"worker.other",
 		request.MessageID,
 		reclaimedAccepted,
@@ -201,7 +201,7 @@ func TestRenewExpiredLeaseAndDuplicateCompletionAreRejected(t *testing.T) {
 		reclaimedLease.ClaimedAt.Add(10*time.Second),
 	)
 	if _, err := st.CompleteLease(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		reclaimedLease.LeaseID,
 		"worker.other",
 		result,
@@ -211,7 +211,7 @@ func TestRenewExpiredLeaseAndDuplicateCompletionAreRejected(t *testing.T) {
 	}
 
 	if _, err := st.CompleteLease(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		reclaimedLease.LeaseID,
 		"worker.other",
 		result,
@@ -256,7 +256,7 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 			request.SentAt.Add(time.Minute),
 		)
 		lease, err := st.ClaimTask(
-			t.Context(),
+			t.Context(), LocalCaller(),
 			"worker.smokevm",
 			request.MessageID,
 			accepted,
@@ -276,7 +276,7 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 			"go-testing",
 		)
 		if _, err := st.CompleteLease(
-			t.Context(),
+			t.Context(), LocalCaller(),
 			lease.LeaseID,
 			"worker.smokevm",
 			result,
@@ -316,7 +316,7 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 		t.Fatalf("AppendEnvelope(capability task) error = %v", err)
 	}
 
-	beforeApproval, err := st.PollTask(t.Context(), "worker.smokevm", nil, capabilityTask.SentAt.Add(time.Minute))
+	beforeApproval, err := st.PollTask(t.Context(), LocalCaller(), "worker.smokevm", nil, capabilityTask.SentAt.Add(time.Minute))
 	if err != nil {
 		t.Fatalf("PollTask(before approval) error = %v", err)
 	}
@@ -338,7 +338,7 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 		t.Fatalf("expected trusted approved capability, got %#v", approved)
 	}
 
-	afterApproval, err := st.PollTask(t.Context(), "worker.smokevm", nil, capabilityTask.SentAt.Add(2*time.Minute))
+	afterApproval, err := st.PollTask(t.Context(), LocalCaller(), "worker.smokevm", nil, capabilityTask.SentAt.Add(2*time.Minute))
 	if err != nil {
 		t.Fatalf("PollTask(after approval) error = %v", err)
 	}
@@ -371,7 +371,7 @@ func TestCapabilityDiscoveryDecayRemovesTrustedCapabilityFromPolling(t *testing.
 
 	accepted := sampleAcceptedEnvelope(request, "worker.smokevm", "msg_accepted_decay", "idem_accepted_decay", request.SentAt.Add(time.Minute))
 	lease, err := st.ClaimTask(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		"worker.smokevm",
 		request.MessageID,
 		accepted,
@@ -391,7 +391,7 @@ func TestCapabilityDiscoveryDecayRemovesTrustedCapabilityFromPolling(t *testing.
 		"go-testing",
 	)
 	if _, err := st.CompleteLease(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		lease.LeaseID,
 		"worker.smokevm",
 		result,
@@ -442,7 +442,7 @@ func TestCapabilityDiscoveryDecayRemovesTrustedCapabilityFromPolling(t *testing.
 	}
 
 	poll, err := st.PollTask(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		"worker.smokevm",
 		nil,
 		capabilityTask.SentAt.Add(time.Minute),

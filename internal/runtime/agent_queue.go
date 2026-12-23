@@ -65,7 +65,8 @@ type deliverAgentMessageResponse struct {
 }
 
 // WO-20: registers an agent session
-func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var payload model.AgentSessionPayload
 	if err := decodeJSON(r.Body, &payload); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -73,7 +74,7 @@ func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Reque
 	}
 
 	session, err := s.store.RegisterAgentSession(
-		r.Context(),
+		r.Context(), caller,
 		payload,
 		model.MessageTypeAgentSessionRegistered,
 		s.currentTime(),
@@ -92,7 +93,8 @@ func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Reque
 }
 
 // WO-20: a heartbeat keeps the session online
-func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var payload model.AgentSessionPayload
 	if err := decodeJSON(r.Body, &payload); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -100,7 +102,7 @@ func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Requ
 	}
 
 	session, err := s.store.RegisterAgentSession(
-		r.Context(),
+		r.Context(), caller,
 		payload,
 		model.MessageTypeAgentSessionHeartbeat,
 		s.currentTime(),
@@ -253,10 +255,11 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 // WO-20: shows waiting messages without consuming them
-func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	sessionID := strings.TrimSpace(r.PathValue("sessionID"))
 	limit := 0
-	session, messages, err := s.store.PeekAgentInbox(r.Context(), sessionID, s.currentTime(), limit)
+	session, messages, err := s.store.PeekAgentInbox(r.Context(), caller, sessionID, s.currentTime(), limit)
 	switch {
 	case errors.Is(err, store.ErrAgentSessionNotFound):
 		writeError(w, http.StatusNotFound, err)
@@ -274,7 +277,8 @@ func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 }
 
 // WO-20: the recipient acknowledges one message
-func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request deliverAgentMessageRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -282,7 +286,7 @@ func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Reques
 	}
 
 	record, err := s.store.DeliverAgentMessage(
-		r.Context(),
+		r.Context(), caller,
 		r.PathValue("messageID"),
 		request.SessionID,
 		s.currentTime(),

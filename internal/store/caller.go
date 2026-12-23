@@ -1,0 +1,55 @@
+package store
+
+import "errors"
+
+// WO-413: a store call a worker route can reach says who is making it.
+var ErrNoCaller = errors.New("store call names no caller")
+
+// WO-413: the kinds of caller; the zero value is none of them.
+type callerKind int
+
+// WO-413: a caller is a worker, the operator, or local use with auth disabled.
+const (
+	// WO-413: the zero value, refused.
+	callerNone callerKind = iota
+	// WO-413: a worker token.
+	callerWorker
+	// WO-413: an operator token.
+	callerOperator
+	// WO-413: in-process use or auth disabled.
+	callerLocal
+)
+
+// Caller is the identity a store call is made for.
+// WO-413: fields are private so that only the constructors below make a usable one.
+type Caller struct {
+	// WO-413: none, worker, operator or local.
+	kind callerKind
+	// WO-413: the worker token's ID.
+	id string
+}
+
+// WorkerCaller is a worker token; id is the token's ID.
+// WO-413: an empty ID names nobody, so it yields the refused zero value.
+func WorkerCaller(id string) Caller {
+	if id == "" {
+		return Caller{}
+	}
+	return Caller{kind: callerWorker, id: id}
+}
+
+// OperatorCaller is an operator token.
+// WO-413: operators may use every route.
+func OperatorCaller() Caller { return Caller{kind: callerOperator} }
+
+// LocalCaller is in-process use, or a server with auth disabled.
+// WO-413: there is no identity to check, and that is stated rather than implied.
+func LocalCaller() Caller { return Caller{kind: callerLocal} }
+
+// WO-413: refuses the zero value, so a forgotten caller fails closed.
+func (c Caller) require() error {
+	if c.kind == callerNone {
+		return ErrNoCaller
+	}
+	return nil
+}

@@ -167,12 +167,12 @@ func TestWatchThreadResumesAfterLastEventID(t *testing.T) {
 			Nonce:  "nonce_partial",
 		},
 	}
-	if err := st.AppendLeaseResultPart(t.Context(), claimResp.Lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
+	if err := st.AppendLeaseResultPart(t.Context(), store.LocalCaller(), claimResp.Lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
 		t.Fatalf("AppendLeaseResultPart() error = %v", err)
 	}
 
 	final := sampleResultEnvelope(task, "worker.smokevm", "msg_final", "idem_final", task.SentAt.Add(3*time.Minute))
-	if _, err := st.CompleteLease(t.Context(), claimResp.Lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
+	if _, err := st.CompleteLease(t.Context(), store.LocalCaller(), claimResp.Lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
 		t.Fatalf("CompleteLease() error = %v", err)
 	}
 
@@ -303,7 +303,7 @@ func newClosedWatchThreadWithAuth(t *testing.T) (http.Handler, string, string) {
 	}
 
 	final := sampleResultEnvelope(task, "worker.smokevm", "msg_final", "idem_final", task.SentAt.Add(2*time.Minute))
-	if _, err := st.CompleteLease(t.Context(), claimResp.Lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
+	if _, err := st.CompleteLease(t.Context(), store.LocalCaller(), claimResp.Lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
 		t.Fatalf("CompleteLease() error = %v", err)
 	}
 
@@ -865,7 +865,7 @@ func TestWatchThreadMultiPageReplayOver128AndOrderedPartialsNoDuplicateOnResume(
 	mustAppendMessage(t, handler, thread.ThreadID, task, http.StatusAccepted)
 
 	accepted := sampleAcceptedEnvelope(task, "worker.smokevm", "msg_accept", "idem_accept", task.SentAt.Add(1*time.Second))
-	lease, err := st.ClaimTask(t.Context(), "worker.smokevm", task.MessageID, accepted, 5*time.Minute, accepted.SentAt)
+	lease, err := st.ClaimTask(t.Context(), store.LocalCaller(), "worker.smokevm", task.MessageID, accepted, 5*time.Minute, accepted.SentAt)
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
@@ -891,7 +891,7 @@ func TestWatchThreadMultiPageReplayOver128AndOrderedPartialsNoDuplicateOnResume(
 				Nonce:  "nonce_partial_" + idx,
 			},
 		}
-		if err := st.AppendLeaseResultPart(t.Context(), lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
+		if err := st.AppendLeaseResultPart(t.Context(), store.LocalCaller(), lease.LeaseID, "worker.smokevm", partial, partial.SentAt); err != nil {
 			t.Fatalf("AppendLeaseResultPart(%d) error = %v", i, err)
 		}
 	}
@@ -903,7 +903,7 @@ func TestWatchThreadMultiPageReplayOver128AndOrderedPartialsNoDuplicateOnResume(
 		"idem_final",
 		accepted.SentAt.Add(time.Duration(partialCount+1)*time.Second),
 	)
-	if _, err := st.CompleteLease(t.Context(), lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
+	if _, err := st.CompleteLease(t.Context(), store.LocalCaller(), lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
 		t.Fatalf("CompleteLease() error = %v", err)
 	}
 

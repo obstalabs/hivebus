@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
@@ -43,12 +42,6 @@ type KeyStore struct {
 	keys      map[string]*TokenEntry
 	publicKey ed25519.PublicKey
 }
-
-// WO-27: private key type for request context values
-type authContextKey string
-
-// WO-27: handlers can see which credential made the request
-const tokenEntryContextKey authContextKey = "hivebus_token_entry"
 
 // WO-17: subject, role and expiry carried inside a signed key
 type SignedTokenClaims struct {
@@ -133,27 +126,6 @@ func (ks *KeyStore) LookupAt(rawToken string, now time.Time) *TokenEntry {
 	return ks.keys[HashToken(rawToken)]
 }
 
-// WO-27: requires a role for an endpoint when auth is on
-func withAuth(ks *KeyStore, required Role, next http.HandlerFunc) http.HandlerFunc {
-	if ks == nil {
-		return next
-	}
-
-	return func(w http.ResponseWriter, r *http.Request) {
-		entry, ok := authenticateRequest(ks, w, r)
-		if !ok {
-			return
-		}
-		if !entry.allows(required) {
-			writeError(w, http.StatusForbidden, fmt.Errorf("role %q cannot access this endpoint", entry.Role))
-			return
-		}
-
-		ctx := context.WithValue(r.Context(), tokenEntryContextKey, entry)
-		next(w, r.WithContext(ctx))
-	}
-}
-
 // WO-27: a bearer token is required when auth is on
 func authenticateRequest(ks *KeyStore, w http.ResponseWriter, r *http.Request) (*TokenEntry, bool) {
 	if ks == nil {
@@ -172,18 +144,6 @@ func authenticateRequest(ks *KeyStore, w http.ResponseWriter, r *http.Request) (
 	}
 
 	return entry, true
-}
-
-// WO-27: worker endpoints and operator endpoints admit different roles
-func (entry *TokenEntry) allows(required Role) bool {
-	switch required {
-	case RoleWorker:
-		return entry.Role == RoleWorker || entry.Role == RoleOperator
-	case RoleOperator:
-		return entry.Role == RoleOperator
-	default:
-		return false
-	}
 }
 
 // WO-17: checks the signature before trusting any claim

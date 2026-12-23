@@ -57,39 +57,31 @@ func NewHandlerWithOptions(
 		syncHooks:  options.SyncHooks,
 		now:        now,
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", srv.handleHealthz)
-	mux.HandleFunc("POST /v0/agents/sessions/register", withAuth(keys, RoleWorker, srv.handleRegisterAgentSession))
-	mux.HandleFunc("POST /v0/agents/sessions/heartbeat", withAuth(keys, RoleWorker, srv.handleHeartbeatAgentSession))
-	mux.HandleFunc("GET /v0/agents/sessions/{sessionID}/inbox", withAuth(keys, RoleWorker, srv.handlePeekAgentInbox))
-	mux.HandleFunc("POST /v0/channels", withAuth(keys, RoleOperator, srv.handleUpsertChannel))
-	mux.HandleFunc("GET /v0/channels/{channelID}", withAuth(keys, RoleOperator, srv.handleGetChannel))
-	mux.HandleFunc("POST /v0/agents/messages/send", withAuth(keys, RoleOperator, srv.handleSendAgentMessage))
-	mux.HandleFunc("GET /v0/agents/messages/{messageID}", withAuth(keys, RoleOperator, srv.handleGetAgentMessage))
-	mux.HandleFunc("POST /v0/agents/messages/{messageID}/deliver", withAuth(keys, RoleWorker, srv.handleDeliverAgentMessage))
-	mux.HandleFunc("POST /v0/intake/nullbot", withAuth(keys, RoleOperator, srv.handleNullbotIntake))
-	mux.HandleFunc("POST /v0/dispatch", withAuth(keys, RoleOperator, srv.handleDispatch))
-	mux.HandleFunc("GET /v0/dispatch/{threadID}/resume", withAuth(keys, RoleOperator, srv.handleDispatchResume))
-	mux.HandleFunc("GET /v0/artifacts/{sha256}", withAuth(keys, RoleWorker, srv.handleGetArtifact))
-	mux.HandleFunc("POST /v0/threads", withAuth(keys, RoleOperator, srv.handleCreateThread))
-	mux.HandleFunc("GET /v0/threads/{threadID}", withAuth(keys, RoleOperator, srv.handleGetThread))
-	mux.HandleFunc("GET /v0/threads/{threadID}/recovery", withAuth(keys, RoleOperator, srv.handleThreadRecovery))
-	mux.HandleFunc("POST /v0/threads/{threadID}/promote", withAuth(keys, RoleOperator, srv.handlePromoteThread))
-	mux.HandleFunc("POST /v0/threads/{threadID}/clarifications/response", withAuth(keys, RoleOperator, srv.handleClarificationResponse))
+	// WO-413: the router owns the mux and guards what is registered on it.
+	api := newRouter(keys)
+	api.Health(srv.handleHealthz)
+	api.Operator("POST /v0/channels", srv.handleUpsertChannel)
+	api.Operator("GET /v0/channels/{channelID}", srv.handleGetChannel)
+	api.Operator("POST /v0/agents/messages/send", srv.handleSendAgentMessage)
+	api.Operator("GET /v0/agents/messages/{messageID}", srv.handleGetAgentMessage)
+	api.Operator("POST /v0/intake/nullbot", srv.handleNullbotIntake)
+	api.Operator("POST /v0/dispatch", srv.handleDispatch)
+	api.Operator("GET /v0/dispatch/{threadID}/resume", srv.handleDispatchResume)
+	api.Operator("POST /v0/threads", srv.handleCreateThread)
+	api.Operator("GET /v0/threads/{threadID}", srv.handleGetThread)
+	api.Operator("GET /v0/threads/{threadID}/recovery", srv.handleThreadRecovery)
+	api.Operator("POST /v0/threads/{threadID}/promote", srv.handlePromoteThread)
+	api.Operator("POST /v0/threads/{threadID}/clarifications/response", srv.handleClarificationResponse)
 	// WO-206@v2: watch streams the same thread the GET above returns, so it needs the same operator role.
-	mux.HandleFunc("GET /v0/threads/{threadID}/watch", withAuth(keys, RoleOperator, srv.handleWatchThread))
-	mux.HandleFunc("POST /v0/threads/{threadID}/artifacts", withAuth(keys, RoleWorker, srv.handlePutArtifact))
-	mux.HandleFunc("POST /v0/threads/{threadID}/messages", withAuth(keys, RoleOperator, srv.handleAppendEnvelope))
-	mux.HandleFunc("GET /v0/workers/{workerID}/capabilities", withAuth(keys, RoleOperator, srv.handleListWorkerCapabilities))
-	mux.HandleFunc("POST /v0/workers/{workerID}/capabilities/{capabilityID}/approve", withAuth(keys, RoleOperator, srv.handleApproveWorkerCapability))
-	mux.HandleFunc("POST /v0/workers/poll", withAuth(keys, RoleWorker, srv.handleWorkerPoll))
-	mux.HandleFunc("POST /v0/workers/claim", withAuth(keys, RoleWorker, srv.handleWorkerClaim))
-	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/clarifications/request", withAuth(keys, RoleWorker, srv.handleClarificationRequest))
-	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/renew", withAuth(keys, RoleWorker, srv.handleLeaseRenew))
-	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/partial", withAuth(keys, RoleWorker, srv.handleLeasePartial))
-	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/complete", withAuth(keys, RoleWorker, srv.handleLeaseComplete))
+	api.Operator("GET /v0/threads/{threadID}/watch", srv.handleWatchThread)
+	api.Operator("POST /v0/threads/{threadID}/messages", srv.handleAppendEnvelope)
+	api.Operator("GET /v0/workers/{workerID}/capabilities", srv.handleListWorkerCapabilities)
+	api.Operator("POST /v0/workers/{workerID}/capabilities/{capabilityID}/approve", srv.handleApproveWorkerCapability)
 
-	return mux
+	// WO-413: every worker route comes from the one table.
+	api.Worker(srv.workerRoutes())
+
+	return api
 }
 
 // WO-22: health reflects whether the store answers

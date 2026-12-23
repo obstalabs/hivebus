@@ -19,13 +19,18 @@ var (
 )
 
 // WO-26: a worker pauses its task with one pending question
+// WO-413: refuses a call that names no caller.
 func (s *Store) AppendClarificationRequest(
 	ctx context.Context,
+	caller Caller,
 	leaseID string,
 	workerID string,
 	request model.Envelope,
 	now time.Time,
 ) error {
+	if err := caller.require(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(leaseID) == "" {
 		return errors.New("lease_id is required")
 	}

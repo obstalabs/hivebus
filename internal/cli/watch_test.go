@@ -448,7 +448,7 @@ func TestWatchCommandStreamsCommittedTransitionAndResumeCursors(t *testing.T) {
 		Trace:          model.Trace{CorrelationID: "corr_watch"},
 		Security:       model.Security{Scheme: "ed25519", Nonce: "nonce_watch_accept"},
 	}
-	lease, err := st.ClaimTask(t.Context(), "worker.smokevm", task.MessageID, accepted, 5*time.Minute, accepted.SentAt)
+	lease, err := st.ClaimTask(t.Context(), store.LocalCaller(), "worker.smokevm", task.MessageID, accepted, 5*time.Minute, accepted.SentAt)
 	if err != nil {
 		t.Fatalf("ClaimTask() error = %v", err)
 	}
@@ -465,7 +465,7 @@ func TestWatchCommandStreamsCommittedTransitionAndResumeCursors(t *testing.T) {
 		Trace:          model.Trace{CorrelationID: "corr_watch"},
 		Security:       model.Security{Scheme: "ed25519", Nonce: "nonce_watch_final"},
 	}
-	if _, err := st.CompleteLease(t.Context(), lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
+	if _, err := st.CompleteLease(t.Context(), store.LocalCaller(), lease.LeaseID, "worker.smokevm", final, final.SentAt); err != nil {
 		t.Fatalf("CompleteLease() error = %v", err)
 	}
 

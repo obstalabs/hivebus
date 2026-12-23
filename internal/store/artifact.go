@@ -17,7 +17,11 @@ const eventKindArtifactRecorded = "artifact.recorded"
 var ErrDuplicateArtifactID = errors.New("artifact already exists in thread")
 
 // WO-24: ties stored artifact metadata to its thread for replay
-func (s *Store) AppendArtifact(ctx context.Context, threadID string, artifact model.Artifact, at string) error {
+// WO-413: refuses a call that names no caller.
+func (s *Store) AppendArtifact(ctx context.Context, caller Caller, threadID string, artifact model.Artifact, at string) error {
+	if err := caller.require(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(threadID) == "" {
 		return errors.New("thread_id is required")
 	}

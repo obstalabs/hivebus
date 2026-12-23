@@ -40,14 +40,15 @@ type workerClaimResponse struct {
 }
 
 // WO-23: workers fetch work without accepting connections
-func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request workerPollRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 
-	result, err := s.store.PollTask(r.Context(), request.WorkerID, request.Capabilities, currentTime())
+	result, err := s.store.PollTask(r.Context(), caller, request.WorkerID, request.Capabilities, currentTime())
 	switch {
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
@@ -63,7 +64,8 @@ func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request) {
 }
 
 // WO-23: accepts a task and opens a lease
-func (s *server) handleWorkerClaim(w http.ResponseWriter, r *http.Request) {
+// WO-413: the route table supplies the caller.
+func (s *server) handleWorkerClaim(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request workerClaimRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
 		writeError(w, http.StatusBadRequest, err)
@@ -76,7 +78,7 @@ func (s *server) handleWorkerClaim(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lease, err := s.store.ClaimTask(
-		r.Context(),
+		r.Context(), caller,
 		request.WorkerID,
 		request.TaskMessageID,
 		request.AcceptedEnvelope,

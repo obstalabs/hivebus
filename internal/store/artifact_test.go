@@ -50,7 +50,7 @@ func TestAppendArtifactPersistsEvidenceInThreadReplay(t *testing.T) {
 		SizeBytes:   9,
 		ContentType: "text/plain",
 	}
-	if err := st.AppendArtifact(t.Context(), thread.ThreadID, artifact, formatTime(thread.CreatedAt.Add(time.Minute))); err != nil {
+	if err := st.AppendArtifact(t.Context(), LocalCaller(), thread.ThreadID, artifact, formatTime(thread.CreatedAt.Add(time.Minute))); err != nil {
 		t.Fatalf("AppendArtifact() error = %v", err)
 	}
 

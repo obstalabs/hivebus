@@ -19,7 +19,7 @@ func TestRegisterAgentSessionReplacesPreviousOnlineSession(t *testing.T) {
 	now := time.Date(2026, 4, 18, 1, 0, 0, 0, time.UTC)
 
 	first, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		sampleAgentSessionPayload("sess_nullbot_old", "agent.field.nullbot", now.Add(15*time.Minute)),
 		model.MessageTypeAgentSessionRegistered,
 		now,
@@ -32,7 +32,7 @@ func TestRegisterAgentSessionReplacesPreviousOnlineSession(t *testing.T) {
 	}
 
 	second, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		sampleAgentSessionPayload("sess_nullbot_new", "agent.field.nullbot", now.Add(30*time.Minute)),
 		model.MessageTypeAgentSessionRegistered,
 		now.Add(1*time.Minute),
@@ -47,11 +47,11 @@ func TestRegisterAgentSessionReplacesPreviousOnlineSession(t *testing.T) {
 		t.Fatalf("answer_public_key = %q, want sample key", second.AnswerPublicKey)
 	}
 
-	if _, _, err := st.PeekAgentInbox(t.Context(), "sess_nullbot_old", now.Add(2*time.Minute), 10); !errors.Is(err, ErrAgentSessionNotFound) {
+	if _, _, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_old", now.Add(2*time.Minute), 10); !errors.Is(err, ErrAgentSessionNotFound) {
 		t.Fatalf("PeekAgentInbox(old session) error = %v, want %v", err, ErrAgentSessionNotFound)
 	}
 
-	session, messages, err := st.PeekAgentInbox(t.Context(), "sess_nullbot_new", now.Add(2*time.Minute), 10)
+	session, messages, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_new", now.Add(2*time.Minute), 10)
 	if err != nil {
 		t.Fatalf("PeekAgentInbox(new session) error = %v", err)
 	}
@@ -73,7 +73,7 @@ func TestQueuePeekDeliverAgentMessageLifecycle(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 4, 18, 2, 0, 0, 0, time.UTC)
 	if _, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		sampleAgentSessionPayload("sess_nullbot_001", "agent.field.nullbot", now.Add(30*time.Minute)),
 		model.MessageTypeAgentSessionRegistered,
 		now,
@@ -102,7 +102,7 @@ func TestQueuePeekDeliverAgentMessageLifecycle(t *testing.T) {
 		t.Fatalf("expected single queued event, got %#v", record.Events)
 	}
 
-	session, inbox, err := st.PeekAgentInbox(t.Context(), "sess_nullbot_001", now.Add(2*time.Minute), 10)
+	session, inbox, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_001", now.Add(2*time.Minute), 10)
 	if err != nil {
 		t.Fatalf("PeekAgentInbox() error = %v", err)
 	}
@@ -120,7 +120,7 @@ func TestQueuePeekDeliverAgentMessageLifecycle(t *testing.T) {
 	}
 
 	delivered, err := st.DeliverAgentMessage(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		"msg_agent_001",
 		"sess_nullbot_001",
 		now.Add(3*time.Minute),
@@ -146,7 +146,7 @@ func TestQueueAgentMessageExpiresBeforeDelivery(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 4, 18, 3, 0, 0, 0, time.UTC)
 	if _, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		sampleAgentSessionPayload("sess_nullbot_001", "agent.field.nullbot", now.Add(30*time.Minute)),
 		model.MessageTypeAgentSessionRegistered,
 		now,
@@ -165,7 +165,7 @@ func TestQueueAgentMessageExpiresBeforeDelivery(t *testing.T) {
 		t.Fatalf("QueueAgentMessage() error = %v", err)
 	}
 
-	_, inbox, err := st.PeekAgentInbox(t.Context(), "sess_nullbot_001", now.Add(5*time.Minute), 10)
+	_, inbox, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_001", now.Add(5*time.Minute), 10)
 	if err != nil {
 		t.Fatalf("PeekAgentInbox() error = %v", err)
 	}
@@ -210,7 +210,7 @@ func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.
 	}
 
 	if _, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		sampleAgentSessionPayload("sess_nullbot_public", "agent.field.nullbot", now.Add(30*time.Minute)),
 		model.MessageTypeAgentSessionRegistered,
 		now,
@@ -230,7 +230,7 @@ func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.
 		t.Fatalf("QueueAgentMessage() error = %v", err)
 	}
 
-	_, publicInbox, err := st.PeekAgentInbox(t.Context(), "sess_nullbot_public", now.Add(2*time.Minute), 10)
+	_, publicInbox, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_public", now.Add(2*time.Minute), 10)
 	if err != nil {
 		t.Fatalf("PeekAgentInbox(public) error = %v", err)
 	}
@@ -241,7 +241,7 @@ func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.
 	securePayload := sampleAgentSessionPayload("sess_nullbot_secure", "agent.field.nullbot", now.Add(30*time.Minute))
 	securePayload.Roles = []string{"security"}
 	if _, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		securePayload,
 		model.MessageTypeAgentSessionRegistered,
 		now.Add(3*time.Minute),
@@ -249,7 +249,7 @@ func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.
 		t.Fatalf("RegisterAgentSession(secure) error = %v", err)
 	}
 
-	_, secureInbox, err := st.PeekAgentInbox(t.Context(), "sess_nullbot_secure", now.Add(4*time.Minute), 10)
+	_, secureInbox, err := st.PeekAgentInbox(t.Context(), LocalCaller(), "sess_nullbot_secure", now.Add(4*time.Minute), 10)
 	if err != nil {
 		t.Fatalf("PeekAgentInbox(secure) error = %v", err)
 	}
@@ -279,7 +279,7 @@ func TestDeliverAgentMessageHidesRestrictedChannelFromUnauthorizedSession(t *tes
 	}
 
 	if _, err := st.RegisterAgentSession(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		sampleAgentSessionPayload("sess_nullbot_public", "agent.field.nullbot", now.Add(30*time.Minute)),
 		model.MessageTypeAgentSessionRegistered,
 		now,
@@ -300,7 +300,7 @@ func TestDeliverAgentMessageHidesRestrictedChannelFromUnauthorizedSession(t *tes
 	}
 
 	_, err := st.DeliverAgentMessage(
-		t.Context(),
+		t.Context(), LocalCaller(),
 		"msg_agent_secret_deliver",
 		"sess_nullbot_public",
 		now.Add(2*time.Minute),

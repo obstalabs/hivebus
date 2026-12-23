@@ -305,12 +305,17 @@ func (s *Store) ensureAgentMessageResolutionColumns(ctx context.Context) error {
 }
 
 // WO-20: records a session or heartbeat and replaces the agent's previous online one
+// WO-413: refuses a call that names no caller.
 func (s *Store) RegisterAgentSession(
 	ctx context.Context,
+	caller Caller,
 	payload model.AgentSessionPayload,
 	eventType model.MessageType,
 	at time.Time,
 ) (AgentSession, error) {
+	if err := caller.require(); err != nil {
+		return AgentSession{}, err
+	}
 	if s == nil || s.db == nil {
 		return AgentSession{}, errors.New("store is not initialized")
 	}
@@ -728,12 +733,17 @@ func (s *Store) ResolveTargetHandle(
 }
 
 // WO-20: lists queued messages a session may see without acknowledging them
+// WO-413: refuses a call that names no caller.
 func (s *Store) PeekAgentInbox(
 	ctx context.Context,
+	caller Caller,
 	sessionID string,
 	now time.Time,
 	limit int,
 ) (AgentSession, []AgentMessageRecord, error) {
+	if err := caller.require(); err != nil {
+		return AgentSession{}, nil, err
+	}
 	if s == nil || s.db == nil {
 		return AgentSession{}, nil, errors.New("store is not initialized")
 	}
@@ -839,12 +849,17 @@ func (s *Store) PeekAgentInbox(
 }
 
 // WO-20: delivery is acknowledged explicitly, once, by an eligible session
+// WO-413: refuses a call that names no caller.
 func (s *Store) DeliverAgentMessage(
 	ctx context.Context,
+	caller Caller,
 	messageID string,
 	sessionID string,
 	now time.Time,
 ) (AgentMessageRecord, error) {
+	if err := caller.require(); err != nil {
+		return AgentMessageRecord{}, err
+	}
 	if s == nil || s.db == nil {
 		return AgentMessageRecord{}, errors.New("store is not initialized")
 	}
