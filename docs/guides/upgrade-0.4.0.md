@@ -29,7 +29,8 @@ The report also lists messages and tasks addressed to a name that 0.4.0 no longe
 A database that ran with `--auth-disabled` is reset the same way when it is first served with auth on.
 
 If the reset fails, the server does not start, the database is unchanged and the copy made for that start is
-removed. If saving the reset itself fails, the outcome is not certain, so the copy is kept and named.
+removed; the database is as it was, so the previous version runs on it as before. If saving the reset itself
+fails, the outcome is not certain, so the copy is kept and named.
 
 ## Going back
 
@@ -40,8 +41,10 @@ same directory, if you do not pass one):
 hivebus serve --db /path/to/hivebus.db.before-0.4.0 --tokens-file /path/to/old-tokens.json
 ```
 
-Keep your old token file for this. The copy holds everything the database held, so keep it as private, and
-delete it once you trust the upgrade; no later start removes it. A database that was upgraded, then written by
+Keep your old token file for this. The copy holds everything the database held. It is readable only by the
+account that ran the upgrade (mode `0600`), whatever the database's own mode was; if the previous version runs
+as another account, give the copy to that account first. Delete it once you trust the upgrade; no later start
+removes it. A database that was upgraded, then written by
 an older version, is not reset again.
 
 ## One token per agent

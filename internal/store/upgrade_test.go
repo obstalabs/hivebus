@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -123,8 +124,11 @@ func TestUpgradeFailureAtEachStepChangesNothing(t *testing.T) {
 			if !reached || !errors.Is(err, failed) || st != nil {
 				t.Fatalf("OpenForServing() = %v, %v (step reached: %v)", st, err, reached)
 			}
-			if !strings.Contains(err.Error(), "changed nothing") && !strings.Contains(err.Error(), "nothing was changed") {
+			if !strings.Contains(err.Error(), "changed nothing") {
 				t.Errorf("error does not say the database is unchanged: %v", err)
+			}
+			if !strings.Contains(err.Error(), "previous version") {
+				t.Errorf("error does not say how to go back: %v", err)
 			}
 			if got := dump(t, path); got != before {
 				t.Errorf("the database changed:\n%s", got)
@@ -193,6 +197,9 @@ func TestUpgradeKeepsTheCopyWhenTheCommitFails(t *testing.T) {
 	if !errors.Is(err, failed) || !strings.Contains(err.Error(), kept) ||
 		strings.Contains(err.Error(), "changed nothing") {
 		t.Fatalf("OpenForServing() error = %v, want it to name %s and not claim the database is unchanged", err, kept)
+	}
+	if !strings.Contains(err.Error(), "previous version with --db "+kept) {
+		t.Errorf("error does not say how to go back: %v", err)
 	}
 	if got := copiesOf(t, path); len(got) != 2 {
 		t.Errorf("copies = %v, want the older one and this start's", got)
@@ -382,7 +389,7 @@ func TestUpgradeWithoutRoomForACopy(t *testing.T) {
 	t.Cleanup(func() { upgradeFault = func(string) error { return nil } })
 
 	_, _, err := OpenForServing(context.Background(), path, false, time.Now(), io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "nothing was changed") || !errors.Is(err, fs.ErrPermission) {
+	if err == nil || !strings.Contains(err.Error(), "changed nothing") || !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("OpenForServing() error = %v", err)
 	}
 	if got := dump(t, path); got != before {
@@ -413,5 +420,25 @@ func TestOnlyOpenForServingOpensAServingStore(t *testing.T) {
 		if err != nil {
 			t.Fatalf("WalkDir(%s) error = %v", root, err)
 		}
+	}
+}
+
+// WO-437: the copy holds everything the database held, so it is private whatever the original is
+func TestUpgradeCopyIsPrivate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no permission bits")
+	}
+	path := loadOldDatabase(t)
+	if err := os.Chmod(path, 0o644); err != nil {
+		t.Fatalf("Chmod() error = %v", err)
+	}
+	st, report, err := OpenForServing(context.Background(), path, false, time.Now(), io.Discard)
+	if err != nil {
+		t.Fatalf("OpenForServing() error = %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	info, err := os.Stat(report.Copy)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("copy = %v, %v, want mode 0600", info, err)
 	}
 }

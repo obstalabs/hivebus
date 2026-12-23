@@ -198,7 +198,7 @@ func TestUpgradeTakesOldAuthorityAway(t *testing.T) {
 	}
 	info, err := os.Stat(copies[0])
 	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("copy mode = %v, %v, want the original's 0600", info.Mode(), err)
+		t.Errorf("copy mode = %v, %v, want 0600", info.Mode(), err)
 	}
 	kept, err := sql.Open("sqlite", copies[0])
 	if err != nil {

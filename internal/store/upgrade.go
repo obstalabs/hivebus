@@ -110,6 +110,10 @@ func OpenForServing(
 	}
 	st, err := Open(path)
 	if err != nil {
+		if report.Copy != "" {
+			err = fmt.Errorf("the upgrade was saved but the database did not open: %w; "+
+				"to go back, start the previous version with --db %s", err, report.Copy)
+		}
 		return nil, report, err
 	}
 	return st, report, nil
@@ -122,8 +126,7 @@ func upgrade(
 	if strings.TrimSpace(path) == "" {
 		return report, errors.New("path is required")
 	}
-	mode := fs.FileMode(0o600)
-	info, err := os.Stat(path)
+	_, err = os.Stat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -131,8 +134,6 @@ func upgrade(
 		}
 	case err != nil:
 		return report, fmt.Errorf("stat database: %w", err)
-	default:
-		mode = info.Mode().Perm()
 	}
 
 	// _txlock: a transaction takes the write lock as it begins, so two servers cannot both reset.
@@ -142,6 +143,14 @@ func upgrade(
 		return report, fmt.Errorf("open sqlite: %w", err)
 	}
 	defer func() { _ = db.Close() }()
+
+	// WO-437: every failure from here on says what it left and how to go back.
+	var copied string
+	defer func() {
+		if err != nil {
+			report, err = UpgradeReport{}, upgradeFailure(err, copied)
+		}
+	}()
 
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -153,19 +162,12 @@ func upgrade(
 	if err != nil {
 		return report, err
 	}
-	var copied string
 	if needed {
 		// on a second connection, which reads what is committed; nothing more can be while tx holds the lock
-		if copied, err = copyDatabase(ctx, db, path, mode); err != nil {
-			return report, fmt.Errorf(
-				"the upgrade needs a copy of the database first and could not write it, so nothing was changed: %w", err)
+		if copied, err = copyDatabase(ctx, db, path); err != nil {
+			return report, fmt.Errorf("the upgrade needs a copy of the database first and could not write it: %w", err)
 		}
 	}
-	defer func() {
-		if err != nil {
-			err = upgradeFailure(err, copied)
-		}
-	}()
 	if needed {
 		report.Copy = copied
 		if _, err := fmt.Fprintf(log, "hivebus is upgrading the database. A copy of it as it is now: %s\n",
@@ -180,28 +182,37 @@ func upgrade(
 	return report, nil
 }
 
+// WO-437
+const copyMode fs.FileMode = 0o600
+
 // errCommit marks a failure of the commit itself, after which the outcome is not certain.
 var errCommit = errors.New("commit upgrade")
+
+// how to go back when the database was not changed
+const unchangedGoBack = "the database is as it was: to go back, start the previous version on it as before"
 
 // WO-425: says what a failed upgrade left behind. Before the commit the database is untouched, so the copy
 // this start made is removed: a server restarted into the same failure would otherwise fill the disk with
 // copies. A copy from an earlier start is never touched.
+// WO-437: and how to go back to the previous version (design point 2).
 func upgradeFailure(cause error, copied string) error {
 	switch {
 	case errors.Is(cause, errCommit) && copied != "":
 		return fmt.Errorf("the upgrade may or may not have been committed: %w; "+
-			"a copy of the database as it was before is at %s", cause, copied)
+			"a copy of the database as it was before is at %s: to go back, start the previous version with --db %s",
+			cause, copied, copied)
 	case errors.Is(cause, errCommit):
-		return fmt.Errorf("the upgrade may or may not have been committed: %w", cause)
+		return fmt.Errorf("the upgrade may or may not have been committed: %w; "+
+			"nothing was to be reset: to go back, start the previous version on the database as before", cause)
 	case copied == "":
-		return fmt.Errorf("upgrade failed and changed nothing: %w", cause)
+		return fmt.Errorf("upgrade failed and changed nothing: %w; %s", cause, unchangedGoBack)
 	}
 	if err := os.Remove(copied); err != nil {
-		return fmt.Errorf("upgrade failed and changed nothing: %w; the copy made for this start is still at %s: %w",
-			cause, copied, err)
+		return fmt.Errorf("upgrade failed and changed nothing: %w; the copy made for this start is still at %s: %w; %s",
+			cause, copied, err, unchangedGoBack)
 	}
-	return fmt.Errorf("upgrade failed and changed nothing: %w; the copy made for this start, %s, was removed",
-		cause, copied)
+	return fmt.Errorf("upgrade failed and changed nothing: %w; the copy made for this start, %s, was removed; %s",
+		cause, copied, unchangedGoBack)
 }
 
 // WO-425: everything that changes the database, committed together or not at all.
@@ -291,15 +302,17 @@ func resetNeeded(ctx context.Context, q querier, authDisabled bool) (bool, error
 }
 
 // WO-425: SQLite's own copy, which includes what is still in the write-ahead log. An existing copy is never
-// overwritten: the file is created here, with the original's permissions, and only then filled.
-func copyDatabase(ctx context.Context, db *sql.DB, path string, mode fs.FileMode) (string, error) {
+// overwritten: the file is created here and only then filled.
+// WO-437: always readable by its owner alone: a new file takes its directory's group, which the original's
+// permissions say nothing about.
+func copyDatabase(ctx context.Context, db *sql.DB, path string) (string, error) {
 	var target string
 	for n := 1; ; n++ {
 		target = path + copySuffix
 		if n > 1 {
 			target = fmt.Sprintf("%s.%d", target, n)
 		}
-		file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, copyMode)
 		if errors.Is(err, fs.ErrExist) && n < maxCopies {
 			continue
 		}
@@ -307,7 +320,7 @@ func copyDatabase(ctx context.Context, db *sql.DB, path string, mode fs.FileMode
 			return "", fmt.Errorf("create %s: %w", target, err)
 		}
 		// past the umask
-		err = errors.Join(file.Chmod(mode), file.Close())
+		err = errors.Join(file.Chmod(copyMode), file.Close())
 		if err != nil {
 			_ = os.Remove(target)
 			return "", fmt.Errorf("create %s: %w", target, err)

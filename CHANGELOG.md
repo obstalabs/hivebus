@@ -48,6 +48,8 @@
   serve code (hivebus/WO-218)
 - A file read reports the content type of the record that admits it, not of another upload of the same
   bytes (hivebus/WO-435)
+- The copy the upgrade makes is readable only by the account that ran it, and a start that fails says how to go back
+  to the previous version (hivebus/WO-437)
 
 ### Added
 
