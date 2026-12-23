@@ -29,6 +29,13 @@
 
 - Conformance raw JSON comparisons now reject trailing data after the single JSON document, and inbox fixtures are verified against the real runtime HTTP response. (hivebus/WO-161, hivebus/WO-162)
 
+## [0.3.5] - 2026-12-23
+
+### Fixed
+
+- Concurrent writes of the same artifact no longer share a temp file, so none of
+  them can fail or expose a short file because of another (hivebus/WO-365)
+
 ## [0.3.4] - 2026-12-22
 
 ### Changed
