@@ -12,6 +12,11 @@
   promotion to it with 409, and the tracker's idempotency key now follows the
   diagnosis. An attempt whose answer was lost before the upgrade can create a
   second work order when retried after it (hivebus/WO-73)
+- Thread watch delivers every stored event kind and never a promotion record's
+  content. A failure ends the stream with an `error` event carrying a fixed
+  code. A script that runs `hivebus watch` now gets a non-zero exit when the
+  stream ends early, without a valid closing event for the watched
+  thread (hivebus/WO-407)
 
 ## [0.3.4] - 2026-12-22
 
