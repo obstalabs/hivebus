@@ -129,12 +129,8 @@ func TestUpgradeFailureAtEachStepChangesNothing(t *testing.T) {
 			if got := dump(t, path); got != before {
 				t.Errorf("the database changed:\n%s", got)
 			}
-			copies := copiesOf(t, path)
-			switch {
-			case step == "copy" && len(copies) != 0:
-				t.Errorf("a partial copy was left: %v", copies)
-			case step != "copy" && (len(copies) != 1 || !strings.Contains(err.Error(), copies[0])):
-				t.Errorf("copies = %v, and the error must name one: %v", copies, err)
+			if copies := copiesOf(t, path); len(copies) != 0 {
+				t.Errorf("a failed start left %v", copies)
 			}
 
 			upgradeFault = func(string) error { return nil }
@@ -147,6 +143,59 @@ func TestUpgradeFailureAtEachStepChangesNothing(t *testing.T) {
 				t.Errorf("second start report = %+v", report)
 			}
 		})
+	}
+}
+
+// WO-425: a server that is restarted into the same failure must not fill the disk with copies
+func TestUpgradeFailuresLeaveNoCopies(t *testing.T) {
+	path := loadOldDatabase(t)
+	older := path + copySuffix
+	if err := os.WriteFile(older, []byte("from an earlier start"), 0o600); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	failed := errors.New("the disk is full")
+	upgradeFault = func(at string) error {
+		if at == "messages" {
+			return failed
+		}
+		return nil
+	}
+	t.Cleanup(func() { upgradeFault = func(string) error { return nil } })
+
+	for range 3 {
+		_, _, err := OpenForServing(context.Background(), path, false, time.Now(), io.Discard)
+		if !errors.Is(err, failed) || !strings.Contains(err.Error(), "removed") {
+			t.Fatalf("OpenForServing() error = %v", err)
+		}
+	}
+	if got := copiesOf(t, path); len(got) != 1 || got[0] != older {
+		t.Errorf("copies after three failed starts = %v, want only the older one", got)
+	}
+	if kept, err := os.ReadFile(older); err != nil || string(kept) != "from an earlier start" {
+		t.Errorf("older copy = %q, %v", kept, err)
+	}
+}
+
+// WO-425: a commit that reports a failure may still have happened, so its copy stays
+func TestUpgradeKeepsTheCopyWhenTheCommitFails(t *testing.T) {
+	path := loadOldDatabase(t)
+	older := path + copySuffix
+	if err := os.WriteFile(older, []byte("from an earlier start"), 0o600); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	failed := errors.New("input/output error")
+	real := commitUpgrade
+	commitUpgrade = func(*sql.Tx) error { return failed }
+	t.Cleanup(func() { commitUpgrade = real })
+
+	_, _, err := OpenForServing(context.Background(), path, false, time.Now(), io.Discard)
+	kept := older + ".2"
+	if !errors.Is(err, failed) || !strings.Contains(err.Error(), kept) ||
+		strings.Contains(err.Error(), "changed nothing") {
+		t.Fatalf("OpenForServing() error = %v, want it to name %s and not claim the database is unchanged", err, kept)
+	}
+	if got := copiesOf(t, path); len(got) != 2 {
+		t.Errorf("copies = %v, want the older one and this start's", got)
 	}
 }
 

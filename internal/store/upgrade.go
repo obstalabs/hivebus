@@ -83,6 +83,9 @@ func (r UpgradeReport) String() string {
 // upgradeFault lets a test fail the upgrade after a named step.
 var upgradeFault = func(string) error { return nil }
 
+// commitUpgrade lets a test make the commit itself report a failure.
+var commitUpgrade = (*sql.Tx).Commit
+
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
@@ -159,11 +162,8 @@ func upgrade(
 		}
 	}
 	defer func() {
-		if err != nil && copied != "" {
-			err = fmt.Errorf("upgrade failed and changed nothing: %w; "+
-				"to go back to the previous version, use the database or the copy of it at %s", err, copied)
-		} else if err != nil {
-			err = fmt.Errorf("upgrade failed and changed nothing: %w", err)
+		if err != nil {
+			err = upgradeFailure(err, copied)
 		}
 	}()
 	if needed {
@@ -178,6 +178,30 @@ func upgrade(
 		return UpgradeReport{}, err
 	}
 	return report, nil
+}
+
+// errCommit marks a failure of the commit itself, after which the outcome is not certain.
+var errCommit = errors.New("commit upgrade")
+
+// WO-425: says what a failed upgrade left behind. Before the commit the database is untouched, so the copy
+// this start made is removed: a server restarted into the same failure would otherwise fill the disk with
+// copies. A copy from an earlier start is never touched.
+func upgradeFailure(cause error, copied string) error {
+	switch {
+	case errors.Is(cause, errCommit) && copied != "":
+		return fmt.Errorf("the upgrade may or may not have been committed: %w; "+
+			"a copy of the database as it was before is at %s", cause, copied)
+	case errors.Is(cause, errCommit):
+		return fmt.Errorf("the upgrade may or may not have been committed: %w", cause)
+	case copied == "":
+		return fmt.Errorf("upgrade failed and changed nothing: %w", cause)
+	}
+	if err := os.Remove(copied); err != nil {
+		return fmt.Errorf("upgrade failed and changed nothing: %w; the copy made for this start is still at %s: %w",
+			cause, copied, err)
+	}
+	return fmt.Errorf("upgrade failed and changed nothing: %w; the copy made for this start, %s, was removed",
+		cause, copied)
 }
 
 // WO-425: everything that changes the database, committed together or not at all.
@@ -214,8 +238,8 @@ func applyUpgrade(
 	if err := upgradeFault("record"); err != nil {
 		return err
 	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit upgrade: %w", err)
+	if err := commitUpgrade(tx); err != nil {
+		return fmt.Errorf("%w: %w", errCommit, err)
 	}
 	return nil
 }

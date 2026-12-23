@@ -313,10 +313,15 @@ with auth on.
 Before it changes anything the server writes a copy of the database beside it, named
 `<database>.before-0.4.0` (with a number if that name is taken), and prints the path; an embedded server
 writes it to `LocalConfig.Log`, or standard error. The reset is one transaction: if it fails, the server does
-not start and the database is unchanged. To go back to the previous version, run it on the copy. A database
-that was upgraded, then written by an older version, is not reset again. Run one server per database:
-an upgrade does not notice a server that is already running on it. The copy holds everything the
-database held, so keep it as private and delete it when you no longer need it.
+not start, the database is unchanged and the copy made for that start is removed. If saving the reset itself
+fails, the outcome is not certain, so the copy is kept and named.
+
+After a failed start the previous version runs on the database itself. After an upgrade, to go back, run the
+previous version on the copy. A database that was upgraded, then written by an older version, is not reset
+again. Run one server per database: an upgrade does not notice a server that is already running on it.
+
+No later start removes a copy. It holds everything the database held, so keep it as private, and delete it
+once you trust the upgrade.
 
 ## Architecture
 
