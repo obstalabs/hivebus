@@ -11,26 +11,31 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // WO-436: every command that takes a token or a key as an argument also takes it from a file
 func TestEverySecretFlagHasAFileForm(t *testing.T) {
 	seen := 0
-	for _, cmd := range []*cobra.Command{
-		newAskCommand(), newAnswerCommand(), newSayCommand(), newInboxCommand(), newListenCommand(),
-	} {
-		for _, name := range []string{"worker-token", "operator-token", "signing-key"} {
-			if cmd.Flags().Lookup(name) == nil {
-				continue
+	var walk func(cmd *cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+			name := flag.Name
+			if name != "token" && !strings.HasSuffix(name, "-token") && name != "signing-key" {
+				return
 			}
 			seen++
 			if cmd.Flags().Lookup(name+"-file") == nil {
 				t.Errorf("%s has --%s and no --%s-file", cmd.Name(), name, name)
 			}
+		})
+		for _, child := range cmd.Commands() {
+			walk(child)
 		}
 	}
-	if seen != 9 {
-		t.Errorf("found %d secret flags, want 9: cover a new one here", seen)
+	walk(NewRootCommand())
+	if seen != 10 {
+		t.Errorf("found %d secret flags, want 10: cover a new one here", seen)
 	}
 }
 

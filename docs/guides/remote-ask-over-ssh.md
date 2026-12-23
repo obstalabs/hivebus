@@ -63,8 +63,8 @@ needs that answerer's **public key** to pin it.
 
 ```sh
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed   # before the seed goes in
-head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time, on the machine that ANSWERS
+touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed &&   # the mode first, then the seed
+    head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time, on the machine that ANSWERS
 ```
 
 **Today (manual):** copy the answerer's public key to the asker side out-of-band (e.g. scp the
@@ -239,10 +239,10 @@ and pin it explicitly with `--answer-public-key-file`.
 
 | Symptom | Cause | Reading |
 |---|---|---|
-| `Error: poll live ask inbox: Get "http://127.0.0.1:7097/...": dial tcp ... connect: connection refused` — **non-zero exit** | the `ssh -R` tunnel is down (or never opened) | **delivery failure**, distinct from `no_answer`; reopen the tunnel |
+| `Error: poll live ask inbox: Get "http://127.0.0.1:7097/...": dial tcp ... connect: connection refused` — **non-zero exit** | the `ssh -R` tunnel is down (or never opened) | a **failure**, distinct from `no_answer`; reopen the tunnel. If the tunnel dropped after the query was sent, the recipient may still get and answer it |
 | `delivered: true, answers: 0, response_status: no_answer` — exit 0 | the addressed agent is registered but nobody answered in time | channel success; start/restart that agent's `answer` loop |
 | `Error: answer public key for agent X is not available from bus session record` — non-zero exit | the addressed agent has **no live session** on the bus (never registered, or its lease expired) | not the same as `no_answer`; ensure the answerer is running and its heartbeat is current |
-| `delivered: true, answers: 0, response_status: unverified` (+ `verification_error`) | an answer arrived but failed signature / route / freshness / observation-context | rejected on purpose; check the answerer's stable `--signing-key` and that `--repo` names the right repo |
+| `delivered: true, answers: 0, response_status: unverified` (+ `verification_error`) | an answer arrived but failed signature / route / freshness / observation-context | rejected on purpose; check the answerer's stable signing key (`--signing-key-file`) and that `--repo` names the right repo |
 | `answer key mismatch for agent … possible impersonation` | the bus offered a key different from the pin | verify identity; if rotation was intentional, remove that agent's line from `~/.hivebus/known_answerers` and ask again |
 | `repo is required for repo_status ask verification` | `--repo` omitted on a `repo_status` ask | pass `--repo <addressed-repo-path>` so the asker knows what it addressed |
 

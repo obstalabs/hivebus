@@ -59,13 +59,13 @@ files that only you can read, not as arguments, which other users of the machine
 only for an agent you would trust with that token. `listen` and `inbox` need only the agent's worker token.
 
 ```bash
-# once: each token in a file of mode 0600
+# once: each token in a file of mode 0600; put the token in place of each <…>
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token
-chmod 600 ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token
-printf %s "$HIVEBUS_OPERATOR_BEARER" > ~/.hivebus/operator.token
-printf %s "$HIVEBUS_ARCHITECT_BEARER" > ~/.hivebus/architect.token
-printf %s "$HIVEBUS_CODEX_BEARER" > ~/.hivebus/codex.token
+touch ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token &&
+    chmod 600 ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token &&
+    printf %s '<operator token>' > ~/.hivebus/operator.token &&
+    printf %s '<architect token>' > ~/.hivebus/architect.token &&
+    printf %s '<codex token>' > ~/.hivebus/codex.token
 
 hivebus say --server http://127.0.0.1:7097 \
   --operator-token-file ~/.hivebus/operator.token \
@@ -88,7 +88,9 @@ or in a local secret manager that writes such a file.
 ## Command Roles
 
 - `hivebus say` queues one bounded text message to a target participant. It, and `inbox` and `listen` with
-`--participant`, register the session only if the server has no live one by that ID.
+`--participant`, register the session only if the server has no live one by that ID. They do not renew a live
+session: once its lease ends (`--lease-duration`, 24 hours by default), a send to it is refused until one of
+them runs again and registers it.
 - `hivebus inbox` fetches queued messages for one session and can acknowledge them with
 `--ack`.
 - `hivebus listen` repeats the inbox read until a message arrives, the timeout expires,

@@ -43,8 +43,8 @@ key does not change across restarts. Generate it once and save it.
 
 ```sh
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed   # before the seed goes in
-head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time only
+touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed &&   # the mode first, then the seed
+    head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time only
 ```
 
 The answerer publishes its public key in its session registration. The bus only
@@ -157,16 +157,16 @@ trust with that token.
 
 Give the commands the tokens in files, not as arguments: other users of the machine can see the arguments of
 a running program. `--operator-token-file`, `--worker-token-file` and `--signing-key-file` read a file, which
-must be readable by you alone; the plain flags still work, and giving both is refused. With the tokens in your
-environment, write each file once, one for each agent's own token:
+must be readable by you alone; the plain flags still work, and giving both is refused. Write each file once, one for
+each agent's own token, putting the token in place of each `<…>`:
 
 ```sh
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token
-chmod 600 ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token
-printf %s "$HIVEBUS_OPERATOR_BEARER" > ~/.hivebus/operator.token
-printf %s "$HIVEBUS_AGENT_BEARER" > ~/.hivebus/agent.token
-printf %s "$HIVEBUS_ASKER_BEARER" > ~/.hivebus/asker.token
+touch ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token &&
+    chmod 600 ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token &&
+    printf %s '<operator token>' > ~/.hivebus/operator.token &&
+    printf %s '<agent token>' > ~/.hivebus/agent.token &&
+    printf %s '<asker token>' > ~/.hivebus/asker.token
 ```
 
 Then (every shell):
@@ -231,8 +231,8 @@ The fingerprint is SHA-256 over the raw 32-byte ed25519 public key, encoded as
 lowercase hex. On later asks, the bus-offered key must match the pinned key. A
 mismatch is rejected as a possible impersonation and the pin file is not changed.
 
-To rotate an answerer key intentionally, stop the old answerer, update its
-`--signing-key`, remove that agent's line from `~/.hivebus/known_answerers`, and
+To rotate an answerer key intentionally, stop the old answerer, give it a new
+seed (`--signing-key-file`), remove that agent's line from `~/.hivebus/known_answerers`, and
 ask again to pin the new key.
 
 Explicit `--answer-public-key` and `--answer-public-key-file` bypass bus key
@@ -262,7 +262,7 @@ Other classes (`file_provenance`, etc.) are separate WOs and may not be built ye
 | `operator-token is required for live ask send` | missing `--insecure` against an auth-disabled server | add `--insecure` |
 | `session "…" of "…" is gone` | another session of the same ID took over, or the lease ran out | an agent that answers and asks under one ID passes the answerer's `--session-id` to `ask` |
 | `answer key mismatch for agent ... possible impersonation` | the bus offered a key different from the pinned key | verify the answerer identity; if rotation was intentional, remove that agent's line from `~/.hivebus/known_answerers` and ask again |
-| `delivered: true, answers: 0, response_status: unverified` | an answer arrived but failed signature/route/freshness | check the answerer's stable `--signing-key`; the answer is rejected on purpose |
+| `delivered: true, answers: 0, response_status: unverified` | an answer arrived but failed signature/route/freshness | check the answerer's stable signing key (`--signing-key-file`); the answer is rejected on purpose |
 | `no live answerer` / `answers: 0, no_answer` | nobody is answering | start the `answer` loop for that `--to` agent first; this is not a failure |
 | `unsupported delivery_mode` (manual curl) | wrong value | use `queued_delivery`, not `queued` |
 

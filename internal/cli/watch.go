@@ -67,6 +67,7 @@ func newWatchCommand() *cobra.Command {
 	// WO-206@v2: the server refuses worker tokens on watch, so the help names the role it needs.
 	cmd.Flags().StringVar(&token, "token", "", "Bearer token for the Hivebus runtime; watch needs an operator token")
 	cmd.Flags().StringVar(&lastEventID, "last-event-id", "", "Resume from a previously seen SSE event ID")
+	addSecretFileFlags(cmd, map[string]*string{"token": &token})
 
 	return cmd
 }

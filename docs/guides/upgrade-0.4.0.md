@@ -149,7 +149,7 @@ Pass the token's `id` as `--from`, `--agent` or `--participant`. `ask` registers
 and `answer` registers again when its session is gone.
 
 These commands also read `--operator-token-file`, `--worker-token-file` and, for `answer`,
-`--signing-key-file`: a file only you can read, so that the value is not among the program's arguments, which
+`--signing-key-file`, and `watch` reads `--token-file`: a file only you can read, so that the value is not among the program's arguments, which
 other users of the machine can see.
 
 `ask`, `answer` and `say` send messages, and sending needs an operator token. **An operator token is admitted

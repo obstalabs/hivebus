@@ -93,6 +93,8 @@
   holds back the answers behind it (hivebus/WO-440)
 - Half a surrogate pair is refused wherever a worker payload escapes it, and a worker's own field may hold any JSON
   number (hivebus/WO-438)
+- `watch` reads its token from `--token-file` too; the guides write secret files only once their mode is set, and
+  say that say, inbox and listen do not renew a live session (hivebus/WO-436)
 
 ## [0.3.5] - 2026-12-23
 
