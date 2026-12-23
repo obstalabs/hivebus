@@ -123,6 +123,7 @@ func TestAskCommandRoundTripsThroughRealRuntimeHandler(t *testing.T) {
 	}
 }
 
+// WO-109: delivery without an answer exits cleanly
 func TestAskCommandDeliveredNoAnswerThroughRealRuntimeHandler(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -205,6 +206,7 @@ func TestAskCommandDeliveredNoAnswerThroughRealRuntimeHandler(t *testing.T) {
 	}
 }
 
+// WO-96: a real server handler for ask tests
 func newRuntimeAskHandler(t *testing.T) http.Handler {
 	t.Helper()
 
@@ -235,6 +237,7 @@ func newRuntimeAskHandler(t *testing.T) http.Handler {
 	return runtime.NewHandler(st, artifacts, keys)
 }
 
+// WO-96: registers a session on that server
 func registerRuntimeAskSession(t *testing.T, client askHTTPDoer, baseURL, workerToken, sessionID, participantID string) {
 	t.Helper()
 
@@ -269,6 +272,7 @@ func registerRuntimeAskSession(t *testing.T, client askHTTPDoer, baseURL, worker
 	}
 }
 
+// WO-96: credentials and keys for the test answerer
 type runtimeAnswererConfig struct {
 	operatorToken   string
 	workerToken     string
@@ -277,6 +281,7 @@ type runtimeAnswererConfig struct {
 	answerPrivate   ed25519.PrivateKey
 }
 
+// WO-96: handle to stop the test answerer
 type runtimeAnswerer struct {
 	done chan struct{}
 	stop func()
@@ -285,6 +290,7 @@ type runtimeAnswerer struct {
 // startRuntimeAnswerer runs a minimal real warm agent: poll the answerer inbox
 // over the real handler, and for each signed query reply with one signed answer
 // sent back to the asker through the real /send path.
+// WO-96: a minimal answering agent against the real handler
 func startRuntimeAnswerer(t *testing.T, client askHTTPDoer, baseURL string, cfg runtimeAnswererConfig) *runtimeAnswerer {
 	t.Helper()
 
@@ -332,6 +338,7 @@ func startRuntimeAnswerer(t *testing.T, client askHTTPDoer, baseURL string, cfg 
 	}
 }
 
+// WO-96: reads the answerer's inbox
 func pollRuntimeInbox(t *testing.T, client askHTTPDoer, baseURL, workerToken, sessionID string) []store.AgentMessageRecord {
 	t.Helper()
 
@@ -359,6 +366,7 @@ func pollRuntimeInbox(t *testing.T, client askHTTPDoer, baseURL, workerToken, se
 	return inbox.Messages
 }
 
+// WO-96: signs and sends one reply
 func sendRuntimeAnswer(t *testing.T, client askHTTPDoer, baseURL string, cfg runtimeAnswererConfig, query model.Envelope) {
 	t.Helper()
 

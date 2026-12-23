@@ -10,6 +10,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-29: a dispatch creates the thread and claimable task atomically
 func (s *Store) CreateDispatch(
 	ctx context.Context,
 	thread model.Thread,
@@ -53,6 +54,7 @@ func (s *Store) CreateDispatch(
 	}, nil
 }
 
+// WO-29: the dispatched thread starts with its created event
 func insertThreadCreatedTx(ctx context.Context, tx interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, thread model.Thread) error {

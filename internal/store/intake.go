@@ -12,6 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-2: intake stores thread, evidence and first task together
 func (s *Store) CreateIntake(
 	ctx context.Context,
 	thread model.Thread,
@@ -63,6 +64,7 @@ func (s *Store) CreateIntake(
 	return s.LoadThread(ctx, thread.ThreadID)
 }
 
+// WO-2: the intake thread starts with its created event
 func insertThreadCreatedEventTx(ctx context.Context, tx *sql.Tx, thread model.Thread) error {
 	payload, err := json.Marshal(thread)
 	if err != nil {
@@ -85,6 +87,7 @@ func insertThreadCreatedEventTx(ctx context.Context, tx *sql.Tx, thread model.Th
 	return nil
 }
 
+// WO-2: intake evidence is recorded in the same transaction
 func insertArtifactEventTx(
 	ctx context.Context,
 	tx *sql.Tx,
@@ -116,6 +119,7 @@ func insertArtifactEventTx(
 	return nil
 }
 
+// WO-2: a task may only cite evidence that arrived with it
 func validateReferencedArtifacts(artifacts []model.Artifact, referenced []string) error {
 	if len(referenced) == 0 {
 		referenced = nil
@@ -138,6 +142,7 @@ func validateReferencedArtifacts(artifacts []model.Artifact, referenced []string
 	return nil
 }
 
+// WO-2: reports whether an id is among the participants
 func participantExists(participants []model.Participant, participantID string) bool {
 	for _, participant := range participants {
 		if participant.ID == participantID {

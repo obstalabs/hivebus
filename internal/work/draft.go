@@ -9,6 +9,7 @@ import (
 )
 
 // Draft is the workledger-tracked unit created only after a verified diagnosis.
+// WO-1: the work order proposed after a verified diagnosis
 type Draft struct {
 	TrackingSystem      string           `json:"tracking_system"`
 	WorkledgerProject   string           `json:"workledger_project"`
@@ -25,6 +26,7 @@ type Draft struct {
 }
 
 // DraftFromThread refuses to generate a WO until the diagnostic thread is structurally ready.
+// WO-1: no work order without a ready or done thread and verified diagnosis
 func DraftFromThread(workledgerProject string, thread model.Thread, diagnosis model.Diagnosis) (Draft, error) {
 	if err := thread.Validate(); err != nil {
 		return Draft{}, err
@@ -69,6 +71,7 @@ func DraftFromThread(workledgerProject string, thread model.Thread, diagnosis mo
 	}, nil
 }
 
+// WO-1: the summary states problem, cause, source and tier
 func buildSummary(thread model.Thread, diagnosis model.Diagnosis) string {
 	return fmt.Sprintf(
 		"%s\n\nLikely cause: %s\nSource: %s\nTier: %s",
@@ -79,6 +82,7 @@ func buildSummary(thread model.Thread, diagnosis model.Diagnosis) string {
 	)
 }
 
+// WO-1: priority follows the customer's tier
 func priorityForTier(tier model.Tier) string {
 	switch tier {
 	case model.TierEnterprise, model.TierTeams:

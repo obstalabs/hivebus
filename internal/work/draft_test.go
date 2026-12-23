@@ -7,6 +7,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-1: a ready thread yields a draft
 func TestDraftFromThreadBuildsVerifiedWorkOrder(t *testing.T) {
 	t.Helper()
 
@@ -51,6 +52,7 @@ func TestDraftFromThreadBuildsVerifiedWorkOrder(t *testing.T) {
 	}
 }
 
+// WO-1: unverified diagnoses yield nothing
 func TestDraftFromThreadRejectsUnverifiedDiagnosis(t *testing.T) {
 	t.Helper()
 
@@ -80,6 +82,7 @@ func TestDraftFromThreadRejectsUnverifiedDiagnosis(t *testing.T) {
 	}
 }
 
+// WO-1: open questions block the draft
 func TestDraftFromThreadRejectsMissingInfo(t *testing.T) {
 	t.Helper()
 
@@ -111,6 +114,7 @@ func TestDraftFromThreadRejectsMissingInfo(t *testing.T) {
 	}
 }
 
+// WO-1: the thread must have reached diagnosis
 func TestDraftFromThreadRejectsThreadThatIsNotReady(t *testing.T) {
 	t.Helper()
 
@@ -141,6 +145,7 @@ func TestDraftFromThreadRejectsThreadThatIsNotReady(t *testing.T) {
 	}
 }
 
+// WO-1: free tier work is lowest priority
 func TestDraftFromThreadAssignsP3ForFreeTier(t *testing.T) {
 	t.Helper()
 
@@ -176,6 +181,7 @@ func TestDraftFromThreadAssignsP3ForFreeTier(t *testing.T) {
 	}
 }
 
+// WO-5: a draft needs a project to file under
 func TestDraftFromThreadRejectsMissingWorkledgerProject(t *testing.T) {
 	t.Helper()
 
@@ -206,6 +212,7 @@ func TestDraftFromThreadRejectsMissingWorkledgerProject(t *testing.T) {
 	}
 }
 
+// WO-12: a collector for tests
 func testCollectorParticipant() model.Participant {
 	return model.Participant{
 		ID:          "collector.nullbot",
@@ -219,6 +226,7 @@ func testCollectorParticipant() model.Participant {
 	}
 }
 
+// WO-12: an agent for tests
 func testAgentParticipant(id string) model.Participant {
 	return model.Participant{
 		ID:          id,

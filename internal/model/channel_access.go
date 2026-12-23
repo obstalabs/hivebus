@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// WO-21: a named route and who may use it
 type Channel struct {
 	ChannelID           string    `json:"channel_id"`
 	DisplayName         string    `json:"display_name"`
@@ -19,6 +20,7 @@ type Channel struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
+// WO-21: a restricted channel must allow someone
 func (c Channel) Validate() error {
 	switch {
 	case strings.TrimSpace(c.ChannelID) == "":
@@ -52,6 +54,7 @@ func (c Channel) Validate() error {
 	return nil
 }
 
+// WO-21: access lists hold no blanks or repeats
 func validateUniqueNonEmpty(label string, values []string) error {
 	seen := make(map[string]struct{}, len(values))
 	for _, value := range values {

@@ -7,6 +7,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-2: one intake call leaves a replayable thread
 func TestCreateIntakePersistsThreadArtifactsAndInitialTask(t *testing.T) {
 	t.Helper()
 
@@ -77,6 +78,7 @@ func TestCreateIntakePersistsThreadArtifactsAndInitialTask(t *testing.T) {
 	}
 }
 
+// WO-2: replay shows the latest thread status
 func TestTransitionThreadReplaysLatestStatus(t *testing.T) {
 	t.Helper()
 

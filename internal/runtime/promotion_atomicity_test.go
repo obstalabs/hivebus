@@ -14,6 +14,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/work"
 )
 
+// WO-54: a failed promotion leaves no verified state
 func TestPromoteThreadFailureLeavesOnlyPendingPromotionRecord(t *testing.T) {
 	t.Helper()
 
@@ -83,6 +84,7 @@ func TestPromoteThreadFailureLeavesOnlyPendingPromotionRecord(t *testing.T) {
 	}
 }
 
+// WO-54: a tracker outage writes no promotion truth
 func TestPromoteThreadBridgeFailureDoesNotPersistVerifiedPromotionState(t *testing.T) {
 	t.Helper()
 
@@ -140,6 +142,7 @@ func TestPromoteThreadBridgeFailureDoesNotPersistVerifiedPromotionState(t *testi
 	}
 }
 
+// WO-54: success resolves the pending record
 func TestPromoteThreadSuccessClearsPendingPromotionLane(t *testing.T) {
 	t.Helper()
 
@@ -210,6 +213,7 @@ func TestPromoteThreadSuccessClearsPendingPromotionLane(t *testing.T) {
 	}
 }
 
+// WO-62: retrying a success creates nothing new
 func TestPromoteThreadRetryAfterSuccessfulPromotionReturnsDuplicateNoOp(t *testing.T) {
 	t.Helper()
 
@@ -265,6 +269,7 @@ func TestPromoteThreadRetryAfterSuccessfulPromotionReturnsDuplicateNoOp(t *testi
 	}
 }
 
+// WO-62: a retry answers without calling the tracker
 func TestPromoteThreadRetryUsesExistingVerifiedPromotionWithoutBridge(t *testing.T) {
 	t.Helper()
 
@@ -305,6 +310,7 @@ func TestPromoteThreadRetryUsesExistingVerifiedPromotionWithoutBridge(t *testing
 	}
 }
 
+// WO-74: a single older receipt still satisfies a retry
 func TestPromoteThreadRetryUsesLegacyReceiptWhenUnambiguous(t *testing.T) {
 	t.Helper()
 
@@ -541,6 +547,7 @@ func TestPromoteThreadRetryUsesReceiptBoundToMatchingDiagnosis(t *testing.T) {
 	}
 }
 
+// WO-62: a leftover pending record does not add a failure
 func TestPromoteThreadRetrySuppressesFailedPendingWhenDanglingPendingExists(t *testing.T) {
 	t.Helper()
 
@@ -649,6 +656,7 @@ func TestPromotedWorkOrderMatchesRetryRejectsLooseReceiptBinding(t *testing.T) {
 	}
 }
 
+// WO-62: the request repeated by retry tests
 func validPromoteThreadRequestForRetryTest() promoteThreadRequest {
 	return promoteThreadRequest{
 		RequestedBy:       "agent.investigator",
@@ -664,6 +672,7 @@ func validPromoteThreadRequestForRetryTest() promoteThreadRequest {
 	}
 }
 
+// WO-62: posts a promotion and returns the response
 func postPromoteForRetryTest(
 	t *testing.T,
 	handler http.Handler,
@@ -688,6 +697,7 @@ func postPromoteForRetryTest(
 	return rec.Code, resp, rec.Body.String()
 }
 
+// WO-62: stores a finished promotion to retry against
 func seedSuccessfulPromotionForRetryTest(
 	t *testing.T,
 	st *store.Store,
@@ -700,6 +710,7 @@ func seedSuccessfulPromotionForRetryTest(
 	return seedSuccessfulPromotionWithWorkOrderSuffixForRetryTest(t, st, thread, request, canonical, "")
 }
 
+// WO-72: seeds a second receipt with its own id
 func seedSuccessfulPromotionWithWorkOrderSuffixForRetryTest(
 	t *testing.T,
 	st *store.Store,
@@ -721,6 +732,7 @@ func seedSuccessfulPromotionWithWorkOrderSuffixForRetryTest(
 	)
 }
 
+// WO-74: seeds a deliberately altered receipt
 func seedSuccessfulPromotionWithReceiptMutationForRetryTest(
 	t *testing.T,
 	st *store.Store,
@@ -773,6 +785,7 @@ func seedSuccessfulPromotionWithReceiptMutationForRetryTest(
 	return pendingRecord
 }
 
+// WO-72: rewrites fields of a stored receipt for a test
 func mutatePromotedRetryReceiptForTest(
 	t *testing.T,
 	envelope model.Envelope,
@@ -804,6 +817,7 @@ func suffixPromotionEnvelopeForRetryTest(envelope model.Envelope, suffix string)
 	return envelope
 }
 
+// WO-62: seeds an unresolved pending record
 func recordDanglingPendingPromotionForRetryTest(
 	t *testing.T,
 	st *store.Store,

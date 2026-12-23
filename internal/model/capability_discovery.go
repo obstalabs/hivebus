@@ -9,28 +9,34 @@ import (
 	"time"
 )
 
+// WO-35: how far an observed capability is believed
 type CapabilityTrustLevel string
 
+// WO-35: seen, then validated, then approved
 const (
 	CapabilityTrustObserved  CapabilityTrustLevel = "observed"
 	CapabilityTrustValidated CapabilityTrustLevel = "validated"
 	CapabilityTrustTrusted   CapabilityTrustLevel = "trusted"
 )
 
+// WO-35: validation accepts only listed levels
 var validCapabilityTrustLevels = []CapabilityTrustLevel{
 	CapabilityTrustObserved,
 	CapabilityTrustValidated,
 	CapabilityTrustTrusted,
 }
 
+// WO-35: how much harm misuse could do
 type CapabilityRiskLevel string
 
+// WO-35: the risk grades
 const (
 	CapabilityRiskLow    CapabilityRiskLevel = "low"
 	CapabilityRiskMedium CapabilityRiskLevel = "medium"
 	CapabilityRiskHigh   CapabilityRiskLevel = "high"
 )
 
+// WO-35: validation accepts only listed grades
 var validCapabilityRiskLevels = []CapabilityRiskLevel{
 	CapabilityRiskLow,
 	CapabilityRiskMedium,
@@ -39,6 +45,7 @@ var validCapabilityRiskLevels = []CapabilityRiskLevel{
 
 // TaskResultFinalPayload is the optional structured payload Hivebus can inspect
 // when deriving capability observations from a completed lease result.
+// WO-35: optional result fields that show which tools were used
 type TaskResultFinalPayload struct {
 	Status    string   `json:"status,omitempty"`
 	Summary   string   `json:"summary,omitempty"`
@@ -47,6 +54,7 @@ type TaskResultFinalPayload struct {
 
 // DiscoveredCapability describes the operator-facing state of one inferred
 // worker capability derived from completed work.
+// WO-35: what an operator reviews before trusting a capability
 type DiscoveredCapability struct {
 	WorkerID         string               `json:"worker_id"`
 	CapabilityID     string               `json:"capability_id"`
@@ -64,6 +72,7 @@ type DiscoveredCapability struct {
 	LastObservedTool string               `json:"last_observed_tool,omitempty"`
 }
 
+// WO-35: the same tool is counted once
 func (p TaskResultFinalPayload) NormalizedTools() []string {
 	seen := make(map[string]struct{}, len(p.ToolsUsed))
 	normalized := make([]string, 0, len(p.ToolsUsed))
@@ -81,6 +90,7 @@ func (p TaskResultFinalPayload) NormalizedTools() []string {
 	return normalized
 }
 
+// WO-35: a result counts as success unless its status says it failed
 func (p TaskResultFinalPayload) Successful() bool {
 	switch strings.ToLower(strings.TrimSpace(p.Status)) {
 	case "", "done", "success", "succeeded", "completed", "ok":
@@ -92,6 +102,7 @@ func (p TaskResultFinalPayload) Successful() bool {
 	}
 }
 
+// WO-35: results without this structure remain valid
 func ParseTaskResultFinalPayload(raw json.RawMessage) (TaskResultFinalPayload, error) {
 	if len(raw) == 0 {
 		return TaskResultFinalPayload{}, nil
@@ -105,6 +116,7 @@ func ParseTaskResultFinalPayload(raw json.RawMessage) (TaskResultFinalPayload, e
 	return payload, nil
 }
 
+// WO-35: a trusted record must show its approval
 func (c DiscoveredCapability) Validate() error {
 	switch {
 	case strings.TrimSpace(c.WorkerID) == "":

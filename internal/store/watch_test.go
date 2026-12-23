@@ -8,6 +8,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-25@v3: replay order matches append order
 func TestListThreadEventsReplaysInSequenceOrder(t *testing.T) {
 	t.Helper()
 
@@ -89,6 +90,7 @@ func TestListThreadEventsReplaysInSequenceOrder(t *testing.T) {
 	}
 }
 
+// WO-25@v3: a resume returns only newer events
 func TestListThreadEventsResumesAfterLastSequence(t *testing.T) {
 	t.Helper()
 
