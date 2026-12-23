@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # WO-206: release branches need checks on their pull requests too.
+    branches: [main, 'release/**']
 
 permissions:
   actions: read
