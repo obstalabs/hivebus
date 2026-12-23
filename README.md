@@ -275,6 +275,8 @@ An operator polling or claiming for a worker is held
 to what that worker holds. A task with no selector goes to nobody. Without authentication, a poll's list counts as what the worker can do. The server does not start
 on an unknown field, a repeated `key_hash`, or one `id` with two roles. Two keys for one `id` with the same
 role are allowed, for rotation.
+A send by `target_handle` goes to the `id` this file grants that handle, whether or not it is online. With no
+`repository`, exactly one `id` may hold the handle. What a session registers as its handle routes nothing.
 
 ## Architecture
 

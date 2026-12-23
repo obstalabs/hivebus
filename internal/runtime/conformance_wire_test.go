@@ -126,7 +126,8 @@ func TestInternalTypesMatchConformanceContract(t *testing.T) {
 func TestRuntimeInboxHTTPResponseMatchesConformanceContract(t *testing.T) {
 	st := openTestStore(t)
 	keys := testKeys(t,
-		TokenEntry{ID: conformanceInboxAgentSessionPayload().ParticipantID, KeyHash: HashToken("nr-participant-2"), Role: RoleWorker},
+		TokenEntry{ID: conformanceInboxAgentSessionPayload().ParticipantID, KeyHash: HashToken("nr-participant-2"), Role: RoleWorker,
+			Handles: []HandleGrant{{Handle: "architect", Repository: "neurorouter-pro"}}},
 		TokenEntry{ID: "op", KeyHash: HashToken("op"), Role: RoleOperator})
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	handler := NewHandlerWithOptions(st, openTestArtifactStore(t), keys, HandlerOptions{

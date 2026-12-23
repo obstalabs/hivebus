@@ -576,6 +576,10 @@ func (s *Store) QueueAgentMessage(
 	case err != nil:
 		return AgentMessageRecord{}, fmt.Errorf("lookup target agent session: %w", err)
 	}
+	// WO-421: the route came from the token file; which session is live is only reported with it.
+	if input.ResolutionMode == ResolutionModeServerSideHandle && input.ResolvedTargetSessionID == "" {
+		input.ResolvedTargetSessionID = targetSessionID
+	}
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO agent_messages (

@@ -40,6 +40,9 @@
   and at claim; with authentication, capabilities come from the token file or an operator's approval,
   an operator acting for a worker is held to what that worker holds, and a task with no selector goes to
   nobody (hivebus/WO-420)
+- A send by `target_handle` goes to the participant the token file grants that handle, live or not; the
+  handle and repository a session registers no longer route anything, and without a token file there are
+  no handles (hivebus/WO-421)
 - A token file with an unknown field, a repeated key hash or one ID with two roles now
   stops the server (hivebus/WO-414)
 - Worker routes are registered through one router that applies authentication itself;

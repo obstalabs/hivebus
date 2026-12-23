@@ -164,20 +164,19 @@ func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) 
 	targetRepository := request.Repository
 	targetParticipantID := request.TargetParticipantID
 	var resolution *store.ResolvedTargetHandle
-	// WO-174: resolve a stable handle to the freshest-live participant only on a
+	// WO-174: resolve a stable handle only on a
+	// WO-421: from the token file, whoever claims the handle or is live.
 	// DIRECTED send (no channel_id). A channel/broadcast send never rebinds its
 	// route by handle — a stray target_handle there is metadata, not routing
 	// authority (mirrors the NR directed-only boundary; OSS has no ask channel).
 	if targetHandle != "" && strings.TrimSpace(request.ChannelID) == "" {
-		resolved, err := s.store.ResolveTargetHandle(
-			r.Context(), targetHandle, targetRepository, now,
-		)
+		holder, err := s.keys.resolveHandle(targetHandle, targetRepository)
 		if err != nil {
 			writeTargetHandleError(w, err)
 			return
 		}
-		targetParticipantID = resolved.ParticipantID
-		resolution = &resolved
+		targetParticipantID = holder
+		resolution = &store.ResolvedTargetHandle{ParticipantID: holder}
 	}
 
 	input := store.AgentMessageInput{
@@ -195,7 +194,6 @@ func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) 
 		input.TargetHandle = targetHandle
 		input.Repository = targetRepository
 		input.ResolvedTargetParticipantID = resolution.ParticipantID
-		input.ResolvedTargetSessionID = resolution.SessionID
 		input.ResolutionMode = store.ResolutionModeServerSideHandle
 		if ignored := strings.TrimSpace(request.TargetParticipantID); ignored != "" && ignored != resolution.ParticipantID {
 			input.IgnoredTargetParticipantID = ignored

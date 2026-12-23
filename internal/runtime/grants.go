@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/obstalabs/hivebus/internal/model"
+	"github.com/obstalabs/hivebus/internal/store"
 )
 
 // HandleGrant is one address an ID may be reached by.
@@ -94,4 +95,29 @@ func (ks *KeyStore) capabilitiesOf(id string) []string {
 		}
 	}
 	return nil
+}
+
+// WO-421: the participant the token file names for a handle. With a repository the pair must match; without
+// one, exactly one participant may hold the handle. Session rows are never read, and without a token file
+// there are no handles.
+func (ks *KeyStore) resolveHandle(handle, repository string) (string, error) {
+	if ks == nil {
+		return "", store.ErrTargetHandleNotFound
+	}
+	holder := ""
+	for _, entry := range ks.keys {
+		for _, pair := range entry.Handles {
+			if pair.Handle != handle || (repository != "" && pair.Repository != repository) {
+				continue
+			}
+			if holder != "" && holder != entry.ID {
+				return "", store.ErrTargetHandleAmbiguous
+			}
+			holder = entry.ID
+		}
+	}
+	if holder == "" {
+		return "", store.ErrTargetHandleNotFound
+	}
+	return holder, nil
 }

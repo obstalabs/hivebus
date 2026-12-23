@@ -12,6 +12,16 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-421: an operator, and one ID the token file grants the handle architect.
+func handleKeys(t *testing.T, holder, repository string) *KeyStore {
+	t.Helper()
+	operator := TokenEntry{ID: "op", Role: RoleOperator}
+	operator.KeyHash = HashToken("operator-secret")
+	granted := TokenEntry{ID: holder, Role: RoleWorker, Handles: []HandleGrant{{Handle: "architect", Repository: repository}}}
+	granted.KeyHash = HashToken("as " + holder)
+	return testKeys(t, operator, granted)
+}
+
 // registerHandleSession registers a session with a stable handle/repository and
 // an explicit lease, so a test can make one participant stale and another live.
 // WO-174: registers a session with a handle and lease
@@ -52,13 +62,13 @@ func sendByHandle(t *testing.T, handler http.Handler, req sendAgentMessageReques
 }
 
 // TestSendToHandleRoutesFreshestLiveParticipantOverHTTP is the WO-174 ghost-kill
-// anchor at the HTTP send boundary: a stale p1 and a live p2 share the handle;
+// anchor at the HTTP send boundary: a stale p1 and a live p2 both register the handle, and the file grants p2;
 // a send to target_handle=architect must route to p2, stamp resolution
 // provenance, and record the stale client hint as ignored.
 // WO-174: a handle reaches the live participant
 func TestSendToHandleRoutesFreshestLiveParticipantOverHTTP(t *testing.T) {
 	st := openTestStore(t)
-	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
+	handler := NewHandler(st, openTestArtifactStore(t), handleKeys(t, "participant-p2", "neurorouter-pro"))
 
 	now := time.Now().UTC()
 	registerHandleSession(t, handler, "sess_p1", "participant-p1", "architect", "neurorouter-pro", now.Add(-2*time.Minute))
@@ -116,7 +126,7 @@ func TestSendToHandleRoutesFreshestLiveParticipantOverHTTP(t *testing.T) {
 // WO-176: a handle still routes after a bare heartbeat
 func TestHeartbeatOmittingHandleStillAllowsHandleSendOverHTTP(t *testing.T) {
 	st := openTestStore(t)
-	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
+	handler := NewHandler(st, openTestArtifactStore(t), handleKeys(t, "participant-live", "neurorouter-pro"))
 	now := time.Now().UTC()
 
 	registerHandleSession(t, handler, "sess_live", "participant-live", "architect", "neurorouter-pro", now.Add(30*time.Minute))
@@ -169,7 +179,7 @@ func TestHeartbeatOmittingHandleStillAllowsHandleSendOverHTTP(t *testing.T) {
 // WO-174: channel sends do not resolve handles
 func TestChannelSendIgnoresTargetHandleRouting(t *testing.T) {
 	st := openTestStore(t)
-	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
+	handler := NewHandler(st, openTestArtifactStore(t), handleKeys(t, "participant-live", ""))
 
 	now := time.Now().UTC()
 	registerHandleSession(t, handler, "sess_live", "participant-live", "architect", "", now.Add(30*time.Minute))
@@ -207,12 +217,10 @@ func TestChannelSendIgnoresTargetHandleRouting(t *testing.T) {
 	}
 }
 
-// TestSendToHandleNotLiveReturns409 pins the failure code when a handle exists
-// but no session is currently live.
-// WO-174: a handle with no live session is refused
-func TestSendToHandleNotLiveReturns409(t *testing.T) {
+// WO-421: the route does not depend on who is live; the message waits for the holder.
+func TestSendToHandleQueuesWhileTheHolderIsAway(t *testing.T) {
 	st := openTestStore(t)
-	handler := NewHandler(st, openTestArtifactStore(t), mustTestKeyStore(t))
+	handler := NewHandler(st, openTestArtifactStore(t), handleKeys(t, "participant-stale", ""))
 
 	now := time.Now().UTC()
 	registerHandleSession(t, handler, "sess_stale", "participant-stale", "architect", "", now.Add(-1*time.Minute))
@@ -224,8 +232,12 @@ func TestSendToHandleNotLiveReturns409(t *testing.T) {
 		TargetHandle:        "architect",
 		Body:                "nobody live",
 	})
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("send status = %d, want 409; body = %s", rec.Code, rec.Body.String())
+	var resp sendAgentMessageResponse
+	if rec.Code != http.StatusCreated || json.Unmarshal(rec.Body.Bytes(), &resp) != nil {
+		t.Fatalf("send status = %d, want 201; body = %s", rec.Code, rec.Body.String())
+	}
+	if resp.Message.TargetParticipantID != "participant-stale" || resp.Message.ResolvedTargetSessionID != "" {
+		t.Fatalf("queued message = %+v, want the holder and no session", resp.Message)
 	}
 }
 
