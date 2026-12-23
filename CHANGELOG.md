@@ -96,6 +96,7 @@
 - `watch` reads its token from `--token-file` too; the guides write secret files only once their mode is set, and
   say that say, inbox and listen do not renew a live session (hivebus/WO-436)
 - An upgrade that fails before the database is opened also says how to go back (hivebus/WO-437)
+- The token-file tests no longer expect one system's error text (hivebus/WO-436)
 
 ## [0.3.5] - 2026-12-23
 

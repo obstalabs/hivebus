@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,7 +79,7 @@ func TestTokenFile(t *testing.T) {
 	}{
 		"both given": {[]string{"--worker-token", "x", "--worker-token-file", file(0o600, "y")}, "not both"},
 		"empty":      {[]string{"--worker-token-file", file(0o600, " \n")}, "is empty"},
-		"missing":    {[]string{"--worker-token-file", filepath.Join(t.TempDir(), "none")}, "no such file"},
+		"missing":    {[]string{"--worker-token-file", filepath.Join(t.TempDir(), "none")}, notFound(t)},
 		"no name":    {[]string{"--worker-token-file", ""}, "needs a path"},
 	}
 	if runtime.GOOS != "windows" {
@@ -97,4 +99,15 @@ func TestTokenFile(t *testing.T) {
 			t.Errorf("%s: the refusal shows the token: %v", name, err)
 		}
 	}
+}
+
+// WO-436: what this system calls a file that is not there
+func notFound(t *testing.T) string {
+	t.Helper()
+	_, err := os.Open(filepath.Join(t.TempDir(), "none"))
+	var failed *fs.PathError
+	if !errors.As(err, &failed) {
+		t.Fatalf("Open() = %v", err)
+	}
+	return failed.Err.Error()
 }
