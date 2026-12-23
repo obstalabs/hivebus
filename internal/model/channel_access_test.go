@@ -5,6 +5,7 @@ import (
 	"time"
 )
 
+// WO-21: restricted with no allow rule is invalid
 func TestChannelValidateRequiresAllowRuleWhenRestricted(t *testing.T) {
 	t.Helper()
 
@@ -21,6 +22,7 @@ func TestChannelValidateRequiresAllowRuleWhenRestricted(t *testing.T) {
 	}
 }
 
+// WO-21: repeated roles are invalid
 func TestChannelValidateRejectsDuplicateRoles(t *testing.T) {
 	t.Helper()
 

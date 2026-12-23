@@ -8,21 +8,25 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-35: lists what one worker has shown it can do
 type workerCapabilitiesResponse struct {
 	Status       string                       `json:"status"`
 	WorkerID     string                       `json:"worker_id"`
 	Capabilities []model.DiscoveredCapability `json:"capabilities"`
 }
 
+// WO-35: approval records who approved
 type approveCapabilityRequest struct {
 	ApprovedBy string `json:"approved_by"`
 }
 
+// WO-35: returns the capability as approved
 type approveCapabilityResponse struct {
 	Status     string                     `json:"status"`
 	Capability model.DiscoveredCapability `json:"capability"`
 }
 
+// WO-35: operators review observed capabilities
 func (s *server) handleListWorkerCapabilities(w http.ResponseWriter, r *http.Request) {
 	workerID := r.PathValue("workerID")
 	capabilities, err := s.store.ListDiscoveredCapabilities(r.Context(), workerID, currentTime())
@@ -40,6 +44,7 @@ func (s *server) handleListWorkerCapabilities(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// WO-35: an operator approves a capability for routing
 func (s *server) handleApproveWorkerCapability(w http.ResponseWriter, r *http.Request) {
 	var request approveCapabilityRequest
 	if err := decodeJSON(r.Body, &request); err != nil {

@@ -2,6 +2,7 @@ package cli
 
 import "github.com/spf13/cobra"
 
+// WO-1: build information stamped into release binaries
 var (
 	// Version is set at build time via -ldflags.
 	Version = "dev"
@@ -12,6 +13,7 @@ var (
 )
 
 // NewRootCommand builds the hivebus CLI.
+// WO-1: assembles the command tree
 func NewRootCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "hivebus",
@@ -39,6 +41,7 @@ work-order derivation as typed JSON threads instead of ad hoc text blobs.`,
 }
 
 // Execute runs the hivebus CLI.
+// WO-1: the single entry point main calls
 func Execute() error {
 	return NewRootCommand().Execute()
 }

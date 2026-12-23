@@ -8,6 +8,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-24: recorded artifacts come back with the thread
 func TestAppendArtifactPersistsEvidenceInThreadReplay(t *testing.T) {
 	t.Helper()
 

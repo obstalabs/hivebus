@@ -17,11 +17,13 @@ import (
 	"github.com/obstalabs/hivebus/internal/work"
 )
 
+// WO-2: the service identities named on promotion envelopes
 const (
 	workledgerParticipantID = "service.workledger"
 	hivebusParticipantID    = "service.hivebus"
 )
 
+// WO-2: a verified diagnosis and where to file its work order
 type promoteThreadRequest struct {
 	RequestedBy         string          `json:"requested_by"`
 	WorkledgerProject   string          `json:"workledger_project"`
@@ -29,6 +31,7 @@ type promoteThreadRequest struct {
 	OptionalSyncTargets []string        `json:"optional_sync_targets,omitempty"`
 }
 
+// WO-2: the draft, its reference and sync receipts
 type promoteThreadResponse struct {
 	Status    string               `json:"status"`
 	WorkOrder work.Draft           `json:"work_order"`
@@ -37,6 +40,7 @@ type promoteThreadResponse struct {
 	Snapshot  store.ThreadSnapshot `json:"snapshot"`
 }
 
+// WO-54: only a verified diagnosis becomes a work order
 func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 	if s.workOrders == nil {
 		writeError(w, http.StatusServiceUnavailable, errors.New("workledger bridge is not configured"))
@@ -166,6 +170,7 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 
 // promotedRetryReceipt mirrors the receipt fields needed for WO-72 exact
 // retry binding without widening the public promotion response schema.
+// WO-72: the stored receipt fields a retry is compared with
 type promotedRetryReceipt struct {
 	TrackingSystem         string           `json:"tracking_system"`
 	WorkledgerProject      string           `json:"workledger_project"`
@@ -182,6 +187,7 @@ type promotedRetryReceipt struct {
 // WO-62/WO-72: a lost-response retry must reconcile to already-finalized
 // local truth for the exact finalized diagnosis/receipt pair before Hivebus
 // creates a second Workledger side effect or failed pending lane.
+// WO-62: a repeated promotion returns the existing work order
 func existingPromotedRetry(
 	snapshot store.ThreadSnapshot,
 	diagnosisEnvelope model.Envelope,
@@ -282,6 +288,7 @@ func legacyPromotedDiagnosisCandidate(envelope model.Envelope) bool {
 	return diagnosis.Verified && len(diagnosis.MissingInfo) == 0
 }
 
+// WO-62: a retry must repeat the same diagnosis
 func promotedDiagnosisMatchesRetry(envelope model.Envelope, expected model.Envelope) bool {
 	return envelope.ThreadID == expected.ThreadID &&
 		envelope.MessageID == expected.MessageID &&
@@ -291,6 +298,7 @@ func promotedDiagnosisMatchesRetry(envelope model.Envelope, expected model.Envel
 		string(envelope.Payload) == string(expected.Payload)
 }
 
+// WO-72: a retry reuses only the receipt bound to its diagnosis
 func promotedWorkOrderMatchesRetry(
 	envelope model.Envelope,
 	diagnosisEnvelope model.Envelope,
@@ -324,6 +332,7 @@ func promotedWorkOrderMatchesRetry(
 // WO-74/WO-77: count every promotion-passed Workledger receipt-shaped fact for
 // the thread/project. Malformed or mismatched receipts make the legacy lane
 // ambiguous instead of disappearing from fallback accounting.
+// WO-77: finds older receipts that could belong to this retry
 func promotedWorkOrderCandidate(
 	envelope model.Envelope,
 	draft work.Draft,
@@ -357,6 +366,7 @@ func promotedWorkOrderCandidate(
 	return receipt, true, true
 }
 
+// WO-72: a receipt must describe the same work as the retry
 func promotedRetryReceiptMatchesDraft(receipt promotedRetryReceipt, draft work.Draft) bool {
 	if strings.TrimSpace(receipt.TrackingSystem) != "workledger" {
 		return false
@@ -375,6 +385,7 @@ func promotedRetryReceiptMatchesDraft(receipt promotedRetryReceipt, draft work.D
 		slices.Equal(receipt.OptionalSyncTargets, draft.OptionalSyncTargets)
 }
 
+// WO-2: rejects incomplete promotion requests
 func validatePromoteThreadRequest(request promoteThreadRequest) error {
 	if strings.TrimSpace(request.RequestedBy) == "" {
 		return errors.New("requested_by is required")
@@ -401,6 +412,7 @@ func validatePromoteThreadRequest(request promoteThreadRequest) error {
 	return nil
 }
 
+// WO-2: the submitted diagnosis as a thread message
 func buildDiagnosisEnvelope(
 	threadID string,
 	request promoteThreadRequest,
@@ -437,6 +449,7 @@ func buildDiagnosisEnvelope(
 	}, nil
 }
 
+// WO-2: the receipt that ties a thread to its work order
 func buildWorkOrderEnvelope(
 	threadID string,
 	request promoteThreadRequest,
@@ -490,6 +503,7 @@ func buildWorkOrderEnvelope(
 	}, nil
 }
 
+// WO-54: an attempt is recorded as pending first
 func buildPendingPromotionRecord(
 	envelope model.Envelope,
 	at time.Time,
@@ -505,6 +519,7 @@ func buildPendingPromotionRecord(
 	}
 }
 
+// WO-54: a failure is kept as evidence, not as truth
 func recordFailedPendingPromotion(
 	ctx context.Context,
 	st *store.Store,
@@ -524,6 +539,7 @@ func recordFailedPendingPromotion(
 	return err
 }
 
+// WO-2: sync failures are reported without undoing the work order
 func (s *server) runSyncHooks(
 	ctx context.Context,
 	draft work.Draft,
@@ -565,19 +581,23 @@ func (s *server) runSyncHooks(
 	return receipts
 }
 
+// WO-2: the same inputs give the same ids
 func stableDigest(parts ...string) string {
 	hash := sha256.Sum256([]byte(strings.Join(parts, "|")))
 	return hex.EncodeToString(hash[:8])
 }
 
+// WO-72: digest of thread, project and problem, used in diagnosis message ids
 func promotionDiagnosisDigest(threadID string, request promoteThreadRequest) string {
 	return stableDigest(threadID, request.WorkledgerProject, request.Diagnosis.Problem)
 }
 
+// WO-72: the diagnosis message id is derived from that digest
 func promotionDiagnosisMessageID(threadID string, request promoteThreadRequest) string {
 	return "msg_diagnosis_" + promotionDiagnosisDigest(threadID, request)
 }
 
+// WO-72: binds a receipt to the exact diagnosis payload
 func promotionPayloadSHA256(payload []byte) string {
 	hash := sha256.Sum256(payload)
 	return "sha256:" + hex.EncodeToString(hash[:])

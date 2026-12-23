@@ -10,6 +10,7 @@ package conformance
 // SessionPayload is the register/heartbeat request body
 // (POST /v0/agents/sessions/register and .../heartbeat). Mirrors
 // model.AgentSessionPayload.
+// WO-151: public shape of a register or heartbeat body
 type SessionPayload struct {
 	AgentID           string   `json:"agent_id"`
 	InstallationID    string   `json:"installation_id"`
@@ -28,6 +29,7 @@ type SessionPayload struct {
 }
 
 // SendMessageRequest is the POST /v0/agents/messages/send request body.
+// WO-151: public shape of a send request
 type SendMessageRequest struct {
 	MessageID           string `json:"message_id"`
 	SenderSessionID     string `json:"sender_session_id"`
@@ -41,6 +43,7 @@ type SendMessageRequest struct {
 }
 
 // DeliverMessageRequest is the POST /v0/agents/messages/{id}/deliver request body.
+// WO-151: public shape of a deliver request
 type DeliverMessageRequest struct {
 	SessionID string `json:"session_id"`
 }
@@ -51,6 +54,7 @@ type DeliverMessageRequest struct {
 // provenance that OSS Hivebus and any consumer must both produce. The stale
 // client-supplied participant hint is echoed as ignored_target_participant_id;
 // target_participant_id is the RESOLVED live participant, not the stale hint.
+// WO-174: public shape of a message routed by handle
 type SentByHandleMessage struct {
 	MessageID                   string `json:"message_id"`
 	SenderSessionID             string `json:"sender_session_id"`
@@ -70,6 +74,7 @@ type SentByHandleMessage struct {
 }
 
 // AgentSession is the public session shape embedded in inbox responses.
+// WO-159: public session shape inside an inbox response
 type AgentSession struct {
 	AgentID           string   `json:"agent_id"`
 	InstallationID    string   `json:"installation_id"`
@@ -91,6 +96,7 @@ type AgentSession struct {
 
 // InboxResponse is the GET /v0/agents/sessions/{sessionID}/inbox response body
 // pinned by WO-159.
+// WO-159: the real inbox response envelope
 type InboxResponse struct {
 	Status   string         `json:"status"`
 	Session  AgentSession   `json:"session"`
@@ -98,12 +104,14 @@ type InboxResponse struct {
 }
 
 // MessageEntry is one inbox message with its delivery event history.
+// WO-159: one inbox message with its events
 type MessageEntry struct {
 	Message AgentMessage   `json:"message"`
 	Events  []MessageEvent `json:"events"`
 }
 
 // AgentMessage is the public queued-message shape returned in inbox responses.
+// WO-159: public message shape inside an inbox response
 type AgentMessage struct {
 	MessageID                   string `json:"message_id"`
 	SenderSessionID             string `json:"sender_session_id"`
@@ -128,6 +136,7 @@ type AgentMessage struct {
 }
 
 // MessageEvent is one delivery-state transition in an inbox message history.
+// WO-159: public shape of one delivery event
 type MessageEvent struct {
 	Sequence        int64  `json:"sequence"`
 	MessageID       string `json:"message_id"`
@@ -141,6 +150,7 @@ type MessageEvent struct {
 
 // Sample returns the canonical sample value for a route. These values are
 // deterministic (no clocks, no randomness) so the golden fixtures are stable.
+// WO-151: fixed sample values, so fixtures stay stable
 func Sample(route Route) any {
 	switch route {
 	case RouteSessionRegister, RouteSessionHeartbeat:
@@ -234,6 +244,7 @@ func Sample(route Route) any {
 	}
 }
 
+// WO-159: the session used in the inbox sample
 func sampleAgentSession() AgentSession {
 	return AgentSession{
 		AgentID:         "claude/hivebus",

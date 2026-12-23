@@ -23,6 +23,7 @@ import (
 //
 // On an intentional wire change: update the internal struct AND regenerate the
 // golden (UPDATE_GOLDEN=1 go test ./conformance/...) AND bump conformance.Version.
+// WO-151: runtime types serialize as the public fixtures do
 func TestInternalTypesMatchConformanceContract(t *testing.T) {
 	// Register / heartbeat share model.AgentSessionPayload. Build the internal
 	// value with the SAME field values as conformance.Sample(register).
@@ -121,6 +122,7 @@ func TestInternalTypesMatchConformanceContract(t *testing.T) {
 	}
 }
 
+// WO-161: the real inbox response matches the fixture
 func TestRuntimeInboxHTTPResponseMatchesConformanceContract(t *testing.T) {
 	st := openTestStore(t)
 	keys := mustTestKeyStore(t)
@@ -179,6 +181,7 @@ func TestRuntimeInboxHTTPResponseMatchesConformanceContract(t *testing.T) {
 	}
 }
 
+// WO-161: the test token for each role
 func conformanceAuthHeader(role Role) string {
 	switch role {
 	case RoleOperator:
@@ -188,10 +191,12 @@ func conformanceAuthHeader(role Role) string {
 	}
 }
 
+// WO-151: the registration used by the wire tests
 func conformanceAgentSessionPayload() model.AgentSessionPayload {
 	return conformanceInboxAgentSessionPayload()
 }
 
+// WO-179: a session with a handle and repository
 func conformanceInboxAgentSessionPayload() model.AgentSessionPayload {
 	return model.AgentSessionPayload{
 		AgentID:         "claude/hivebus",
@@ -210,6 +215,7 @@ func conformanceInboxAgentSessionPayload() model.AgentSessionPayload {
 	}
 }
 
+// WO-179: the stored session with a handle and repository
 func conformanceAgentSession() store.AgentSession {
 	return store.AgentSession{
 		AgentID:         "claude/hivebus",

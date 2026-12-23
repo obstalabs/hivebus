@@ -11,6 +11,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-23: a polled task can be claimed
 func TestWorkerPollAndClaimOverHTTP(t *testing.T) {
 	t.Helper()
 
@@ -66,6 +67,7 @@ func TestWorkerPollAndClaimOverHTTP(t *testing.T) {
 	}
 }
 
+// WO-23: a busy worker cannot claim another
 func TestWorkerClaimRejectsSecondActiveLease(t *testing.T) {
 	t.Helper()
 
@@ -112,6 +114,7 @@ func TestWorkerClaimRejectsSecondActiveLease(t *testing.T) {
 	}
 }
 
+// WO-23: creates a thread for worker tests
 func mustCreateThread(t *testing.T, handler http.Handler, thread any) {
 	t.Helper()
 
@@ -125,6 +128,7 @@ func mustCreateThread(t *testing.T, handler http.Handler, thread any) {
 	}
 }
 
+// WO-23: appends and checks the status code
 func mustAppendMessage(t *testing.T, handler http.Handler, threadID string, envelope any, expectedStatus int) {
 	t.Helper()
 
@@ -138,6 +142,7 @@ func mustAppendMessage(t *testing.T, handler http.Handler, threadID string, enve
 	}
 }
 
+// WO-23: encodes a request body or fails the test
 func marshalJSON(t *testing.T, value any) []byte {
 	t.Helper()
 
@@ -149,6 +154,7 @@ func marshalJSON(t *testing.T, value any) []byte {
 	return body
 }
 
+// WO-23: a task acceptance for HTTP tests
 func sampleAcceptedEnvelope(
 	request model.Envelope,
 	workerID string,
@@ -176,6 +182,7 @@ func sampleAcceptedEnvelope(
 	}
 }
 
+// WO-23: a final result for HTTP tests
 func sampleResultEnvelope(
 	request model.Envelope,
 	workerID string,
@@ -203,6 +210,7 @@ func sampleResultEnvelope(
 	}
 }
 
+// WO-35: a result that reports the tools used
 func sampleResultEnvelopeWithTools(
 	request model.Envelope,
 	workerID string,
@@ -239,6 +247,7 @@ func sampleResultEnvelopeWithTools(
 	}
 }
 
+// WO-23: a task addressed to one worker
 func sampleWorkerTask(
 	threadID string,
 	messageID string,
@@ -266,6 +275,7 @@ func sampleWorkerTask(
 	}
 }
 
+// WO-35: a task routed by capability
 func sampleCapabilityTask(
 	threadID string,
 	messageID string,

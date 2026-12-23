@@ -10,6 +10,7 @@ import (
 	"time"
 )
 
+// WO-153: say, then inbox with ack, against the real handler
 func TestBoardroomSayInboxRoundTripThroughRealRuntime(t *testing.T) {
 	const (
 		serverURL     = "http://hivebus.test"
@@ -99,6 +100,7 @@ func TestBoardroomSayInboxRoundTripThroughRealRuntime(t *testing.T) {
 	}
 }
 
+// WO-172: listen --ack reports the delivered ids
 func TestBoardroomListenAckReportsDeliveredIDs(t *testing.T) {
 	const (
 		serverURL     = "http://hivebus.test"
@@ -160,6 +162,7 @@ func TestBoardroomListenAckReportsDeliveredIDs(t *testing.T) {
 	}
 }
 
+// WO-153: an empty inbox reports timeout
 func TestBoardroomListenTimeoutThroughRealRuntime(t *testing.T) {
 	const (
 		serverURL     = "http://hivebus.test"
@@ -196,6 +199,7 @@ func TestBoardroomListenTimeoutThroughRealRuntime(t *testing.T) {
 	}
 }
 
+// WO-153: an unreachable server reports bus_down
 func TestBoardroomListenReportsBusDown(t *testing.T) {
 	oldClient := boardroomHTTPClient
 	boardroomHTTPClient = failingHTTPDoer{err: errors.New("dial failed")}
@@ -223,6 +227,7 @@ func TestBoardroomListenReportsBusDown(t *testing.T) {
 	}
 }
 
+// WO-164: sub-second lifetimes round up
 func TestBoardroomTTLSecondsRoundsPositiveDurations(t *testing.T) {
 	tests := map[string]struct {
 		ttl  time.Duration
@@ -241,6 +246,7 @@ func TestBoardroomTTLSecondsRoundsPositiveDurations(t *testing.T) {
 	}
 }
 
+// WO-164: a negative lifetime is refused
 func TestBoardroomSayRejectsNegativeTTL(t *testing.T) {
 	err := boardroomOptions{
 		serverURL:     "http://hivebus.test",
@@ -257,10 +263,12 @@ func TestBoardroomSayRejectsNegativeTTL(t *testing.T) {
 	}
 }
 
+// WO-153: simulates an unreachable server
 type failingHTTPDoer struct {
 	err error
 }
 
+// WO-153: fails every request
 func (doer failingHTTPDoer) Do(*http.Request) (*http.Response, error) {
 	return nil, doer.err
 }

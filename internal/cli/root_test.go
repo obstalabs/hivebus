@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// WO-173: version output carries the build fields
 func TestVersionCommandPrintsBuildInfo(t *testing.T) {
 	t.Helper()
 
@@ -46,6 +47,7 @@ func TestVersionCommandPrintsBuildInfo(t *testing.T) {
 	}
 }
 
+// WO-173: version --json reports the build fields
 func TestVersionCommandJSONPrintsBuildInfo(t *testing.T) {
 	t.Helper()
 
@@ -86,6 +88,7 @@ func TestVersionCommandJSONPrintsBuildInfo(t *testing.T) {
 	}
 }
 
+// WO-1: the spec names how work is tracked
 func TestSpecCommandPrintsWorkledgerTracking(t *testing.T) {
 	t.Helper()
 
@@ -106,6 +109,7 @@ func TestSpecCommandPrintsWorkledgerTracking(t *testing.T) {
 	}
 }
 
+// WO-1: the sample shows sync as optional
 func TestSampleCasePrintsOptionalCommercialSync(t *testing.T) {
 	t.Helper()
 
@@ -126,6 +130,7 @@ func TestSampleCasePrintsOptionalCommercialSync(t *testing.T) {
 	}
 }
 
+// WO-1: the entry point reaches subcommands
 func TestExecuteRunsVersionCommand(t *testing.T) {
 	t.Helper()
 

@@ -12,6 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-43: a current paid license passes
 func TestVerifyHivebusAcceptsPeriodBoundV2PaidLicense(t *testing.T) {
 	privateKey := testPrivateKey(1)
 	verifier := mustVerifier(t, privateKey)
@@ -47,6 +48,7 @@ func TestVerifyHivebusAcceptsPeriodBoundV2PaidLicense(t *testing.T) {
 	}
 }
 
+// WO-43: a current trial license passes
 func TestVerifyHivebusAcceptsPeriodBoundV2TrialLicense(t *testing.T) {
 	privateKey := testPrivateKey(2)
 	verifier := mustVerifier(t, privateKey)
@@ -67,6 +69,7 @@ func TestVerifyHivebusAcceptsPeriodBoundV2TrialLicense(t *testing.T) {
 	}
 }
 
+// WO-43: the environment key is honoured
 func TestVerifyHivebusUsesVerifyKeyEnv(t *testing.T) {
 	privateKey := testPrivateKey(3)
 	publicKey := privateKey.Public().(ed25519.PublicKey)
@@ -87,6 +90,7 @@ func TestVerifyHivebusUsesVerifyKeyEnv(t *testing.T) {
 	}
 }
 
+// WO-43: another product's license is not enough
 func TestVerifyHivebusRejectsLicenseWithoutHivebusEntitlement(t *testing.T) {
 	privateKey := testPrivateKey(4)
 	verifier := mustVerifier(t, privateKey)
@@ -102,6 +106,7 @@ func TestVerifyHivebusRejectsLicenseWithoutHivebusEntitlement(t *testing.T) {
 	}
 }
 
+// WO-43: listing a product without a tier grants nothing
 func TestVerifyHivebusRejectsProductListWithoutExplicitEntitlement(t *testing.T) {
 	privateKey := testPrivateKey(5)
 	verifier := mustVerifier(t, privateKey)
@@ -117,6 +122,7 @@ func TestVerifyHivebusRejectsProductListWithoutExplicitEntitlement(t *testing.T)
 	}
 }
 
+// WO-43: the retired key prefix is refused
 func TestVerifyHivebusRejectsOldHivebusPrefix(t *testing.T) {
 	privateKey := testPrivateKey(6)
 	verifier := mustVerifier(t, privateKey)
@@ -129,6 +135,7 @@ func TestVerifyHivebusRejectsOldHivebusPrefix(t *testing.T) {
 	}
 }
 
+// WO-43: the retired payload format is refused
 func TestVerifyHivebusRejectsOldPayloadShape(t *testing.T) {
 	privateKey := testPrivateKey(7)
 	publicKey := privateKey.Public().(ed25519.PublicKey)
@@ -156,6 +163,7 @@ func TestVerifyHivebusRejectsOldPayloadShape(t *testing.T) {
 	}
 }
 
+// WO-43: altered keys are refused
 func TestVerifyHivebusRejectsTamperedSignature(t *testing.T) {
 	privateKey := testPrivateKey(8)
 	verifier := mustVerifier(t, privateKey)
@@ -168,6 +176,7 @@ func TestVerifyHivebusRejectsTamperedSignature(t *testing.T) {
 	}
 }
 
+// WO-43: expired licenses are refused
 func TestVerifyHivebusRejectsExpiredLicense(t *testing.T) {
 	privateKey := testPrivateKey(9)
 	verifier := mustVerifier(t, privateKey)
@@ -183,6 +192,7 @@ func TestVerifyHivebusRejectsExpiredLicense(t *testing.T) {
 	}
 }
 
+// WO-43: a license is not valid before its start
 func TestVerifyHivebusRejectsFutureNotBefore(t *testing.T) {
 	privateKey := testPrivateKey(10)
 	verifier := mustVerifier(t, privateKey)
@@ -198,6 +208,7 @@ func TestVerifyHivebusRejectsFutureNotBefore(t *testing.T) {
 	}
 }
 
+// WO-43: small clock differences are tolerated
 func TestVerifyHivebusAcceptsClockSkewBoundaries(t *testing.T) {
 	privateKey := testPrivateKey(11)
 	verifier := mustVerifier(t, privateKey)
@@ -220,6 +231,7 @@ func TestVerifyHivebusAcceptsClockSkewBoundaries(t *testing.T) {
 	}
 }
 
+// WO-43: an unlisted tier is refused
 func TestVerifyHivebusRejectsUnsupportedTier(t *testing.T) {
 	privateKey := testPrivateKey(12)
 	verifier := mustVerifier(t, privateKey)
@@ -232,6 +244,7 @@ func TestVerifyHivebusRejectsUnsupportedTier(t *testing.T) {
 	}
 }
 
+// WO-43: a valid payload for tests
 func validPayload(now time.Time, tier LicenseTier) Payload {
 	return Payload{
 		Version:        licensePayloadVersion,
@@ -249,10 +262,12 @@ func validPayload(now time.Time, tier LicenseTier) Payload {
 	}
 }
 
+// WO-43: the same seed gives the same key
 func testPrivateKey(seed byte) ed25519.PrivateKey {
 	return ed25519.NewKeyFromSeed(bytes.Repeat([]byte{seed}, ed25519.SeedSize))
 }
 
+// WO-43: picks a character that changes the signature
 func differentBase64URLChar(current byte) string {
 	if current == 'A' {
 		return "B"
@@ -260,6 +275,7 @@ func differentBase64URLChar(current byte) string {
 	return "A"
 }
 
+// WO-106: alters signature bytes so the tamper test always fails to verify
 func tamperLicenseSignature(t *testing.T, key string) string {
 	t.Helper()
 
@@ -285,6 +301,7 @@ func tamperLicenseSignature(t *testing.T, key string) string {
 	return tampered
 }
 
+// WO-43: a verifier for a test key
 func mustVerifier(t *testing.T, privateKey ed25519.PrivateKey) *Verifier {
 	t.Helper()
 
@@ -296,6 +313,7 @@ func mustVerifier(t *testing.T, privateKey ed25519.PrivateKey) *Verifier {
 	return verifier
 }
 
+// WO-43: signs a payload into a license key
 func signLicense(t *testing.T, privateKey ed25519.PrivateKey, payload Payload) string {
 	t.Helper()
 

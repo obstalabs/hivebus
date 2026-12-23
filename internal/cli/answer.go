@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-95: answer loop timings, size limits and fixed answer codes
 const (
 	defaultAnswerPollInterval      = 500 * time.Millisecond
 	defaultAnswerHeartbeatInterval = 15 * time.Second
@@ -37,12 +38,14 @@ const (
 	answerRepoStatusUnavailable    = "repo_status_unavailable"
 )
 
+// WO-95: clock and randomness can be replaced, so tests are repeatable
 var (
 	answerNow                      = func() time.Time { return time.Now().UTC() }
 	answerRandomReader             = io.Reader(cryptoRand.Reader)
 	answerHTTPClient   askHTTPDoer = http.DefaultClient
 )
 
+// WO-95: the settings of one answerer run
 type answerOptions struct {
 	agentID           string
 	serverURL         string
@@ -64,6 +67,7 @@ type answerOptions struct {
 	workOrder         string
 }
 
+// WO-95: tells the operator which key and session the answerer uses
 type answerStartupOutput struct {
 	Status          string `json:"status"`
 	AgentID         string `json:"agent_id"`
@@ -72,15 +76,18 @@ type answerStartupOutput struct {
 	AnswerPublicKey string `json:"answer_public_key"`
 }
 
+// WO-95: the inbox as the answerer reads it
 type answerInboxResponse struct {
 	Status   string                     `json:"status"`
 	Messages []answerAgentMessageRecord `json:"messages"`
 }
 
+// WO-95: one inbox entry
 type answerAgentMessageRecord struct {
 	Message answerAgentMessage `json:"message"`
 }
 
+// WO-95: the message fields an answer needs
 type answerAgentMessage struct {
 	MessageID           string `json:"message_id"`
 	SenderSessionID     string `json:"sender_session_id"`
@@ -89,6 +96,7 @@ type answerAgentMessage struct {
 	Body                string `json:"body"`
 }
 
+// WO-95: the reply as sent through the message API
 type answerSendAgentMessageRequest struct {
 	MessageID           string `json:"message_id"`
 	SenderSessionID     string `json:"sender_session_id"`
@@ -98,11 +106,13 @@ type answerSendAgentMessageRequest struct {
 	TTLSeconds          int    `json:"ttl_seconds,omitempty"`
 }
 
+// WO-95: the status part of a server reply
 type answerStatusResponse struct {
 	Status  string          `json:"status"`
 	Message json.RawMessage `json:"message,omitempty"`
 }
 
+// WO-95: the server calls the answer loop needs, replaceable in tests
 type answerTransport interface {
 	RegisterSession(context.Context, model.AgentSessionPayload) error
 	HeartbeatSession(context.Context, model.AgentSessionPayload) error
@@ -111,10 +121,12 @@ type answerTransport interface {
 	DeliverMessage(context.Context, string, string) error
 }
 
+// WO-95: where repository facts come from
 type repoStatusResolver interface {
 	ResolveRepoStatus(context.Context, repoStatusRequest) (repoStatusFacts, error)
 }
 
+// WO-95: which repository the answerer may describe
 type repoStatusRequest struct {
 	AgentID   string
 	Project   string
@@ -123,6 +135,7 @@ type repoStatusRequest struct {
 	WorkOrder string
 }
 
+// WO-95: repository facts an answer may report
 type repoStatusFacts struct {
 	AgentID           string `json:"agent_id"`
 	Project           string `json:"project"`
@@ -141,6 +154,7 @@ type repoStatusFacts struct {
 	WorkOrder         string `json:"wo,omitempty"`
 }
 
+// WO-95: the signed body of a repository status answer
 type repoStatusAnswerPayload struct {
 	QuestionType      string `json:"question_type"`
 	ReadOnly          bool   `json:"read_only"`
@@ -168,6 +182,7 @@ type repoStatusAnswerPayload struct {
 	Nonce          string    `json:"nonce"`
 }
 
+// WO-95: refusal payload for questions it does not answer
 type unsupportedAnswerPayload struct {
 	UnsupportedQueryClass string    `json:"unsupported_query_class"`
 	QuestionType          string    `json:"question_type"`
@@ -178,6 +193,7 @@ type unsupportedAnswerPayload struct {
 	Nonce                 string    `json:"nonce"`
 }
 
+// WO-95: one long-running answer loop and its state
 type answerRunner struct {
 	options    answerOptions
 	transport  answerTransport
@@ -190,6 +206,7 @@ type answerRunner struct {
 	answered   map[string]struct{}
 }
 
+// WO-95: the answer loop's calls to a hivebus server
 type answerHTTPTransport struct {
 	baseURL       string
 	operatorToken string
@@ -197,10 +214,12 @@ type answerHTTPTransport struct {
 	client        askHTTPDoer
 }
 
+// WO-95: reads repository facts from git
 type gitRepoStatusResolver struct {
 	runGit func(context.Context, string, ...string) (string, error)
 }
 
+// WO-95: runs a warm agent that answers read-only queries
 func newAnswerCommand() *cobra.Command {
 	options := answerOptions{
 		pollInterval:      defaultAnswerPollInterval,
@@ -253,12 +272,14 @@ func newAnswerCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-95: injectable client, clock and randomness
 type answerRuntimeDeps struct {
 	client askHTTPDoer
 	random io.Reader
 	now    func() time.Time
 }
 
+// WO-95: validates flags, prepares the key and starts the answer loop
 func runAnswer(
 	ctx context.Context,
 	out io.Writer,
@@ -327,6 +348,7 @@ func runAnswer(
 	return runner.run(signalCtx, out)
 }
 
+// WO-95: registers, then polls and heartbeats until cancelled
 func (runner *answerRunner) run(ctx context.Context, out io.Writer) error {
 	if runner.answered == nil {
 		runner.answered = make(map[string]struct{})
@@ -374,14 +396,17 @@ func (runner *answerRunner) run(ctx context.Context, out io.Writer) error {
 	}
 }
 
+// WO-95: registers the answerer's session
 func (runner *answerRunner) register(ctx context.Context) error {
 	return runner.transport.RegisterSession(ctx, runner.sessionPayload())
 }
 
+// WO-95: keeps the session online
 func (runner *answerRunner) heartbeat(ctx context.Context) error {
 	return runner.transport.HeartbeatSession(ctx, runner.sessionPayload())
 }
 
+// WO-95: what the answerer announces about itself when it registers
 func (runner *answerRunner) sessionPayload() model.AgentSessionPayload {
 	leaseExpiresAt := runner.clock()().Add(runner.options.leaseDuration).UTC()
 	return model.AgentSessionPayload{
@@ -398,6 +423,7 @@ func (runner *answerRunner) sessionPayload() model.AgentSessionPayload {
 	}
 }
 
+// WO-95: answers each new query once
 func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	records, err := runner.transport.FetchInbox(ctx, runner.options.sessionID)
 	if err != nil {
@@ -412,6 +438,7 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	return nil
 }
 
+// WO-95: refuses messages that are not verified queries, and answers the rest
 func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgentMessageRecord) error {
 	recordID := strings.TrimSpace(record.Message.MessageID)
 	var query model.Envelope
@@ -476,6 +503,7 @@ func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgen
 	return runner.deliverIfPossible(ctx, recordID)
 }
 
+// WO-95: builds the signed answer to a query
 func (runner *answerRunner) buildAnswer(
 	ctx context.Context,
 	query model.Envelope,
@@ -578,6 +606,7 @@ func (runner *answerRunner) buildAnswer(
 	return signed, refused, nil
 }
 
+// WO-95: addresses the answer back to the asker
 func (runner *answerRunner) answerSendRequest(answer model.Envelope, questionType string) (answerSendAgentMessageRequest, error) {
 	body, err := json.Marshal(answer)
 	if err != nil {
@@ -598,6 +627,7 @@ func (runner *answerRunner) answerSendRequest(answer model.Envelope, questionTyp
 	}, nil
 }
 
+// WO-95: ignores queries meant for another agent
 func (runner *answerRunner) validateQueryRoute(query model.Envelope) error {
 	target, err := liveAskQueryTarget(query)
 	if err != nil {
@@ -610,6 +640,7 @@ func (runner *answerRunner) validateQueryRoute(query model.Envelope) error {
 	return nil
 }
 
+// WO-95: acknowledges a handled message
 func (runner *answerRunner) deliverIfPossible(ctx context.Context, messageID string) error {
 	if strings.TrimSpace(messageID) == "" {
 		return nil
@@ -618,10 +649,12 @@ func (runner *answerRunner) deliverIfPossible(ctx context.Context, messageID str
 	return runner.transport.DeliverMessage(ctx, messageID, runner.options.sessionID)
 }
 
+// WO-95: refusals are visible with their reason
 func (runner *answerRunner) logRefused(recordID string, queryID string, reason string) {
 	runner.logf("refused message_id=%s query_id=%s reason=%s", recordID, queryID, reason)
 }
 
+// WO-95: logging is optional
 func (runner *answerRunner) logf(format string, args ...any) {
 	if runner.logs == nil {
 		return
@@ -629,6 +662,7 @@ func (runner *answerRunner) logf(format string, args ...any) {
 	_, _ = fmt.Fprintf(runner.logs, format+"\n", args...)
 }
 
+// WO-95: packs observed facts into the answer
 func repoStatusPayload(
 	questionType string,
 	facts repoStatusFacts,
@@ -664,6 +698,7 @@ func repoStatusPayload(
 	return payload
 }
 
+// WO-95: answers have a size limit
 func marshalBoundedAnswerPayload(payload any) ([]byte, error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
@@ -676,6 +711,7 @@ func marshalBoundedAnswerPayload(payload any) ([]byte, error) {
 	return data, nil
 }
 
+// WO-95: reads the query payload and the asker's key
 func verifiedAnswerQuery(query model.Envelope) (askQueryPayload, ed25519.PublicKey, error) {
 	queryPayload, err := decodeAskQueryPayload(query.Payload)
 	if err != nil {
@@ -689,6 +725,7 @@ func verifiedAnswerQuery(query model.Envelope) (askQueryPayload, ed25519.PublicK
 	return queryPayload, publicKey, nil
 }
 
+// WO-95: rejects a malformed asker key
 func parseAnswerQueryPublicKey(encoded string) (ed25519.PublicKey, error) {
 	encoded = strings.TrimSpace(encoded)
 	if encoded == "" {
@@ -705,6 +742,7 @@ func parseAnswerQueryPublicKey(encoded string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(decoded), nil
 }
 
+// WO-95: reports whether a question asks about repository status
 func isRepoStatusQuestionType(questionType string) bool {
 	switch strings.TrimSpace(questionType) {
 	case "repo_status", "canonical_worktree_status":
@@ -714,6 +752,7 @@ func isRepoStatusQuestionType(questionType string) bool {
 	}
 }
 
+// WO-95: finds who the reply goes to
 func answerTargetParticipant(answer model.Envelope) string {
 	if answer.Scope == model.ScopeTargeted && answer.Recipient != "" {
 		return answer.Recipient
@@ -725,6 +764,7 @@ func answerTargetParticipant(answer model.Envelope) string {
 	return ""
 }
 
+// WO-95: answers expire like other messages
 func answerTTLSeconds(ttl time.Duration) int {
 	if ttl <= 0 {
 		return 0
@@ -740,6 +780,7 @@ func answerTTLSeconds(ttl time.Duration) int {
 	return seconds
 }
 
+// WO-95: uses the given key or makes one for this run
 func answerSigningKey(encoded string, random io.Reader) (ed25519.PublicKey, ed25519.PrivateKey, error) {
 	encoded = strings.TrimSpace(encoded)
 	if encoded == "" {
@@ -767,10 +808,12 @@ func answerSigningKey(encoded string, random io.Reader) (ed25519.PublicKey, ed25
 	}
 }
 
+// WO-108: the form in which askers are given the key
 func answerPublicKeyString(publicKey ed25519.PublicKey) string {
 	return base64.StdEncoding.EncodeToString(publicKey)
 }
 
+// WO-108: lets a local asker pick the key up from a file
 func writeAnswerPublicKeyFile(path string, encodedPublicKey string) error {
 	if path == "" {
 		return nil
@@ -788,6 +831,7 @@ func writeAnswerPublicKeyFile(path string, encodedPublicKey string) error {
 	return nil
 }
 
+// WO-95: ids for answers and sessions
 func answerRandomToken(random io.Reader) (string, error) {
 	token := make([]byte, answerRandomTokenBytes)
 	if _, err := io.ReadFull(random, token); err != nil {
@@ -797,6 +841,7 @@ func answerRandomToken(random io.Reader) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(token), nil
 }
 
+// WO-95: trims the flag values
 func (options *answerOptions) normalize() {
 	options.agentID = strings.TrimSpace(options.agentID)
 	options.serverURL = strings.TrimRight(strings.TrimSpace(options.serverURL), "/")
@@ -812,6 +857,7 @@ func (options *answerOptions) normalize() {
 	options.workOrder = strings.TrimSpace(options.workOrder)
 }
 
+// WO-95: fails fast on missing settings
 func (options answerOptions) validate() error {
 	switch {
 	case options.agentID == "":
@@ -843,6 +889,7 @@ func (options answerOptions) validate() error {
 	}
 }
 
+// WO-95: defaults to a real client
 func (deps answerRuntimeDeps) httpClient() askHTTPDoer {
 	if deps.client != nil {
 		return deps.client
@@ -851,6 +898,7 @@ func (deps answerRuntimeDeps) httpClient() askHTTPDoer {
 	return http.DefaultClient
 }
 
+// WO-95: defaults to secure randomness
 func (deps answerRuntimeDeps) randomReader() io.Reader {
 	if deps.random != nil {
 		return deps.random
@@ -859,6 +907,7 @@ func (deps answerRuntimeDeps) randomReader() io.Reader {
 	return cryptoRand.Reader
 }
 
+// WO-95: defaults to the current time
 func (deps answerRuntimeDeps) clock() func() time.Time {
 	if deps.now != nil {
 		return deps.now
@@ -867,6 +916,7 @@ func (deps answerRuntimeDeps) clock() func() time.Time {
 	return time.Now
 }
 
+// WO-95: falls back to the package clock
 func (runner answerRunner) clock() func() time.Time {
 	if runner.now != nil {
 		return runner.now
@@ -875,6 +925,7 @@ func (runner answerRunner) clock() func() time.Time {
 	return time.Now
 }
 
+// WO-95: falls back to the package randomness
 func (runner answerRunner) randomReader() io.Reader {
 	if runner.random != nil {
 		return runner.random
@@ -883,14 +934,17 @@ func (runner answerRunner) randomReader() io.Reader {
 	return cryptoRand.Reader
 }
 
+// WO-95: registration uses the worker token
 func (transport answerHTTPTransport) RegisterSession(ctx context.Context, payload model.AgentSessionPayload) error {
 	return transport.postJSON(ctx, "/v0/agents/sessions/register", transport.workerToken, payload)
 }
 
+// WO-95: heartbeats use the worker token
 func (transport answerHTTPTransport) HeartbeatSession(ctx context.Context, payload model.AgentSessionPayload) error {
 	return transport.postJSON(ctx, "/v0/agents/sessions/heartbeat", transport.workerToken, payload)
 }
 
+// WO-95: reads waiting queries
 func (transport answerHTTPTransport) FetchInbox(ctx context.Context, sessionID string) ([]answerAgentMessageRecord, error) {
 	endpointPath := "/v0/agents/sessions/" + url.PathEscape(sessionID) + "/inbox"
 	var responsePayload answerInboxResponse
@@ -901,19 +955,23 @@ func (transport answerHTTPTransport) FetchInbox(ctx context.Context, sessionID s
 	return responsePayload.Messages, nil
 }
 
+// WO-95: sending uses the operator token
 func (transport answerHTTPTransport) SendAnswer(ctx context.Context, request answerSendAgentMessageRequest) error {
 	return transport.postJSON(ctx, "/v0/agents/messages/send", transport.operatorToken, request)
 }
 
+// WO-95: marks the query handled
 func (transport answerHTTPTransport) DeliverMessage(ctx context.Context, messageID string, sessionID string) error {
 	endpointPath := "/v0/agents/messages/" + url.PathEscape(messageID) + "/deliver"
 	return transport.postJSON(ctx, endpointPath, transport.workerToken, map[string]string{"session_id": sessionID})
 }
 
+// WO-95: shared POST for the calls above
 func (transport answerHTTPTransport) postJSON(ctx context.Context, path string, token string, payload any) error {
 	return transport.doJSON(ctx, http.MethodPost, path, token, payload, nil)
 }
 
+// WO-95: one place that authenticates and checks replies
 func (transport answerHTTPTransport) doJSON(
 	ctx context.Context,
 	method string,
@@ -971,6 +1029,7 @@ func (transport answerHTTPTransport) doJSON(
 	return nil
 }
 
+// WO-95: defaults to a real client
 func (transport answerHTTPTransport) httpClient() askHTTPDoer {
 	if transport.client != nil {
 		return transport.client
@@ -979,6 +1038,7 @@ func (transport answerHTTPTransport) httpClient() askHTTPDoer {
 	return http.DefaultClient
 }
 
+// WO-95: a success code with a rejected status is still a failure
 func validateAnswerStatus(responseBody []byte) error {
 	if len(strings.TrimSpace(string(responseBody))) == 0 {
 		return nil
@@ -1006,6 +1066,7 @@ func validateAnswerStatus(responseBody []byte) error {
 	}
 }
 
+// WO-95: reads repository facts from git when asked
 func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, request repoStatusRequest) (repoStatusFacts, error) {
 	repoPath, err := canonicalRepoPath(request.RepoPath)
 	if err != nil {
@@ -1069,6 +1130,7 @@ func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, req
 	}, nil
 }
 
+// WO-95: resolves symlinks so paths compare reliably
 func canonicalRepoPath(repoPath string) (string, error) {
 	absPath, err := filepath.Abs(strings.TrimSpace(repoPath))
 	if err != nil {
@@ -1081,6 +1143,7 @@ func canonicalRepoPath(repoPath string) (string, error) {
 	return absPath, nil
 }
 
+// WO-119: identifies the git directory beyond its path
 func gitDirDeviceInode(path string) (uint64, uint64) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -1090,6 +1153,7 @@ func gitDirDeviceInode(path string) (uint64, uint64) {
 	return fileInfoDeviceInode(info)
 }
 
+// WO-119: reads device and inode where the platform offers them
 func fileInfoDeviceInode(info os.FileInfo) (uint64, uint64) {
 	if info == nil || info.Sys() == nil {
 		return 0, 0
@@ -1110,6 +1174,7 @@ func fileInfoDeviceInode(info os.FileInfo) (uint64, uint64) {
 	return unsignedStatField(stat, "Dev"), unsignedStatField(stat, "Ino")
 }
 
+// WO-119: reads platform stat fields without per-platform files
 func unsignedStatField(stat reflect.Value, name string) uint64 {
 	field := stat.FieldByName(name)
 	if !field.IsValid() {
@@ -1130,6 +1195,7 @@ func unsignedStatField(stat reflect.Value, name string) uint64 {
 	}
 }
 
+// WO-95: says whether this is the main checkout or a linked worktree
 func gitWorktreeRole(
 	ctx context.Context,
 	repoPath string,
@@ -1165,6 +1231,7 @@ func gitWorktreeRole(
 	return "linked_worktree", nil
 }
 
+// WO-95: runs git inside the named repository
 func runGitCommand(ctx context.Context, repoPath string, args ...string) (string, error) {
 	command := exec.CommandContext(ctx, "git", append([]string{"-C", repoPath}, args...)...)
 	output, err := command.Output()

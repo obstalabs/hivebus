@@ -8,6 +8,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-1: limits are enforced
 func TestValidateEnvelopeRejectsTierOverflow(t *testing.T) {
 	t.Helper()
 
@@ -43,6 +44,7 @@ func TestValidateEnvelopeRejectsTierOverflow(t *testing.T) {
 	}
 }
 
+// WO-1: an envelope passes under the enterprise policy
 func TestValidateEnvelopeAcceptsEnterprisePolicy(t *testing.T) {
 	t.Helper()
 
@@ -90,6 +92,7 @@ func TestValidateEnvelopeAcceptsEnterprisePolicy(t *testing.T) {
 	}
 }
 
+// WO-1: unsigned envelopes are refused
 func TestValidateEnvelopeRejectsUnsignedEnvelope(t *testing.T) {
 	t.Helper()
 
@@ -124,6 +127,7 @@ func TestValidateEnvelopeRejectsUnsignedEnvelope(t *testing.T) {
 	}
 }
 
+// WO-1: tier limits match the table
 func TestLimitsForReturnsConfiguredTierPolicy(t *testing.T) {
 	t.Helper()
 
@@ -134,6 +138,7 @@ func TestLimitsForReturnsConfiguredTierPolicy(t *testing.T) {
 	}
 }
 
+// WO-1: unverified traces are refused
 func TestValidateEnvelopeRejectsUnverifiedTrace(t *testing.T) {
 	t.Helper()
 
@@ -168,6 +173,7 @@ func TestValidateEnvelopeRejectsUnverifiedTrace(t *testing.T) {
 	}
 }
 
+// WO-1: unknown tiers are refused
 func TestValidateEnvelopeRejectsUnknownTier(t *testing.T) {
 	t.Helper()
 

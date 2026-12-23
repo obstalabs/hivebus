@@ -20,6 +20,7 @@ type watchHTTPDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
+// WO-25@v3: follows one thread's events live
 func newWatchCommand() *cobra.Command {
 	var addr string
 	var token string
@@ -45,6 +46,7 @@ func newWatchCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-25@v3: follows a thread's events from the command line
 func runWatch(
 	ctx context.Context,
 	out io.Writer,
@@ -56,6 +58,7 @@ func runWatch(
 	return runWatchWithClient(ctx, out, &http.Client{}, addr, threadID, token, lastEventID)
 }
 
+// WO-113: watching takes its HTTP client as an argument, so tests can inject
 func runWatchWithClient(
 	ctx context.Context,
 	out io.Writer,
@@ -110,6 +113,7 @@ func runWatchWithClient(
 	return consumeSSE(out, resp.Body)
 }
 
+// WO-25@v3: prints each streamed event as one JSON line
 func consumeSSE(out io.Writer, body io.Reader) error {
 	scanner := bufio.NewScanner(body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)

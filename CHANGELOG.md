@@ -15,6 +15,10 @@
 
 ### Changed
 
+- Name the work order behind each declaration of the embed, conformance, boardroom,
+  handle-resolution, version-output, live ask and serve code, leading each
+  declaration;
+  no code changes (hivebus/WO-218)
 - `hivebus version` now follows the NeuroRouter Pro build-provenance shape, reporting `version`, `binary_sha`, and `binary_built_at`; release builds inject the full commit SHA and build timestamp. (hivebus/WO-173)
 
 ### Fixed
@@ -29,6 +33,7 @@
 - Check the changelog format in the test suite, and publish a release only after
   tests, vet and lint pass, with its changelog section as the notes (hivebus/WO-216)
 - Pin the Trivy scan action to the commit of release v0.36.0 (hivebus/WO-221)
+- Take the Go version for release builds from `go.mod` (hivebus/WO-222)
 - Name the work order behind each declaration in comments; no code changes (hivebus/WO-218)
 
 ### Fixed
