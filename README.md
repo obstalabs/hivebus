@@ -264,7 +264,10 @@ letter or digit, and are at most 128 characters. They are compared byte for byte
 form without `/`. Repository, role, capability and handle names hold no control characters and no surrounding
 space. A value outside these rules is refused, never trimmed.
 
-A token file is a JSON list of `id`, `key_hash` and `role` (`operator` or `worker`). The server does not start
+A token file is a JSON list of `id`, `key_hash` and `role` (`operator` or `worker`). An entry may also hold
+`handles` (a list of `handle` and optional `repository`), `channel_roles` and `capabilities`. Two keys for one
+`id` must grant the same, and one handle in one repository belongs to one `id`. The same list may be given in
+`HIVEBUS_TOKENS_JSON` in place of a file. The server does not start
 on an unknown field, a repeated `key_hash`, or one `id` with two roles. Two keys for one `id` with the same
 role are allowed, for rotation.
 

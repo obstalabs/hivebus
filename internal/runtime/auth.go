@@ -40,6 +40,10 @@ type TokenEntry struct {
 	ID      string `json:"id"`
 	KeyHash string `json:"key_hash,omitempty"`
 	Role    Role   `json:"role"`
+	// WO-418: what the operator grants this ID; a worker cannot state any of it.
+	Handles      []HandleGrant `json:"handles,omitempty"`
+	ChannelRoles []string      `json:"channel_roles,omitempty"`
+	Capabilities []string      `json:"capabilities,omitempty"`
 }
 
 // WO-27: the set of credentials the server accepts
@@ -86,6 +90,7 @@ func ParseKeyStore(data []byte) (*KeyStore, error) {
 
 	keys := make(map[string]*TokenEntry, len(entries))
 	roles := make(map[string]Role, len(entries))
+	grants := newGrantSet()
 	for i := range entries {
 		if strings.TrimSpace(entries[i].ID) == "" {
 			return nil, fmt.Errorf("token entry %d is missing id", i)
@@ -108,6 +113,9 @@ func ParseKeyStore(data []byte) (*KeyStore, error) {
 			return nil, fmt.Errorf("token entries for %q differ in role", entries[i].ID)
 		}
 		roles[entries[i].ID] = entries[i].Role
+		if err := grants.add(entries[i]); err != nil {
+			return nil, err
+		}
 		keys[entries[i].KeyHash] = &entries[i]
 	}
 
@@ -116,21 +124,20 @@ func ParseKeyStore(data []byte) (*KeyStore, error) {
 
 // WO-414: the decoder keeps the last of two equal fields, matching names without case, so a file could
 // read one way and load another. Run after a successful decode, so every value is a single token.
+// WO-418: at every depth, because an entry holds lists and objects.
 func refuseRepeatedFields(data []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if first, err := decoder.Token(); err != nil || first != json.Delim('[') {
 		return errors.New("a list of entries is required")
 	}
+	return refuseRepeatedIn(decoder, json.Delim('['))
+}
+
+// WO-418: reads to the end of the object or list that was just opened.
+func refuseRepeatedIn(decoder *json.Decoder, opened json.Delim) error {
+	var seen []string
 	for decoder.More() {
-		open, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-		if open != json.Delim('{') {
-			continue
-		}
-		var seen []string
-		for decoder.More() {
+		if opened == json.Delim('{') {
 			name, err := decoder.Token()
 			if err != nil {
 				return err
@@ -138,18 +145,22 @@ func refuseRepeatedFields(data []byte) error {
 			key, _ := name.(string)
 			// EqualFold, because that is how the decoder matches a name to a field.
 			if slices.ContainsFunc(seen, func(other string) bool { return strings.EqualFold(other, key) }) {
-				return fmt.Errorf("field %q appears twice in one entry", key)
+				return fmt.Errorf("field %q appears twice in one object", key)
 			}
 			seen = append(seen, key)
-			if _, err := decoder.Token(); err != nil {
+		}
+		value, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+		if delim, ok := value.(json.Delim); ok {
+			if err := refuseRepeatedIn(decoder, delim); err != nil {
 				return err
 			}
 		}
-		if _, err := decoder.Token(); err != nil {
-			return err
-		}
 	}
-	return nil
+	_, err := decoder.Token() // the closing bracket
+	return err
 }
 
 // WO-17: accepts signed keys using only a public key

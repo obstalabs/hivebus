@@ -1,0 +1,84 @@
+package runtime
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"github.com/obstalabs/hivebus/internal/model"
+)
+
+// HandleGrant is one address an ID may be reached by.
+// WO-418: a handle, optionally within a repository.
+type HandleGrant struct {
+	Handle     string `json:"handle"`
+	Repository string `json:"repository,omitempty"`
+}
+
+// WO-418: what the file has granted so far, to hold entries to each other.
+type grantSet struct {
+	byID    map[string]string      // ID -> its grants, in one order
+	holders map[HandleGrant]string // handle and repository -> ID
+}
+
+// WO-418: an empty set.
+func newGrantSet() grantSet {
+	return grantSet{byID: map[string]string{}, holders: map[HandleGrant]string{}}
+}
+
+// WO-418: two keys of one ID grant the same, and a handle in a repository belongs to one ID.
+func (g grantSet) add(entry TokenEntry) error {
+	checks := append(model.Labels("channel_roles", entry.ChannelRoles),
+		model.Labels("capabilities", entry.Capabilities)...)
+	for _, pair := range entry.Handles {
+		if pair.Handle == "" {
+			return fmt.Errorf("token entry %q: a handles item needs a handle", entry.ID)
+		}
+		checks = append(checks,
+			model.IDCheck{Field: "handle", Value: pair.Handle, Kind: model.IDKindLabel},
+			model.IDCheck{Field: "repository", Value: pair.Repository, Kind: model.IDKindLabel})
+	}
+	// ValidateIDs leaves an empty value alone, and here it would be a grant of nothing.
+	if slices.Contains(entry.ChannelRoles, "") || slices.Contains(entry.Capabilities, "") {
+		return fmt.Errorf("token entry %q: channel_roles and capabilities hold no empty values", entry.ID)
+	}
+	if err := model.ValidateIDs(checks...); err != nil {
+		return fmt.Errorf("token entry %q: %w", entry.ID, err)
+	}
+
+	canonical, err := canonicalGrants(entry)
+	if err != nil {
+		return err
+	}
+	if previous, seen := g.byID[entry.ID]; seen && previous != canonical {
+		return fmt.Errorf("token entries for %q differ in grants", entry.ID)
+	}
+	g.byID[entry.ID] = canonical
+
+	for _, pair := range entry.Handles {
+		if holder, taken := g.holders[pair]; taken && holder != entry.ID {
+			return fmt.Errorf("token entries %q and %q both hold handle %q in repository %q",
+				holder, entry.ID, pair.Handle, pair.Repository)
+		}
+		g.holders[pair] = entry.ID
+	}
+	return nil
+}
+
+// WO-418: the grants as sets, so that order and repeats within a list do not count as a difference.
+func canonicalGrants(entry TokenEntry) (string, error) {
+	sortedSet := func(values []string) []string {
+		// an omitted list and an empty one grant the same, so neither becomes null
+		sorted := append([]string{}, values...)
+		slices.Sort(sorted)
+		return slices.Compact(sorted)
+	}
+	handles := make([]string, 0, len(entry.Handles))
+	for _, pair := range entry.Handles {
+		handles = append(handles, pair.Handle+"\x00"+pair.Repository)
+	}
+	data, err := json.Marshal([][]string{
+		sortedSet(handles), sortedSet(entry.ChannelRoles), sortedSet(entry.Capabilities),
+	})
+	return string(data), err
+}
