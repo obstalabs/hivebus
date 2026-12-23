@@ -23,7 +23,9 @@ func TestHandlesResolveFromTheTokenFile(t *testing.T) {
 		return e
 	}
 	st := openTestStore(t)
-	keys := testKeys(t,
+	rotated := entry(one, HandleGrant{Handle: "reviewer", Repository: "repo-a"}, HandleGrant{Handle: "solo"})
+	rotated.KeyHash = HashToken("second key of one")
+	keys := testKeys(t, rotated,
 		entry(one, HandleGrant{Handle: "reviewer", Repository: "repo-a"}, HandleGrant{Handle: "solo"}),
 		entry(two, HandleGrant{Handle: "reviewer", Repository: "repo-b"}),
 		entry(claimer), entry(op))
@@ -102,6 +104,26 @@ func TestHandlesResolveFromTheTokenFile(t *testing.T) {
 	if _, message, reply := send(handler, "solo", ""); message.ResolvedTargetSessionID != "s-one" ||
 		message.ResolvedTargetParticipantID != one || message.ResolutionMode != store.ResolutionModeServerSideHandle {
 		t.Errorf("resolution facts = %s", reply)
+	}
+
+	inbox := func(id, session string) int {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodGet, "/v0/agents/sessions/"+session+"/inbox", nil)
+		request.Header.Set("Authorization", "Bearer as "+id)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		var reply inboxResponse
+		if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &reply) != nil {
+			t.Fatalf("inbox = %d %s", recorder.Code, recorder.Body.String())
+		}
+		return len(reply.Messages)
+	}
+	// "a pair" and "a bare handle one ID holds" above, and the two sends to solo
+	if got := inbox(one, "s-one"); got != 4 {
+		t.Errorf("the holder's inbox holds %d, want 4", got)
+	}
+	if got := inbox(claimer, "s-claim-3"); got != 0 {
+		t.Errorf("the claimant's inbox holds %d, want none", got)
 	}
 
 	// a server whose file no longer grants the handle does not route it
