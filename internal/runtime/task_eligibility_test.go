@@ -88,13 +88,14 @@ func TestTaskEligibility(t *testing.T) {
 		holds    map[string][]string
 		admits   map[string]bool
 	}{
-		"to":                        {task([]string{a}, "", ""), nil, map[string]bool{a: true, b: false}},
-		"recipient":                 {task(nil, a, ""), nil, map[string]bool{a: true, b: false}},
-		"recipient and another to":  {task([]string{b}, a, ""), nil, map[string]bool{a: false, b: false}},
-		"capability":                {task(nil, "", "c"), map[string][]string{a: c}, map[string]bool{a: true, b: false}},
-		"to without the capability": {task([]string{a}, "", "c"), map[string][]string{b: c}, map[string]bool{a: false, b: false}},
-		"recipient and capability":  {task(nil, a, "c"), map[string][]string{a: c, b: c}, map[string]bool{a: true, b: false}},
-		"no selector":               {broadcast(task([]string{"x"}, "", "")), map[string][]string{a: c, b: c}, map[string]bool{a: false, b: false}},
+		"to":                               {task([]string{a}, "", ""), nil, map[string]bool{a: true, b: false}},
+		"recipient":                        {task(nil, a, ""), nil, map[string]bool{a: true, b: false}},
+		"recipient and another to":         {task([]string{b}, a, ""), nil, map[string]bool{a: false, b: false}},
+		"capability":                       {task(nil, "", "c"), map[string][]string{a: c}, map[string]bool{a: true, b: false}},
+		"to without the capability":        {task([]string{a}, "", "c"), map[string][]string{b: c}, map[string]bool{a: false, b: false}},
+		"recipient and capability":         {task(nil, a, "c"), map[string][]string{a: c, b: c}, map[string]bool{a: true, b: false}},
+		"recipient without the capability": {task(nil, a, "c"), map[string][]string{b: c}, map[string]bool{a: false, b: false}},
+		"no selector":                      {broadcast(task([]string{"x"}, "", "")), map[string][]string{a: c, b: c}, map[string]bool{a: false, b: false}},
 	} {
 		for id, admitted := range tc.admits {
 			t.Run(name+"/"+id, func(t *testing.T) {
@@ -130,6 +131,19 @@ func TestTaskEligibility(t *testing.T) {
 		}
 		if got := poll(t, do, a, "c", "other"); got != "available" {
 			t.Errorf("poll stating it = %s, want available", got)
+		}
+	})
+
+	t.Run("an omitted or empty list narrows nothing", func(t *testing.T) {
+		do := serve(t, task(nil, "", "c"), map[string][]string{a: c}, true)
+		for name, body := range map[string]map[string]any{
+			"omitted": {"worker_id": a}, "empty": {"worker_id": a, "capabilities": []string{}},
+		} {
+			code, reply := do("/v0/workers/poll", body, a)
+			var result workerPollResponse
+			if code != http.StatusOK || json.Unmarshal(reply, &result) != nil || result.Status != "available" {
+				t.Errorf("%s: poll = %d %s", name, code, reply)
+			}
 		}
 	})
 

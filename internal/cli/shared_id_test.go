@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -352,6 +353,29 @@ func TestAskMarksOnlyABodyThatIsTheReply(t *testing.T) {
 	}
 }
 
+// WO-429: white space does not make it another message.
+func TestAskMarksTheReplyWhateverItsWhiteSpace(t *testing.T) {
+	b := newSharedBus(t)
+	b.answerer(agentX, "x-answer")
+	y := b.answerer(agentY, "y-answer")
+	exchange, err := b.ask(agentX, "x-answer", y, func() {
+		b.poll(y)
+		queued := b.inbox(agentX, "x-answer").Messages[0].Message
+		b.ack(agentX, "x-answer", queued.MessageID)
+		var spread bytes.Buffer
+		if err := json.Indent(&spread, []byte(queued.Body), "", "    "); err != nil {
+			t.Fatal(err)
+		}
+		b.say(agentX, "spread", spread.String())
+	})
+	if err != nil || exchange.Answers != 1 {
+		t.Fatalf("answers %d, %v", exchange.Answers, err)
+	}
+	if left := b.inbox(agentX, "x-answer").Messages; len(left) != 0 {
+		t.Errorf("queued = %d, want the reply taken", len(left))
+	}
+}
+
 // WO-429: a verified answer is returned even when it cannot be marked, with a warning.
 func TestAskWarnsWhenTheReplyCannotBeMarked(t *testing.T) {
 	b := newSharedBus(t)
@@ -407,12 +431,10 @@ func TestAnswerLogsOnceAcrossFailedPolls(t *testing.T) {
 			t.Fatal("the poll did not fail")
 		}
 	}
-	defer func() {
-		b.ack(agentX, "x-answer", "note-1")
-		if err := x.pollOnce(context.Background()); err == nil || len(x.left) != 1 || !has(x.left, "note-2") {
-			t.Errorf("a failed poll kept %d messages that are gone: %v", len(x.left), err)
-		}
-	}()
+	b.ack(agentX, "x-answer", "note-1")
+	if err := x.pollOnce(context.Background()); err == nil || len(x.left) != 1 || !has(x.left, "note-2") {
+		t.Errorf("a failed poll kept %d messages that are gone: %v", len(x.left), err)
+	}
 	for _, note := range []string{"note-1", "note-2"} {
 		if n := strings.Count(b.logs.String(), "message_id="+note); n != 1 {
 			t.Errorf("%s logged %d times, want once: %s", note, n, b.logs.String())

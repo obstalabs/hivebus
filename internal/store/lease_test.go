@@ -329,6 +329,11 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 	if poll, err := st.PollTask(t.Context(), asWorker, "worker.smokevm", nil, capabilityTask.SentAt.Add(time.Minute)); err != nil || poll.Status != PollResultIdle {
 		t.Fatalf("worker token before approval = %#v, %v", poll, err)
 	}
+	claimedAt := capabilityTask.SentAt.Add(time.Minute)
+	acceptance := sampleAcceptedEnvelope(capabilityTask, "worker.smokevm", "msg_accept_approval", "idem_accept_approval", claimedAt)
+	if _, err := st.ClaimTask(t.Context(), asWorker, "worker.smokevm", capabilityTask.MessageID, acceptance, time.Minute, claimedAt); !errors.Is(err, ErrTaskNotFound) {
+		t.Fatalf("worker token claim before approval = %v", err)
+	}
 
 	approved, err := st.ApproveDiscoveredCapability(
 		t.Context(),
@@ -354,6 +359,9 @@ func TestCapabilityDiscoveryPromotesTrustedCapabilitiesToPolling(t *testing.T) {
 	if afterApproval.Status != PollResultAvailable || afterApproval.Task == nil ||
 		afterApproval.Task.Envelope.MessageID != capabilityTask.MessageID {
 		t.Fatalf("expected trusted capability task, got %#v", afterApproval)
+	}
+	if _, err := st.ClaimTask(t.Context(), asWorker, "worker.smokevm", capabilityTask.MessageID, acceptance, time.Minute, claimedAt); err != nil {
+		t.Fatalf("worker token claim after approval = %v", err)
 	}
 }
 

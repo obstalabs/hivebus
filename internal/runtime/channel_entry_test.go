@@ -18,7 +18,7 @@ func TestRestrictedChannelEntryComesFromTheToken(t *testing.T) {
 		entry.KeyHash = HashToken(t.Name() + id)
 		switch id {
 		case granted:
-			entry.ChannelRoles = []string{"security"}
+			entry.ChannelRoles = []string{"first", "security", "last"}
 		case op:
 			entry.Role = RoleOperator
 		}
@@ -110,5 +110,9 @@ func TestRestrictedChannelEntryComesFromTheToken(t *testing.T) {
 	}
 	if code := deliver(outsider, op); code != http.StatusOK {
 		t.Errorf("operator delivers = %d, want 200", code)
+	}
+	// once delivered it is still not the outsider's to hear about
+	if code := deliver(outsider, outsider); code != http.StatusNotFound {
+		t.Errorf("outsider delivers a finalized message = %d, want 404", code)
 	}
 }
