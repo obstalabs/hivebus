@@ -270,7 +270,7 @@ func TestWorkerEnvelopeFieldsAreTheServers(t *testing.T) {
 
 	t.Run("a whole surrogate pair is text", func(t *testing.T) {
 		s := start(t, "", accept(), worker)
-		if code, reply := ask(s, `{"question":"\ud83d\ude00 é"}`); code != http.StatusAccepted {
+		if code, reply := ask(s, `{"question":"\ud83d\ude00 é","round":1}`); code != http.StatusAccepted {
 			t.Errorf("clarification = %d %s", code, reply)
 		}
 	})

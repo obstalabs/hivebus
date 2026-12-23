@@ -106,6 +106,11 @@ grants are allowed, for rotation. `HIVEBUS_TOKENS_JSON` takes the same list in p
 - **Results.** What a worker submits is stored with `trace.verified` false and no promotion status, so recovery
   takes no rejected or superseded facts from it. A clarification payload with unknown, repeated or null
   fields, or text that is not valid Unicode, is answered `400`.
+- **Questions.** A clarification request needs a `question`, a `round` of 1 or more and a deadline in the
+  future. An open question holds up its own task only, not the other tasks of the thread.
+- **Payloads.** A claim, partial or final result whose payload gives a field twice or is not valid Unicode is
+  answered `400`; so is a final result that writes `status`, `summary` or `tools_used` under another case or
+  type. Other fields are yours.
 - **Files.** A worker adds files only to the task it holds a lease on. It reads that task's files, the
   operator's, and those the task names. Files uploaded before 0.4.0 stay readable to a worker only if they
   were attached when the thread was created; operators read them all.

@@ -50,6 +50,8 @@
   bytes (hivebus/WO-435)
 - The copy the upgrade makes is readable only by the account that ran it, and a start that fails says how to go back
   to the previous version (hivebus/WO-437)
+- An open clarification holds up its own task only. A worker's question needs text, a round and a deadline in the
+  future, and a payload that does not say one thing exactly is refused (hivebus/WO-438)
 
 ### Added
 

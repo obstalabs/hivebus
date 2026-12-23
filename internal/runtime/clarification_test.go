@@ -55,7 +55,7 @@ func TestClarificationRequestResponseFlowBlocksCompletionOverHTTP(t *testing.T) 
 		From:           "worker.smokevm",
 		To:             []string{task.From},
 		Type:           model.MessageTypeClarifyRequest,
-		Payload:        []byte(`{"question":"which release?"}`),
+		Payload:        []byte(`{"question":"which release?","round":1}`),
 		ReplyTo:        task.MessageID,
 		Deadline:       &deadline,
 		SentAt:         now.Add(-2 * time.Minute),

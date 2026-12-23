@@ -33,7 +33,7 @@ var leaseOperations = []struct {
 		deadline := time.Now().UTC().Add(5 * time.Minute)
 		question := sampleResultEnvelope(task, worker, "msg_ask", "idem_ask", time.Now().UTC().Add(-time.Minute))
 		question.Type = model.MessageTypeClarifyRequest
-		question.Payload = json.RawMessage(`{"question":"which release?"}`)
+		question.Payload = json.RawMessage(`{"question":"which release?","round":1}`)
 		question.Deadline = &deadline
 		return string(marshalJSON(t, clarificationRequestPayload{WorkerID: worker, Request: question}))
 	}},

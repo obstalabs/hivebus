@@ -199,11 +199,25 @@ func (t *Thread) Transition(next ThreadStatus, at time.Time) error {
 	return nil
 }
 
+// PendingClarification returns the thread's oldest open question, or nil.
 // WO-26: derives the open question from the envelopes
 func (t Thread) PendingClarification(
 	envelopes []Envelope,
 	now time.Time,
 ) (*PendingClarification, error) {
+	pending, err := t.PendingClarifications(envelopes, now)
+	if err != nil || len(pending) == 0 {
+		return nil, err
+	}
+	return &pending[0], nil
+}
+
+// PendingClarifications returns every open question of the thread, oldest first.
+// WO-438: tasks of one thread are asked about independently.
+func (t Thread) PendingClarifications(
+	envelopes []Envelope,
+	now time.Time,
+) ([]PendingClarification, error) {
 	if err := t.Validate(); err != nil {
 		return nil, err
 	}
@@ -246,24 +260,20 @@ func (t Thread) PendingClarification(
 		}
 	}
 
-	var pending *PendingClarification
+	var pending []PendingClarification
 	for _, requestID := range requestOrder {
 		request := clarificationRequests[requestID]
 		if _, ok := resolved[requestID]; ok {
 			continue
 		}
 		taskRequest := taskRequests[strings.TrimSpace(request.ReplyTo)]
-		if pending != nil {
-			return nil, errors.New("multiple pending clarification requests are not supported")
-		}
-		state := PendingClarification{
+		pending = append(pending, PendingClarification{
 			TaskMessageID: taskRequest.MessageID,
 			TaskRequest:   taskRequest,
 			Request:       request,
 			Deadline:      request.Deadline.UTC(),
 			Expired:       request.Deadline.Before(now),
-		}
-		pending = &state
+		})
 	}
 
 	return pending, nil
@@ -275,13 +285,12 @@ func (t Thread) HasPendingClarification(
 	envelopes []Envelope,
 	now time.Time,
 ) (bool, error) {
-	state, err := t.PendingClarification(envelopes, now)
+	pending, err := t.PendingClarifications(envelopes, now)
 	if err != nil {
 		return false, err
 	}
-	if state == nil {
-		return false, nil
-	}
 
-	return strings.TrimSpace(state.TaskMessageID) == strings.TrimSpace(taskMessageID), nil
+	return slices.ContainsFunc(pending, func(state PendingClarification) bool {
+		return strings.TrimSpace(state.TaskMessageID) == strings.TrimSpace(taskMessageID)
+	}), nil
 }

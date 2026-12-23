@@ -28,6 +28,10 @@ func (c Caller) stampEnvelope(envelope *model.Envelope) error {
 	if c.kind != callerWorker {
 		return nil
 	}
+	// WO-438: before anything is read from the payload.
+	if err := exactPayload(envelope.Type, envelope.Payload); err != nil {
+		return fmt.Errorf("invalid payload: %w", err)
+	}
 	if signed(*envelope) {
 		if envelope.From != c.id || envelope.Trace.Verified || envelope.Trace.PromotionStatus != "" {
 			return fmt.Errorf("%w: from, trace.verified, trace.promotion_status", errSignedEnvelopeField)
@@ -68,15 +72,76 @@ func (c Caller) stampClarification(envelope *model.Envelope, task model.Envelope
 		if payload.Authorization != written {
 			return fmt.Errorf("%w: authorization", errSignedEnvelopeField)
 		}
-		return nil
 	}
 	payload.Authorization = written
+	// WO-438: a question has text and a round.
+	if err := payload.Validate(); err != nil {
+		return fmt.Errorf("invalid clarification payload: %w", err)
+	}
+	if signed(*envelope) {
+		return nil
+	}
 	rebuilt, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("marshal clarification payload: %w", err)
 	}
 	envelope.Payload = rebuilt
 	return nil
+}
+
+// WO-438: a worker's payload says one thing: no field given twice, no byte or character the decoder would
+// replace, and in a final result the fields the server reads are under their own names and of their types.
+// Its other fields are the worker's own.
+func exactPayload(kind model.MessageType, data []byte) error {
+	if !utf8.Valid(data) {
+		return errors.New("text must be valid UTF-8")
+	}
+	var written any
+	if err := json.Unmarshal(data, &written); err != nil {
+		return err
+	}
+	// half a surrogate pair decodes to U+FFFD, which the worker did not write
+	literal := bytes.ContainsRune(data, utf8.RuneError) || bytes.Contains(bytes.ToLower(data), []byte(`\ufffd`))
+	if !literal && holdsRune(written, utf8.RuneError) {
+		return errors.New("text must be valid Unicode")
+	}
+	if err := model.RefuseRepeatedFields(data); err != nil {
+		return err
+	}
+	fields, object := written.(map[string]any)
+	if kind != model.MessageTypeTaskResultFinal || !object {
+		return nil
+	}
+	for name := range fields {
+		for _, known := range []string{"status", "summary", "tools_used"} {
+			if name != known && strings.EqualFold(name, known) {
+				return fmt.Errorf("unknown field %q: the field is %q", name, known)
+			}
+		}
+	}
+	var result model.TaskResultFinalPayload
+	return json.Unmarshal(data, &result)
+}
+
+// WO-438: whether any name or string of a decoded value holds r.
+func holdsRune(value any, r rune) bool {
+	switch v := value.(type) {
+	case string:
+		return strings.ContainsRune(v, r)
+	case map[string]any:
+		for name, inner := range v {
+			if strings.ContainsRune(name, r) || holdsRune(inner, r) {
+				return true
+			}
+		}
+	case []any:
+		for _, inner := range v {
+			if holdsRune(inner, r) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // WO-422: the field names of a clarification payload, as written. The decoder also takes them in another

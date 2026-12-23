@@ -186,7 +186,7 @@ func TestNullbotIntakeCreatesThreadAndSupportsClarificationFlow(t *testing.T) {
 		t.Fatalf("Unmarshal(claim) error = %v", err)
 	}
 
-	deadline := now.Add(10 * time.Minute)
+	deadline := time.Now().UTC().Add(10 * time.Minute) // the server refuses one that has passed
 	clarificationBody := marshalJSON(t, clarificationRequestPayload{
 		WorkerID: "worker.smokevm",
 		Request: model.Envelope{
@@ -195,7 +195,7 @@ func TestNullbotIntakeCreatesThreadAndSupportsClarificationFlow(t *testing.T) {
 			From:           "worker.smokevm",
 			To:             []string{"collector.nullbot"},
 			Type:           model.MessageTypeClarifyRequest,
-			Payload:        json.RawMessage(`{"question":"which release candidate should I test?"}`),
+			Payload:        json.RawMessage(`{"question":"which release candidate should I test?","round":1}`),
 			ReplyTo:        initialTask.MessageID,
 			Deadline:       &deadline,
 			SentAt:         now.Add(2 * time.Minute),

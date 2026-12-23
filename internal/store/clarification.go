@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -95,16 +96,21 @@ func (s *Store) AppendClarificationRequest(
 	if request.From != workerID {
 		return errors.New("clarification.request from must match worker_id")
 	}
+	// WO-438: a question that has already run out could never be answered, and would hold its task.
+	if !request.Deadline.After(now) {
+		return errors.New("invalid clarification.request: deadline must be in the future")
+	}
 
 	snapshot, err := loadThreadSnapshotTx(ctx, tx, lease.ThreadID)
 	if err != nil {
 		return err
 	}
-	state, err := snapshot.Thread.PendingClarification(snapshot.pendingCheckEnvelopes(), now)
+	// WO-438: only this task's own question is in the way.
+	open, err := snapshot.Thread.HasPendingClarification(lease.TaskMessageID, snapshot.pendingCheckEnvelopes(), now)
 	if err != nil {
 		return err
 	}
-	if state != nil {
+	if open {
 		return ErrClarificationPending
 	}
 
@@ -147,13 +153,22 @@ func (s *Store) AppendClarificationResponse(
 	if err != nil {
 		return err
 	}
-	state, err := snapshot.Thread.PendingClarification(snapshot.pendingCheckEnvelopes(), now)
+	pending, err := snapshot.Thread.PendingClarifications(snapshot.pendingCheckEnvelopes(), now)
 	if err != nil {
 		return err
 	}
-	if state == nil {
+	if len(pending) == 0 {
 		return ErrClarificationStale
 	}
+	// WO-438: the reply says which question it answers.
+	at := slices.IndexFunc(pending, func(open model.PendingClarification) bool {
+		return open.Request.MessageID == strings.TrimSpace(response.ReplyTo)
+	})
+	if at < 0 && len(pending) > 1 {
+		return errors.New("clarification.response reply_to must match a pending clarification.request")
+	}
+	// with one question open, a reply to something else is told what is wrong with it
+	state := pending[max(at, 0)]
 	if err := response.ValidateClarificationResponse(state.TaskRequest, state.Request); err != nil {
 		return err
 	}
