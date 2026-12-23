@@ -74,6 +74,9 @@
 - CI runs on pull requests to release branches (hivebus/WO-206), and a check on pull requests and on main
   fails when private tooling names or personal signing identifiers are tracked, or when its search
   fails (hivebus/WO-364)
+- `--worker-token-file`, `--operator-token-file` and `--signing-key-file` read a token or key from a file only you
+  can read, so it need not be a program argument; the guides use them and set the mode of the signing seed before
+  writing it (hivebus/WO-436)
 
 ### Fixed
 

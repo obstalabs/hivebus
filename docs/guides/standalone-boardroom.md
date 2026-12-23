@@ -51,30 +51,38 @@ item again.
 ## Authenticated Runtime
 
 For an authenticated runtime, give each agent its own worker token in the server's token file (see
-[Upgrading to 0.4.0](upgrade-0.4.0.md#one-token-per-agent)), omit `--insecure`, and provide the credentials by
-reference from your caller environment. `--from` and `--participant` are the `id` of the worker token.
+[Upgrading to 0.4.0](upgrade-0.4.0.md#one-token-per-agent)), omit `--insecure`, and give each command its tokens in
+files that only you can read, not as arguments, which other users of the machine can see. `--from` and `--participant` are the `id` of the worker token.
 
 `say` needs an operator token, and **an operator token is admitted to everything on the server**, so run it
 only for an agent you would trust with that token. `listen` and `inbox` need only the agent's worker token.
 
 ```bash
+# once: each token in a file of mode 0600
+mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
+touch ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token
+chmod 600 ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token
+printf %s "$HIVEBUS_OPERATOR_BEARER" > ~/.hivebus/operator.token
+printf %s "$HIVEBUS_ARCHITECT_BEARER" > ~/.hivebus/architect.token
+printf %s "$HIVEBUS_CODEX_BEARER" > ~/.hivebus/codex.token
+
 hivebus say --server http://127.0.0.1:7097 \
-  --operator-token "$HIVEBUS_OPERATOR_BEARER" \
-  --worker-token "$HIVEBUS_WORKER_BEARER" \
+  --operator-token-file ~/.hivebus/operator.token \
+  --worker-token-file ~/.hivebus/architect.token \
   --from architect/hivebus \
   --session-id architect-1 \
   --to codex/hivebus \
   "status?"
 
 hivebus listen --server http://127.0.0.1:7097 \
-  --worker-token "$HIVEBUS_WORKER_BEARER" \
+  --worker-token-file ~/.hivebus/codex.token \
   --session-id codex-1 \
   --participant codex/hivebus \
   --ack
 ```
 
-Do not paste credential values into docs, logs, or issue comments. Pass them through the
-calling environment or a local secret manager.
+Do not paste credential values into docs, logs, or issue comments. Keep them in files readable by you alone,
+or in a local secret manager that writes such a file.
 
 ## Command Roles
 

@@ -62,7 +62,8 @@ WO-122). Across machines the answerer's **seed** lives where the answerer runs, 
 needs that answerer's **public key** to pin it.
 
 ```sh
-mkdir -p ~/.hivebus
+mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
+touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed   # before the seed goes in
 head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time, on the machine that ANSWERS
 ```
 
@@ -105,7 +106,7 @@ worker it opens this same `-R` forward as part of dispatch; here we open it by h
 
 The commands below run the bus with `--auth-disabled`, so anyone who can reach that loopback port, on either
 machine, has full use of the bus. On a machine you share, use tokens instead: start the server with
-`--tokens-file` and pass `--operator-token` and `--worker-token` in place of `--insecure`, as in
+`--tokens-file` and pass `--operator-token-file` and `--worker-token-file` in place of `--insecure`, as in
 [With tokens](local-ask-answer.md#with-tokens). The machine that runs `answer` or `ask` then holds an operator
 token, which is admitted to everything on the server.
 
@@ -129,7 +130,7 @@ The remote worker is the warm answerer for its own checkout; the operator asks i
 # --- remote (worker-vm): the warm answerer for THIS remote checkout ---
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
-    --signing-key (cat ~/.hivebus/wl.seed) \
+    --signing-key-file ~/.hivebus/wl.seed \
     --repo /home/worker/checkout-api --project checkout-api
 
 # --- operator: ask the remote for its signed repo_status ---
@@ -147,7 +148,7 @@ echo "what repo status did you observe?" | hivebus ask \
 # --- remote (worker-vm): the warm answerer ---
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
-    --signing-key "$(cat ~/.hivebus/wl.seed)" \
+    --signing-key-file ~/.hivebus/wl.seed \
     --repo /home/worker/checkout-api --project checkout-api
 
 # --- operator: ask (--repo = the REMOTE path, literal, not ~/…) ---
@@ -164,7 +165,7 @@ echo "what repo status did you observe?" | hivebus ask \
 # --- remote (worker-vm): use the repo's absolute path on the remote ---
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
-    --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
+    --signing-key-file "$HOME/.hivebus/wl.seed" \
     --repo /home/worker/checkout-api --project checkout-api
 
 # --- operator: --repo is that same REMOTE absolute path, literal ---
@@ -195,7 +196,7 @@ expand against the remote's own `$HOME`.
 # --- operator: the warm answerer (its own repo, operator-local path) ---
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent architect/operator --session-id operator-1 \
-    --signing-key "$(cat ~/.hivebus/wl.seed)" \
+    --signing-key-file ~/.hivebus/wl.seed \
     --repo /Users/operator/checkout-api --project checkout-api
 
 # --- remote (worker-vm): --repo is the OPERATOR's absolute path, literal ---

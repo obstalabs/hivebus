@@ -270,6 +270,7 @@ func newAskCommand() *cobra.Command {
 	) // WO-122: testable override for local answerer trust pins.
 	cmd.Flags().BoolVar(&options.insecure, "insecure", false, "allow tokenless live ask against a serve --auth-disabled server") // WO-104: match serve --auth-disabled on the dogfood path.
 
+	addSecretFileFlags(cmd, map[string]*string{"operator-token": &options.operatorToken, "worker-token": &options.workerToken})
 	return cmd
 }
 

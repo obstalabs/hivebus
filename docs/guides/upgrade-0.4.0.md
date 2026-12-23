@@ -122,11 +122,12 @@ An operator can approve again only a capability the server has recorded from tha
 List them, then approve by ID; grant any other in the token file.
 
 ```bash
-curl -H "Authorization: Bearer $HIVEBUS_OPERATOR_BEARER" \
-  http://127.0.0.1:7081/v0/workers/codex%2Fhivebus/capabilities
+# the operator token from its file (mode 0600), not as an argument
+auth() { printf 'Authorization: Bearer %s' "$(cat ~/.hivebus/operator.token)"; }
 
-curl -X POST -H "Authorization: Bearer $HIVEBUS_OPERATOR_BEARER" \
-  -d '{"approved_by": "operator"}' \
+auth | curl -H @- http://127.0.0.1:7081/v0/workers/codex%2Fhivebus/capabilities
+
+auth | curl -X POST -H @- -d '{"approved_by": "operator"}' \
   "http://127.0.0.1:7081/v0/workers/codex%2Fhivebus/capabilities/$CAPABILITY_ID/approve"
 ```
 
@@ -144,6 +145,10 @@ machine, use an SSH tunnel.
 
 Pass the token's `id` as `--from`, `--agent` or `--participant`. `ask` registers its session under `--from`,
 and `answer` registers again when its session is gone.
+
+These commands also read `--operator-token-file`, `--worker-token-file` and, for `answer`,
+`--signing-key-file`: a file only you can read, so that the value is not among the program's arguments, which
+other users of the machine can see.
 
 `ask`, `answer` and `say` send messages, and sending needs an operator token. **An operator token is admitted
 to everything on the server:** it sends as any participant, reads every inbox and file, creates and dispatches

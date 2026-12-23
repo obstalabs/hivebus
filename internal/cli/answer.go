@@ -280,6 +280,11 @@ func newAnswerCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&options.printPublicKey, "print-public-key", false, "print the base64 ed25519 answer public key and exit") // WO-108: stdout-only discovery mode.
 	cmd.Flags().StringVar(&options.leaseID, "lease", "", "optional lease provenance for repo_status answers")
 	cmd.Flags().StringVar(&options.workOrder, "wo", "", "optional work-order provenance for repo_status answers")
+	addSecretFileFlags(cmd, map[string]*string{
+		"operator-token": &options.operatorToken,
+		"worker-token":   &options.workerToken,
+		"signing-key":    &options.signingKey,
+	})
 
 	return cmd
 }

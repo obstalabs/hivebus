@@ -42,7 +42,8 @@ The answerer signs every answer. Use a **stable** 32-byte base64 seed so its pub
 key does not change across restarts. Generate it once and save it.
 
 ```sh
-mkdir -p ~/.hivebus
+mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
+touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed   # before the seed goes in
 head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time only
 ```
 
@@ -62,7 +63,7 @@ env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
 # --- terminal 2: the warm answerer (repo_status for THIS repo) ---
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
-    --signing-key (cat ~/.hivebus/wl.seed) \
+    --signing-key-file ~/.hivebus/wl.seed \
     --repo ~/dev/obstalabs-github/hivebus --project hivebus
 
 	# --- terminal 3: ask ---
@@ -88,7 +89,7 @@ env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
 # --- terminal 2: the warm answerer ---
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
-    --signing-key "$(cat ~/.hivebus/wl.seed)" \
+    --signing-key-file ~/.hivebus/wl.seed \
     --repo ~/dev/obstalabs-github/hivebus --project hivebus
 
 # --- terminal 3: ask ---
@@ -113,7 +114,7 @@ env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
 # terminal 2
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
-    --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
+    --signing-key-file "$HOME/.hivebus/wl.seed" \
     --repo "$HOME/dev/obstalabs-github/hivebus" --project hivebus
 
 # terminal 3
@@ -129,13 +130,13 @@ echo "which checkout is canonical and what is HEAD?" | hivebus ask \
 ## Adding more repos
 
 Run one `answer` per repo you want queryable. Give each a distinct `--agent`,
-`--session-id`, `--repo`, and stable seed:
+`--session-id`, `--repo`, and stable seed, made the same way as the first (mode `0600` before it is written):
 
 ```sh
 # a second answerer for the workledger repo
 hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/wl-repo --session-id wl-repo-1 \
-	    --signing-key "$(cat ~/.hivebus/wl-repo.seed)" \
+	    --signing-key-file ~/.hivebus/wl-repo.seed \
 	    --repo ~/dev/obstalabs-github/workledger --project workledger
 ```
 
@@ -154,7 +155,21 @@ Without `--auth-disabled`, give each agent its own worker token and list it in t
 and file, creates and dispatches tasks and approves capabilities. Run `answer` only for an agent you would
 trust with that token.
 
-With tokens in the environment (bash, zsh and sh; in fish write `(cat …)` for `"$(cat …)"`):
+Give the commands the tokens in files, not as arguments: other users of the machine can see the arguments of
+a running program. `--operator-token-file`, `--worker-token-file` and `--signing-key-file` read a file, which
+must be readable by you alone; the plain flags still work, and giving both is refused. With the tokens in your
+environment, write each file once, one for each agent's own token:
+
+```sh
+mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
+touch ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token
+chmod 600 ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token
+printf %s "$HIVEBUS_OPERATOR_BEARER" > ~/.hivebus/operator.token
+printf %s "$HIVEBUS_AGENT_BEARER" > ~/.hivebus/agent.token
+printf %s "$HIVEBUS_ASKER_BEARER" > ~/.hivebus/asker.token
+```
+
+Then (every shell):
 
 ```sh
 # terminal 1
@@ -163,21 +178,21 @@ env -u WORKLEDGER_API_KEY hivebus serve --tokens-file "$HOME/.hivebus/tokens.jso
 
 # terminal 2: --agent is the id of the worker token
 env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 \
-    --operator-token "$HIVEBUS_OPERATOR_BEARER" --worker-token "$HIVEBUS_WORKER_BEARER" \
+    --operator-token-file ~/.hivebus/operator.token --worker-token-file ~/.hivebus/agent.token \
     --agent workledger/agent --session-id wl-1 \
-    --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
+    --signing-key-file "$HOME/.hivebus/wl.seed" \
     --repo "$HOME/dev/obstalabs-github/hivebus" --project hivebus
 
 # terminal 3: --from is the id of the asker's own worker token
 echo "which checkout is canonical and what is HEAD?" | hivebus ask \
     --server http://127.0.0.1:7097 \
-    --operator-token "$HIVEBUS_OPERATOR_BEARER" --worker-token "$HIVEBUS_WORKER_BEARER" \
+    --operator-token-file ~/.hivebus/operator.token --worker-token-file ~/.hivebus/asker.token \
     --to workledger/agent --from architect/session --type repo_status \
     --repo "$HOME/dev/obstalabs-github/hivebus" \
     --session-id asker-1 --timeout 6s
 ```
 
-`HIVEBUS_WORKER_BEARER` differs between terminals 2 and 3: each holds that agent's own token.
+Terminals 2 and 3 name different worker token files: each agent has its own token.
 
 ---
 

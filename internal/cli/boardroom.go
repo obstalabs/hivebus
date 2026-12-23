@@ -172,6 +172,7 @@ func newSayCommand() *cobra.Command {
 	cmd.Flags().StringVar(&options.operatorToken, "operator-token", "", "operator auth token for send")
 	cmd.Flags().StringVar(&options.workerToken, "worker-token", "", "worker auth token for session registration")
 	cmd.Flags().BoolVar(&options.insecure, "insecure", false, "allow tokenless calls against a serve --auth-disabled server")
+	addSecretFileFlags(cmd, map[string]*string{"operator-token": &options.operatorToken, "worker-token": &options.workerToken})
 	return cmd
 }
 
@@ -233,6 +234,7 @@ func addBoardroomInboxFlags(cmd *cobra.Command, options *boardroomOptions) {
 	cmd.Flags().StringVar(&options.workerToken, "worker-token", "", "worker auth token for inbox and delivery")
 	cmd.Flags().BoolVar(&options.insecure, "insecure", false, "allow tokenless calls against a serve --auth-disabled server")
 	cmd.Flags().BoolVar(&options.ack, "ack", false, "mark returned messages delivered")
+	addSecretFileFlags(cmd, map[string]*string{"worker-token": &options.workerToken})
 }
 
 // WO-153: registers the sender, then sends
