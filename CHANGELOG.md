@@ -4,6 +4,7 @@
 
 ### Added
 
+- Run CI on pull requests to release branches (hivebus/WO-206)
 - A check on every pull request and on main that fails when private tooling names
   or personal signing identifiers are tracked, or when its search
   fails (hivebus/WO-364)
