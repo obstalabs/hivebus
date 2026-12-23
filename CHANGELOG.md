@@ -30,6 +30,7 @@
 - `ask` registers its session under its own `--from` ID, with a token too, and `answer` registers again when
   its session is gone, so it keeps running across an upgrade or a replacement (hivebus/WO-417)
 - `serve --auth-disabled` listens only on a loopback address (hivebus/WO-417)
+- Two internal error values that nothing returned are gone (hivebus/WO-415, hivebus/WO-416)
 - A token file with an unknown field, a repeated key hash or one ID with two roles now
   stops the server (hivebus/WO-414)
 - Worker routes are registered through one router that applies authentication itself;

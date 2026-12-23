@@ -41,7 +41,7 @@ func (s *server) handleClarificationRequest(w http.ResponseWriter, r *http.Reque
 	case errors.Is(err, store.ErrLeaseExpired), errors.Is(err, store.ErrLeaseFinalized),
 		errors.Is(err, store.ErrClarificationPending):
 		writeError(w, http.StatusConflict, err)
-	case errors.Is(err, store.ErrLeaseNotOwned), errors.Is(err, store.ErrNotCallerParticipant):
+	case errors.Is(err, store.ErrNotCallerParticipant):
 		writeError(w, http.StatusForbidden, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)

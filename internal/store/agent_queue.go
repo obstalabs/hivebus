@@ -37,10 +37,9 @@ var (
 	// WO-415: a worker named a participant other than its own.
 	ErrNotCallerParticipant = errors.New("a worker token acts only as the participant with its ID")
 	// WO-415: says nothing about who holds it.
-	ErrSessionInUse           = errors.New("session_id is in use")
-	ErrAgentMessageNotFound   = errors.New("agent message not found")
-	ErrAgentMessageFinalized  = errors.New("agent message is already finalized")
-	ErrAgentMessageWrongQueue = errors.New("agent message does not belong to the requesting session")
+	ErrSessionInUse          = errors.New("session_id is in use")
+	ErrAgentMessageNotFound  = errors.New("agent message not found")
+	ErrAgentMessageFinalized = errors.New("agent message is already finalized")
 
 	// WO-174: server-side handle-resolution outcomes. The runtime maps these to
 	// the wire error codes target_handle_not_found (404), target_handle_not_live

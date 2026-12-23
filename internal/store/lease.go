@@ -26,7 +26,6 @@ var (
 	ErrLeaseNotFound      = errors.New("lease not found")
 	ErrLeaseExpired       = errors.New("lease expired")
 	ErrLeaseFinalized     = errors.New("lease already finalized")
-	ErrLeaseNotOwned      = errors.New("lease is owned by another worker")
 )
 
 // WO-23: a lease is in exactly one of a few states

@@ -320,7 +320,7 @@ func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Reques
 	switch {
 	case errors.Is(err, store.ErrAgentSessionNotFound), errors.Is(err, store.ErrAgentMessageNotFound):
 		writeError(w, http.StatusNotFound, err)
-	case errors.Is(err, store.ErrAgentMessageFinalized), errors.Is(err, store.ErrAgentMessageWrongQueue):
+	case errors.Is(err, store.ErrAgentMessageFinalized):
 		writeError(w, http.StatusConflict, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
