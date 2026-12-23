@@ -58,10 +58,6 @@ func liveSession(caller int, at time.Time) model.AgentSessionPayload {
 func TestConcurrentRegister(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 4, 18, 2, 0, 0, 0, time.UTC)
-	// a database adds one column at its first registration, outside any transaction; that is not this test
-	if err := st.ensureAgentSessionAnswerPublicKeyColumn(t.Context()); err != nil {
-		t.Fatalf("ensureAgentSessionAnswerPublicKeyColumn() error = %v", err)
-	}
 	atOnce(t, concurrentRounds, func(caller, _ int) error {
 		_, err := st.RegisterAgentSession(context.Background(), LocalCaller(), liveSession(caller, now),
 			model.MessageTypeAgentSessionRegistered, now)

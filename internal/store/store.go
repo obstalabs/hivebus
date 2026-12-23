@@ -494,6 +494,13 @@ func migrate(ctx context.Context, db execer) error {
 	`); err != nil {
 		return err
 	}
+	// WO-434: every column is made here, before anything listens; adding one on first use let two first
+	// callers both add it.
+	if err := execIgnoreDuplicateColumn(ctx, db, `
+		ALTER TABLE agent_sessions ADD COLUMN answer_public_key TEXT NOT NULL DEFAULT ''
+	`); err != nil {
+		return err
+	}
 	// WO-161: queued inbox reloads must preserve the target session answer key.
 	if err := execIgnoreDuplicateColumn(ctx, db, `
 		ALTER TABLE agent_messages ADD COLUMN target_answer_public_key TEXT NOT NULL DEFAULT ''

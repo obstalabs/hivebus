@@ -80,6 +80,8 @@
 - `answer` no longer marks messages it does not handle as read; `ask` uses a live session of its own instead
   of registering over it, so an agent can answer and ask under one ID, and marks as delivered only the queued
   message that is the reply it verified (hivebus/WO-429)
+- The first registrations on a new database no longer refuse one of the callers when they arrive
+  together (hivebus/WO-434)
 
 ## [0.3.5] - 2026-12-23
 

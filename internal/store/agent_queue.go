@@ -229,90 +229,6 @@ func (s *Store) LoadChannel(ctx context.Context, channelID string) (model.Channe
 	`, channelID))
 }
 
-// WO-122: adds the answer key column to a database that lacks it
-func (s *Store) ensureAgentSessionAnswerPublicKeyColumn(ctx context.Context) error {
-	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(agent_sessions)`)
-	if err != nil {
-		return fmt.Errorf("inspect agent_sessions schema: %w", err)
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-
-	present := make(map[string]struct{})
-	for rows.Next() {
-		var cid int
-		var name string
-		var columnType string
-		var notNull int
-		var defaultValue sql.NullString
-		var primaryKey int
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return fmt.Errorf("scan agent_sessions schema: %w", err)
-		}
-		present[name] = struct{}{}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("iterate agent_sessions schema: %w", err)
-	}
-
-	// WO-174: keep handle/repository on the lazy path alongside answer_public_key
-	// so queue/inbox operations never SELECT a column a partially-migrated DB lacks.
-	for _, column := range []string{"answer_public_key", "handle", "repository"} {
-		if _, ok := present[column]; ok {
-			continue
-		}
-		if _, err := s.db.ExecContext(ctx, fmt.Sprintf(
-			`ALTER TABLE agent_sessions ADD COLUMN %s TEXT NOT NULL DEFAULT ''`, column,
-		)); err != nil {
-			return fmt.Errorf("add %s to agent_sessions: %w", column, err)
-		}
-	}
-
-	return nil
-}
-
-// WO-175: adds resolution columns a database lacks
-func (s *Store) ensureAgentMessageResolutionColumns(ctx context.Context) error {
-	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(agent_messages)`)
-	if err != nil {
-		return fmt.Errorf("inspect agent_messages schema: %w", err)
-	}
-	defer func() {
-		_ = rows.Close()
-	}()
-
-	present := make(map[string]struct{})
-	for rows.Next() {
-		var cid int
-		var name string
-		var columnType string
-		var notNull int
-		var defaultValue sql.NullString
-		var primaryKey int
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return fmt.Errorf("scan agent_messages schema: %w", err)
-		}
-		present[name] = struct{}{}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("iterate agent_messages schema: %w", err)
-	}
-
-	for _, column := range agentMessageResolutionColumns {
-		if _, ok := present[column]; ok {
-			continue
-		}
-		if _, err := s.db.ExecContext(ctx, fmt.Sprintf(
-			`ALTER TABLE agent_messages ADD COLUMN %s TEXT NOT NULL DEFAULT ''`, column,
-		)); err != nil {
-			return fmt.Errorf("add %s to agent_messages: %w", column, err)
-		}
-	}
-
-	return nil
-}
-
 // WO-20: records a session or heartbeat and replaces the agent's previous online one
 // WO-413: refuses a call that names no caller.
 func (s *Store) RegisterAgentSession(
@@ -341,9 +257,6 @@ func (s *Store) RegisterAgentSession(
 	}
 	if ctx == nil {
 		ctx = context.Background()
-	}
-	if err := s.ensureAgentSessionAnswerPublicKeyColumn(ctx); err != nil {
-		return AgentSession{}, err
 	}
 	if at.IsZero() {
 		at = time.Now().UTC()
@@ -521,12 +434,6 @@ func (s *Store) QueueAgentMessage(
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if err := s.ensureAgentSessionAnswerPublicKeyColumn(ctx); err != nil {
-		return AgentMessageRecord{}, err
-	}
-	if err := s.ensureAgentMessageResolutionColumns(ctx); err != nil {
-		return AgentMessageRecord{}, err
-	}
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -686,9 +593,6 @@ func (s *Store) ResolveTargetHandle(
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if err := s.ensureAgentSessionAnswerPublicKeyColumn(ctx); err != nil {
-		return ResolvedTargetHandle{}, err
-	}
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -791,12 +695,6 @@ func (s *Store) PeekAgentInbox(
 	}
 	if ctx == nil {
 		ctx = context.Background()
-	}
-	if err := s.ensureAgentSessionAnswerPublicKeyColumn(ctx); err != nil {
-		return AgentSession{}, nil, err
-	}
-	if err := s.ensureAgentMessageResolutionColumns(ctx); err != nil {
-		return AgentSession{}, nil, err
 	}
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -911,12 +809,6 @@ func (s *Store) DeliverAgentMessage(
 	}
 	if ctx == nil {
 		ctx = context.Background()
-	}
-	if err := s.ensureAgentSessionAnswerPublicKeyColumn(ctx); err != nil {
-		return AgentMessageRecord{}, err
-	}
-	if err := s.ensureAgentMessageResolutionColumns(ctx); err != nil {
-		return AgentMessageRecord{}, err
 	}
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -1034,9 +926,6 @@ func (s *Store) GetAgentMessage(
 	}
 	if ctx == nil {
 		ctx = context.Background()
-	}
-	if err := s.ensureAgentMessageResolutionColumns(ctx); err != nil {
-		return AgentMessageRecord{}, err
 	}
 	if now.IsZero() {
 		now = time.Now().UTC()
