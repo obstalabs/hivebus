@@ -146,6 +146,9 @@ func TestSessionRoutesActOnlyForTheToken(t *testing.T) {
 		if code, body := b.session("alice", "heartbeat", "alice", "s-new"); code != http.StatusOK {
 			t.Errorf("heartbeat of an expired, unreplaced session = %d: %s", code, body)
 		}
+		if _, inbox := b.inbox("alice", "s-new"); !strings.Contains(inbox, "2126-01-01T00:00:00Z") {
+			t.Errorf("the renewal of an expired session was not stored: %s", inbox)
+		}
 	})
 
 	t.Run("GET sessions/inbox session_owner", func(t *testing.T) {
@@ -219,4 +222,28 @@ func TestSessionRoutesActOnlyForTheToken(t *testing.T) {
 			t.Errorf("delivering one's own message twice = %d: %s", code, body)
 		}
 	})
+}
+
+// WO-428: a newer session replaces every older one, so an offline one cannot come back by heartbeat.
+func TestRegisterReplacesOfflineSessions(t *testing.T) {
+	b := newSessionBus(t)
+	b.register("alice", "s-old")
+	b.register("bob", "s-bob")
+	for as, session := range map[string]string{"alice": "s-old", "bob": "s-bob"} {
+		code, body := b.do(as, http.MethodPost, "/v0/agents/sessions/heartbeat", fmt.Sprintf(
+			`{"session_id":%q,"participant_id":%q,"agent_id":"agent","installation_id":"host",`+
+				`"delivery_mode":"queued_delivery",`+
+				`"session_status":"offline","lease_expires_at":"2126-01-01T00:00:00Z"}`, session, as))
+		if code != http.StatusOK {
+			t.Fatalf("going offline = %d: %s", code, body)
+		}
+	}
+	b.register("alice", "s-new")
+
+	if code, body := b.session("alice", "heartbeat", "alice", "s-old"); code != http.StatusNotFound {
+		t.Errorf("heartbeat of the replaced offline session = %d: %s", code, body)
+	}
+	if code, body := b.session("bob", "heartbeat", "bob", "s-bob"); code != http.StatusOK {
+		t.Errorf("another participant's offline session = %d: %s", code, body)
+	}
 }

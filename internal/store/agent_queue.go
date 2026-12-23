@@ -366,17 +366,18 @@ func (s *Store) RegisterAgentSession(
 		return AgentSession{}, err
 	}
 
+	// WO-428: every other session not yet replaced, whatever its status, so none can come back by heartbeat.
 	if eventType == model.MessageTypeAgentSessionRegistered {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE agent_sessions
 			SET session_status = ?, last_seen_at = ?
-			WHERE participant_id = ? AND session_id <> ? AND session_status = ?
+			WHERE participant_id = ? AND session_id <> ? AND session_status <> ?
 		`,
 			string(model.AgentSessionReplaced),
 			formatTime(at),
 			payload.ParticipantID,
 			payload.SessionID,
-			string(model.AgentSessionOnline),
+			string(model.AgentSessionReplaced),
 		); err != nil {
 			return AgentSession{}, fmt.Errorf("replace previous agent sessions: %w", err)
 		}
