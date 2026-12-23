@@ -554,11 +554,9 @@ func buildFixtureAnswer(
 	return model.SignEnvelope(answer, answerPrivateKey)
 }
 
-// WO-108: without auth, the asker registers itself first
+// WO-108: the asker registers itself before it asks.
+// WO-417: with a token too, so it has its own session after an upgrade.
 func (transport askLiveTransport) registerAskerSession(options askOptions) error {
-	if !options.insecure {
-		return nil
-	}
 	if transport.registered != nil {
 		if _, exists := transport.registered[options.sessionID]; exists {
 			return nil
@@ -566,7 +564,7 @@ func (transport askLiveTransport) registerAskerSession(options askOptions) error
 	}
 
 	payload := model.AgentSessionPayload{
-		AgentID:        options.sessionID,
+		AgentID:        options.from, // WO-417: the asker's own ID; the session ID names only the session.
 		InstallationID: "local",
 		SessionID:      options.sessionID,
 		ParticipantID:  options.from,

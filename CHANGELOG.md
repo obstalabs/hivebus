@@ -27,6 +27,9 @@
   that had gone offline (hivebus/WO-428)
 - A worker token polls, claims, renews, completes, streams and asks only as the worker
   with its ID, and another worker's lease answers like an unknown one (hivebus/WO-416)
+- `ask` registers its session under its own `--from` ID, with a token too, and `answer` registers again when
+  its session is gone, so it keeps running across an upgrade or a replacement (hivebus/WO-417)
+- `serve --auth-disabled` listens only on a loopback address (hivebus/WO-417)
 - A token file with an unknown field, a repeated key hash or one ID with two roles now
   stops the server (hivebus/WO-414)
 - Worker routes are registered through one router that applies authentication itself;

@@ -528,8 +528,8 @@ func TestAskCommandInsecureSelfRegistersSessionBeforeSend(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Fatalf("Decode(register payload) error = %v", err)
 			}
-			if payload.AgentID != "asker-session" {
-				t.Fatalf("register agent_id = %q, want asker-session", payload.AgentID)
+			if payload.AgentID != "architect/agent" { // WO-417: the asker's own ID
+				t.Fatalf("register agent_id = %q, want architect/agent", payload.AgentID)
 			}
 			if payload.InstallationID != "local" {
 				t.Fatalf("register installation_id = %q, want local", payload.InstallationID)
@@ -1879,7 +1879,14 @@ func withAskHTTPHandler(t *testing.T, handler http.Handler) string {
 	t.Helper()
 
 	oldClient := askHTTPClient
-	askHTTPClient = handlerBackedClient(handler)
+	askHTTPClient = handlerBackedClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// WO-417: ask registers with its token first; the fakes are about what follows.
+		if r.URL.Path == "/v0/agents/sessions/register" && r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusCreated)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	}))
 	t.Cleanup(func() {
 		askHTTPClient = oldClient
 	})

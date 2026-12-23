@@ -402,8 +402,15 @@ func (runner *answerRunner) register(ctx context.Context) error {
 }
 
 // WO-95: keeps the session online
+// WO-417: a session the server no longer has (replaced, or reset by an upgrade) is registered again.
 func (runner *answerRunner) heartbeat(ctx context.Context) error {
-	return runner.transport.HeartbeatSession(ctx, runner.sessionPayload())
+	err := runner.transport.HeartbeatSession(ctx, runner.sessionPayload())
+	var refused *answerStatusError
+	if errors.As(err, &refused) && refused.code == http.StatusNotFound {
+		runner.logf("answerer session gone, registering again session_id=%s", runner.options.sessionID)
+		return runner.register(ctx)
+	}
+	return err
 }
 
 // WO-95: what the answerer announces about itself when it registers
@@ -971,6 +978,17 @@ func (transport answerHTTPTransport) postJSON(ctx context.Context, path string, 
 	return transport.doJSON(ctx, http.MethodPost, path, token, payload, nil)
 }
 
+// WO-417: keeps the status code of a refused call, so the loop can act on it.
+type answerStatusError struct {
+	method, path, body string
+	code               int
+}
+
+// WO-417: the same text the answerer has always logged.
+func (e *answerStatusError) Error() string {
+	return fmt.Sprintf("answerer %s %s failed: status %d: %s", e.method, e.path, e.code, e.body)
+}
+
 // WO-95: one place that authenticates and checks replies
 func (transport answerHTTPTransport) doJSON(
 	ctx context.Context,
@@ -1015,7 +1033,8 @@ func (transport answerHTTPTransport) doJSON(
 		return err
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("answerer %s %s failed: status %d: %s", method, path, response.StatusCode, strings.TrimSpace(string(responseBody)))
+		return &answerStatusError{method: method, path: path, code: response.StatusCode,
+			body: strings.TrimSpace(string(responseBody))}
 	}
 	if responsePayload != nil && len(strings.TrimSpace(string(responseBody))) > 0 {
 		if err := json.Unmarshal(responseBody, responsePayload); err != nil {

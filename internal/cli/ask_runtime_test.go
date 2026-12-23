@@ -27,6 +27,7 @@ import (
 // send path, and ask polls its real asker inbox and verifies the answer.
 func TestAskCommandRoundTripsThroughRealRuntimeHandler(t *testing.T) {
 	withDeterministicAskRuntime(t)
+	askNow = time.Now // WO-417: ask registers a lease from its clock, and the server's is real
 
 	const (
 		askerSession    = "sess-asker-runtime"
@@ -126,6 +127,7 @@ func TestAskCommandRoundTripsThroughRealRuntimeHandler(t *testing.T) {
 // WO-109: delivery without an answer exits cleanly
 func TestAskCommandDeliveredNoAnswerThroughRealRuntimeHandler(t *testing.T) {
 	withDeterministicAskRuntime(t)
+	askNow = time.Now
 
 	const (
 		askerSession    = "sess-asker-no-answer"

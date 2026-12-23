@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -60,6 +61,19 @@ func newServeCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-417: without auth anyone who can connect is trusted, so the address is checked before anything listens,
+// and the address that was checked is the one listened on.
+func loopbackAddress(listenAddr string) (string, error) {
+	address, err := net.ResolveTCPAddr("tcp", listenAddr)
+	if err != nil {
+		return "", fmt.Errorf("--auth-disabled: %w", err)
+	}
+	if !address.IP.IsLoopback() {
+		return "", fmt.Errorf("--auth-disabled needs a local --listen address such as 127.0.0.1:7081, not %q", listenAddr)
+	}
+	return address.String(), nil
+}
+
 // WO-22: runs the HTTP server over the event store
 func runServe(
 	ctx context.Context,
@@ -101,6 +115,12 @@ func runServe(
 			WorkOrders: workOrders,
 		},
 	)
+
+	if authDisabled {
+		if listenAddr, err = loopbackAddress(listenAddr); err != nil {
+			return err
+		}
+	}
 
 	listener, err := net.Listen("tcp", listenAddr)
 	if err != nil {
