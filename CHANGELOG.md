@@ -42,7 +42,7 @@
   nobody (hivebus/WO-420)
 - A worker adds files only to the task it holds a lease on, and reads only that task's files, the operator's
   and those the task names; a digest alone opens nothing, and stored bytes that nothing records are read by
-  nobody. A read that outlasts its lease returns nothing, and a
+  nobody. A read whose lease ends while the file is being read returns nothing, and a
   task's file name opens only what the thread held when the task was written. Files uploaded before this release stay readable
   to a worker only if they were attached when the thread was created (hivebus/WO-423)
 - What a worker submits on a claimed task records `trace.verified` as false and no promotion status, and a

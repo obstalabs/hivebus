@@ -174,8 +174,9 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, calle
 			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
-		// WO-423: the last thing before the first byte is sent, since reading and encoding the file take time.
-		// A lease that runs out after this check cannot be caught: no check is atomic with the write.
+		// WO-423: asked again as the last thing before the first byte is sent, since reading and encoding the
+		// file take time. A lease is judged when a check starts, and what the check admits may finish: it ends
+		// by the clock, so no check can be atomic with the bytes that follow it.
 		if err := s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {
 			writeReadRefusal(w, err)
 			return
