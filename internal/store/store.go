@@ -222,94 +222,54 @@ func loadThreadSnapshotRows(
 			return ThreadSnapshot{}, fmt.Errorf("scan thread event: %w", err)
 		}
 
+		// WO-407@v2: preserve duplicate thread.created error before payload decoding.
+		if eventKind == eventKindThreadCreated && foundThread {
+			return ThreadSnapshot{}, errors.New("thread replay contains duplicate thread.created event")
+		}
+		// WO-407@v2: decode via shared thread event decoder so snapshot and watch replay stay aligned.
+		decoded := ThreadEvent{EventKind: eventKind}
+		if err := decodeThreadEventPayload(&decoded, payload); err != nil {
+			return ThreadSnapshot{}, err
+		}
+
 		switch eventKind {
 		case eventKindThreadCreated:
-			if foundThread {
-				return ThreadSnapshot{}, errors.New("thread replay contains duplicate thread.created event")
-			}
-
-			if err := json.Unmarshal(payload, &snapshot.Thread); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("unmarshal thread event: %w", err)
-			}
-			if err := snapshot.Thread.Validate(); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("invalid thread event: %w", err)
-			}
+			snapshot.Thread = *decoded.Thread
 			foundThread = true
 		case eventKindThreadTransition:
-			var transition ThreadTransitionEvent
-			if err := json.Unmarshal(payload, &transition); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("unmarshal thread transition event: %w", err)
-			}
-			if err := transition.Validate(); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("invalid thread transition event: %w", err)
-			}
 			if !foundThread {
 				return ThreadSnapshot{}, errors.New("thread transition seen before thread.created event")
 			}
-			if err := snapshot.Thread.Transition(transition.Status, transition.UpdatedAt); err != nil {
+			if err := snapshot.Thread.Transition(decoded.Transition.Status, decoded.Transition.UpdatedAt); err != nil {
 				return ThreadSnapshot{}, fmt.Errorf("apply thread transition event: %w", err)
 			}
 		case eventKindEnvelopeAppended:
-			var envelope model.Envelope
-			if err := json.Unmarshal(payload, &envelope); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("unmarshal envelope event: %w", err)
-			}
-			if err := envelope.Validate(); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("invalid envelope event: %w", err)
-			}
-			if envelope.ThreadID != threadID {
+			if decoded.Envelope.ThreadID != threadID {
 				return ThreadSnapshot{}, errors.New("envelope thread_id does not match replay target")
 			}
-			snapshot.Envelopes = append(snapshot.Envelopes, envelope)
+			snapshot.Envelopes = append(snapshot.Envelopes, *decoded.Envelope)
 		case eventKindPromotionPending:
-			var record PromotionPendingRecord
-			if err := json.Unmarshal(payload, &record); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("unmarshal pending promotion event: %w", err)
-			}
-			if err := record.Validate(); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("invalid pending promotion event: %w", err)
-			}
-			if record.Envelope.ThreadID != threadID {
+			if decoded.PromotionPending.Envelope.ThreadID != threadID {
 				return ThreadSnapshot{}, errors.New("pending promotion thread_id does not match replay target")
 			}
-			if _, exists := pendingByID[record.PendingMessageID]; !exists {
-				pendingOrder = append(pendingOrder, record.PendingMessageID)
+			if _, exists := pendingByID[decoded.PromotionPending.PendingMessageID]; !exists {
+				pendingOrder = append(pendingOrder, decoded.PromotionPending.PendingMessageID)
 			}
-			pendingByID[record.PendingMessageID] = record
+			pendingByID[decoded.PromotionPending.PendingMessageID] = *decoded.PromotionPending
 		case eventKindPromotionPendingResolved:
-			var resolution promotionPendingResolution
-			if err := json.Unmarshal(payload, &resolution); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("unmarshal pending promotion resolution event: %w", err)
-			}
-			if err := resolution.Validate(); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("invalid pending promotion resolution event: %w", err)
-			}
-			delete(pendingByID, resolution.PendingMessageID)
+			delete(pendingByID, decoded.PromotionPendingResolved.PendingMessageID)
 		case eventKindWorkerLease:
-			var receipt LeaseReceipt
-			if err := json.Unmarshal(payload, &receipt); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("unmarshal lease receipt event: %w", err)
-			}
-			if receipt.ThreadID != threadID {
+			if decoded.LeaseReceipt.ThreadID != threadID {
 				return ThreadSnapshot{}, errors.New("lease receipt thread_id does not match replay target")
 			}
-			snapshot.LeaseReceipts = append(snapshot.LeaseReceipts, receipt)
+			snapshot.LeaseReceipts = append(snapshot.LeaseReceipts, *decoded.LeaseReceipt)
 		case eventKindArtifactRecorded:
-			var artifact model.Artifact
-			if err := json.Unmarshal(payload, &artifact); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("unmarshal artifact event: %w", err)
-			}
-			if err := artifact.Validate(); err != nil {
-				return ThreadSnapshot{}, fmt.Errorf("invalid artifact event: %w", err)
-			}
 			for _, existing := range snapshot.Thread.Evidence {
-				if existing.ArtifactID == artifact.ArtifactID {
-					return ThreadSnapshot{}, fmt.Errorf("duplicate artifact event %q", artifact.ArtifactID)
+				if existing.ArtifactID == decoded.Artifact.ArtifactID {
+					return ThreadSnapshot{}, fmt.Errorf("duplicate artifact event %q", decoded.Artifact.ArtifactID)
 				}
 			}
-			snapshot.Thread.Evidence = append(snapshot.Thread.Evidence, artifact)
-		default:
-			return ThreadSnapshot{}, fmt.Errorf("unsupported event kind %q", eventKind)
+			snapshot.Thread.Evidence = append(snapshot.Thread.Evidence, *decoded.Artifact)
 		}
 	}
 
