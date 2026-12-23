@@ -302,6 +302,22 @@ an operator added to the thread and files the task request names,
 if the thread already held them when the task was written. When the lease ends, the next holder of
 the task reads its files and the former holder does not. Operators need no lease.
 
+### Upgrading a database from before 0.4.0
+
+The first start on an older database takes away what was granted before sender identity was enforced. Every
+active lease is expired, so its task can be claimed again. Every session must register again. Capability
+approvals must be given again. Queued messages are expired, and questions still open are closed by an event
+the server writes. A database that ran with `--auth-disabled` is reset the same way when it is first served
+with auth on.
+
+Before it changes anything the server writes a copy of the database beside it, named
+`<database>.before-0.4.0` (with a number if that name is taken), and prints the path; an embedded server
+writes it to `LocalConfig.Log`, or standard error. The reset is one transaction: if it fails, the server does
+not start and the database is unchanged. To go back to the previous version, run it on the copy. A database
+that was upgraded, then written by an older version, is not reset again. Run one server per database:
+an upgrade does not notice a server that is already running on it. The copy holds everything the
+database held, so keep it as private and delete it when you no longer need it.
+
 ## Architecture
 
 In Hivebus, one agent asks another a read-only question -- "which checkout is canonical?

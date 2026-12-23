@@ -84,14 +84,6 @@ func runServe(
 	tokensFile string,
 	authDisabled bool,
 ) error {
-	st, err := store.Open(dbPath)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		_ = st.Close()
-	}()
-
 	artifacts, err := artifact.Open(artifactsDir)
 	if err != nil {
 		return err
@@ -107,6 +99,21 @@ func runServe(
 		return err
 	}
 
+	if authDisabled {
+		if listenAddr, err = loopbackAddress(listenAddr); err != nil {
+			return err
+		}
+	}
+
+	// WO-425: after everything that can refuse the start, and before anything listens.
+	st, _, err := store.OpenForServing(context.WithoutCancel(ctx), dbPath, authDisabled, time.Now(), out)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_ = st.Close()
+	}()
+
 	handler := runtime.NewHandlerWithOptions(
 		st,
 		artifacts,
@@ -115,12 +122,6 @@ func runServe(
 			WorkOrders: workOrders,
 		},
 	)
-
-	if authDisabled {
-		if listenAddr, err = loopbackAddress(listenAddr); err != nil {
-			return err
-		}
-	}
 
 	listener, err := net.Listen("tcp", listenAddr)
 	if err != nil {

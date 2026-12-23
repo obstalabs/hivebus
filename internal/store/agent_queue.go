@@ -1093,31 +1093,40 @@ func expireQueuedAgentMessagesTx(ctx context.Context, tx *sql.Tx, now time.Time)
 	}
 
 	for _, messageID := range expiredIDs {
-		if _, err := tx.ExecContext(ctx, `
-			UPDATE agent_messages
-			SET state = ?, reason = ?
-			WHERE message_id = ?
-		`, string(model.DeliveryReceiptExpired), "expired before delivery", messageID); err != nil {
-			return fmt.Errorf("expire agent message: %w", err)
+		if err := expireAgentMessageTx(ctx, tx, messageID, "expired before delivery", now); err != nil {
+			return err
 		}
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO agent_message_events (
-				message_id,
-				event_at,
-				state,
-				target_session_id,
-				reason,
-				expires_at,
-				queue_position
-			) VALUES (?, ?, ?, '', ?, '', 0)
-		`,
-			messageID,
-			formatTime(now),
-			string(model.DeliveryReceiptExpired),
-			"expired before delivery",
-		); err != nil {
-			return fmt.Errorf("insert expired agent message event: %w", err)
-		}
+	}
+
+	return nil
+}
+
+// WO-425: expires one queued message and records why.
+func expireAgentMessageTx(ctx context.Context, tx *sql.Tx, messageID, reason string, now time.Time) error {
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE agent_messages
+		SET state = ?, reason = ?
+		WHERE message_id = ?
+	`, string(model.DeliveryReceiptExpired), reason, messageID); err != nil {
+		return fmt.Errorf("expire agent message: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO agent_message_events (
+			message_id,
+			event_at,
+			state,
+			target_session_id,
+			reason,
+			expires_at,
+			queue_position
+		) VALUES (?, ?, ?, '', ?, '', 0)
+	`,
+		messageID,
+		formatTime(now),
+		string(model.DeliveryReceiptExpired),
+		reason,
+	); err != nil {
+		return fmt.Errorf("insert expired agent message event: %w", err)
 	}
 
 	return nil

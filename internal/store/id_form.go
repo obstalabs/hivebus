@@ -80,9 +80,14 @@ func validateChannelIDs(channel model.Channel) error {
 // OutOfFormAddressees lists the IDs outside the form that queued messages and unfinished tasks are addressed to.
 // WO-414: that work can no longer be delivered; the upgrade step (WO-425) names it once.
 func (s *Store) OutOfFormAddressees(ctx context.Context) ([]string, error) {
+	return outOfFormAddressees(ctx, s.db)
+}
+
+// WO-425: the same list inside the upgrade's transaction.
+func outOfFormAddressees(ctx context.Context, q querier) ([]string, error) {
 	found := map[string]bool{}
 	collect := func(query string, args []any, ids func(string) []string) error {
-		rows, err := s.db.QueryContext(ctx, query, args...)
+		rows, err := q.QueryContext(ctx, query, args...)
 		if err != nil {
 			return fmt.Errorf("list addressees: %w", err)
 		}

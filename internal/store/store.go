@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,22 @@ type ThreadSnapshot struct {
 	Envelopes         []model.Envelope         `json:"envelopes"`
 	PendingPromotions []PromotionPendingRecord `json:"pending_promotions,omitempty"` // WO-54: diagnostic promotion lane kept out of verified recovery state
 	LeaseReceipts     []LeaseReceipt           `json:"lease_receipts,omitempty"`
+	// WO-425: questions the server closed without an answer; their requests stay in Envelopes.
+	ClosedClarifications []string `json:"closed_clarifications,omitempty"`
+}
+
+// WO-425: the envelopes the pending check reads: without the questions the server closed.
+func (s ThreadSnapshot) pendingCheckEnvelopes() []model.Envelope {
+	if len(s.ClosedClarifications) == 0 {
+		return s.Envelopes
+	}
+	open := make([]model.Envelope, 0, len(s.Envelopes))
+	for _, envelope := range s.Envelopes {
+		if !slices.Contains(s.ClosedClarifications, envelope.MessageID) {
+			open = append(open, envelope)
+		}
+	}
+	return open
 }
 
 // WO-22: opens or creates the database and its schema without setup
@@ -271,6 +288,8 @@ func loadThreadSnapshotRows(
 				return ThreadSnapshot{}, errors.New("lease receipt thread_id does not match replay target")
 			}
 			snapshot.LeaseReceipts = append(snapshot.LeaseReceipts, *decoded.LeaseReceipt)
+		case eventKindClarificationClosed:
+			snapshot.ClosedClarifications = append(snapshot.ClosedClarifications, decoded.ClarificationClosed.MessageID)
 		case eventKindArtifactRecorded:
 			for _, existing := range snapshot.Thread.Evidence {
 				if existing.ArtifactID == decoded.Artifact.ArtifactID {
@@ -300,7 +319,7 @@ func loadThreadSnapshotRows(
 }
 
 // WO-22: creates missing tables and indexes on open
-func migrate(ctx context.Context, db *sql.DB) error {
+func migrate(ctx context.Context, db execer) error {
 	statements := []string{
 		`CREATE TABLE IF NOT EXISTS thread_events (
 			sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -322,6 +341,8 @@ func migrate(ctx context.Context, db *sql.DB) error {
 			WHERE idempotency_key IS NOT NULL AND idempotency_key <> ''`,
 		`CREATE INDEX IF NOT EXISTS thread_events_thread_sequence_idx
 			ON thread_events(thread_id, sequence)`,
+		// WO-425: what the store has been through; see upgrade.go.
+		stateTableSchema,
 		`CREATE TABLE IF NOT EXISTS worker_leases (
 			lease_id TEXT PRIMARY KEY,
 			thread_id TEXT NOT NULL,
@@ -530,7 +551,7 @@ func mapInsertError(err error) error {
 }
 
 // WO-21: re-running a column migration is harmless
-func execIgnoreDuplicateColumn(ctx context.Context, db *sql.DB, statement string) error {
+func execIgnoreDuplicateColumn(ctx context.Context, db execer, statement string) error {
 	if _, err := db.ExecContext(ctx, statement); err != nil {
 		if strings.Contains(err.Error(), "duplicate column name") {
 			return nil

@@ -463,7 +463,7 @@ func (s *Store) CompleteLease(
 	}
 	pendingClarification, err := snapshot.Thread.HasPendingClarification(
 		lease.TaskMessageID,
-		snapshot.Envelopes,
+		snapshot.pendingCheckEnvelopes(),
 		now,
 	)
 	if err != nil {
@@ -642,30 +642,34 @@ func expireStaleLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	}
 
 	for _, lease := range staleLeases {
-		if _, err := tx.ExecContext(
-			ctx,
-			`UPDATE worker_leases SET status = ? WHERE lease_id = ?`,
-			string(LeaseStatusExpired),
-			lease.LeaseID,
-		); err != nil {
-			return fmt.Errorf("expire lease %s: %w", lease.LeaseID, err)
-		}
-
-		expiredAt := now.UTC()
-		if err := appendLeaseReceiptTx(ctx, tx, LeaseReceipt{
-			LeaseID:           lease.LeaseID,
-			ThreadID:          lease.ThreadID,
-			TaskMessageID:     lease.TaskMessageID,
-			AcceptedMessageID: lease.AcceptedMessageID,
-			WorkerID:          lease.WorkerID,
-			Action:            LeaseReceiptExpired,
-			At:                expiredAt,
-		}); err != nil {
+		if err := expireLeaseTx(ctx, tx, lease, now); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// WO-425: ends one lease and leaves its receipt.
+func expireLeaseTx(ctx context.Context, tx *sql.Tx, lease Lease, now time.Time) error {
+	if _, err := tx.ExecContext(
+		ctx,
+		`UPDATE worker_leases SET status = ? WHERE lease_id = ?`,
+		string(LeaseStatusExpired),
+		lease.LeaseID,
+	); err != nil {
+		return fmt.Errorf("expire lease %s: %w", lease.LeaseID, err)
+	}
+
+	return appendLeaseReceiptTx(ctx, tx, LeaseReceipt{
+		LeaseID:           lease.LeaseID,
+		ThreadID:          lease.ThreadID,
+		TaskMessageID:     lease.TaskMessageID,
+		AcceptedMessageID: lease.AcceptedMessageID,
+		WorkerID:          lease.WorkerID,
+		Action:            LeaseReceiptExpired,
+		At:                now.UTC(),
+	})
 }
 
 // WO-23: a worker holds one active lease at a time

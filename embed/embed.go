@@ -21,8 +21,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -64,6 +66,9 @@ type LocalConfig struct {
 	APIVerifyKey string // WO-163: external embedders can enable auth without internal imports.
 	// TokensFile is a JSON token file, in the format of `hivebus serve --tokens-file`. Workers need it.
 	TokensFile string // WO-424: an embedded server can authenticate workers.
+	// Log receives what the server has to tell its operator at start, such as an upgrade of the database and
+	// where the copy of it is. Nil means standard error.
+	Log io.Writer // WO-425: an upgrade is never silent.
 	// AuthDisabled explicitly opts into unauthenticated local-only serving.
 	AuthDisabled bool // WO-163: unauthenticated embed mode must be visible and local-only.
 }
@@ -152,14 +157,18 @@ func ServeLocal(ctx context.Context, listener net.Listener, cfg LocalConfig) (*S
 		return nil, err
 	}
 
-	st, err := store.Open(cfg.StorePath)
-	if err != nil {
-		return nil, fmt.Errorf("embed: open store: %w", err)
-	}
 	artifacts, err := artifact.Open(cfg.ArtifactRoot)
 	if err != nil {
-		_ = st.Close()
 		return nil, fmt.Errorf("embed: open artifacts: %w", err)
+	}
+	// WO-425: upgraded, if it has to be, before anything is served.
+	log := cfg.Log
+	if log == nil {
+		log = os.Stderr
+	}
+	st, _, err := store.OpenForServing(ctx, cfg.StorePath, cfg.AuthDisabled, time.Now(), log)
+	if err != nil {
+		return nil, fmt.Errorf("embed: open store: %w", err)
 	}
 
 	srv, err := serve(ctx, listener, config{Store: st, Artifacts: artifacts, Keys: keys})

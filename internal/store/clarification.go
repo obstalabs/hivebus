@@ -100,7 +100,7 @@ func (s *Store) AppendClarificationRequest(
 	if err != nil {
 		return err
 	}
-	state, err := snapshot.Thread.PendingClarification(snapshot.Envelopes, now)
+	state, err := snapshot.Thread.PendingClarification(snapshot.pendingCheckEnvelopes(), now)
 	if err != nil {
 		return err
 	}
@@ -147,7 +147,7 @@ func (s *Store) AppendClarificationResponse(
 	if err != nil {
 		return err
 	}
-	state, err := snapshot.Thread.PendingClarification(snapshot.Envelopes, now)
+	state, err := snapshot.Thread.PendingClarification(snapshot.pendingCheckEnvelopes(), now)
 	if err != nil {
 		return err
 	}

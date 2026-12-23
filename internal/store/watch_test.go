@@ -332,6 +332,7 @@ func TestListThreadEventsDecodesEveryStoreEventKindConstant(t *testing.T) {
 	discoveredKinds := discoverStoreEventKindConstants(t)
 	expectedKinds := []string{
 		eventKindArtifactRecorded,
+		eventKindClarificationClosed,
 		eventKindEnvelopeAppended,
 		eventKindPromotionPending,
 		eventKindPromotionPendingResolved,
@@ -429,6 +430,14 @@ func TestListThreadEventsDecodesEveryStoreEventKindConstant(t *testing.T) {
 		t.Fatalf("RecordPromotionPending(unresolved) error = %v", err)
 	}
 
+	// WO-425: the event the upgrade writes for a question nobody can answer any more.
+	if _, err := st.db.ExecContext(t.Context(),
+		`INSERT INTO thread_events (thread_id, event_kind, event_at, payload_json) VALUES (?, ?, ?, ?)`,
+		thread.ThreadID, eventKindClarificationClosed, formatTime(thread.UpdatedAt.Add(9*time.Minute)),
+		[]byte(`{"message_id":"msg_all_question","reason":"closed","closed_at":"2026-01-01T00:00:00Z"}`)); err != nil {
+		t.Fatalf("insert closed clarification error = %v", err)
+	}
+
 	// Verify each stored row independently so failures name the exact undecodable kind.
 	rows, err := st.db.QueryContext(t.Context(), `SELECT sequence, event_kind FROM thread_events WHERE thread_id = ? ORDER BY sequence ASC`, thread.ThreadID)
 	if err != nil {
@@ -519,6 +528,10 @@ func assertDecodedPayloadForKind(t *testing.T, event ThreadEvent) {
 	case eventKindArtifactRecorded:
 		if event.Artifact == nil {
 			t.Errorf("event kind %q decoded with nil Artifact", event.EventKind)
+		}
+	case eventKindClarificationClosed:
+		if event.ClarificationClosed == nil {
+			t.Errorf("event kind %q decoded with nil ClarificationClosed", event.EventKind)
 		}
 	case eventKindWorkerLease:
 		if event.LeaseReceipt == nil {

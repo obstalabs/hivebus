@@ -29,6 +29,7 @@ type ThreadEvent struct {
 	Transition               *ThreadTransitionEvent      `json:"transition,omitempty"` // WO-407@v2: status transition payload for thread.transitioned replay
 	Artifact                 *model.Artifact             `json:"artifact,omitempty"`
 	LeaseReceipt             *LeaseReceipt               `json:"lease_receipt,omitempty"`
+	ClarificationClosed      *ClarificationClosedEvent   `json:"clarification_closed,omitempty"`       // WO-425: a question the server closed
 	PromotionPending         *PromotionPendingRecord     `json:"promotion_pending,omitempty"`          // WO-407@v2: matches ThreadSnapshot.PendingPromotions diagnostic lane
 	PendingMessageID         string                      `json:"pending_message_id,omitempty"`         // WO-407@v2: carries pending id on resolved promotion.pending replay when record payload is omitted
 	PromotionPendingResolved *PromotionPendingResolution `json:"promotion_pending_resolved,omitempty"` // WO-407@v2: resolution marker with pending_message_id and updated_at only
@@ -64,6 +65,15 @@ func decodeThreadEventPayload(event *ThreadEvent, payload []byte) error {
 			return fmt.Errorf("invalid envelope event: %w", err)
 		}
 		event.Envelope = &envelope
+	case eventKindClarificationClosed:
+		var closed ClarificationClosedEvent
+		if err := json.Unmarshal(payload, &closed); err != nil {
+			return fmt.Errorf("unmarshal closed clarification event: %w", err)
+		}
+		if closed.MessageID == "" {
+			return errors.New("closed clarification event names no message")
+		}
+		event.ClarificationClosed = &closed
 	case eventKindArtifactRecorded:
 		var artifact model.Artifact
 		if err := json.Unmarshal(payload, &artifact); err != nil {

@@ -19,6 +19,10 @@
 
 ### Changed
 
+- The first start on an older database copies it and says where, then expires
+  active leases and queued messages, has every session register again, lowers
+  capability approvals and closes unanswered questions. It happens again when a database run with auth
+  disabled is served with auth on (hivebus/WO-425)
 - Workers authenticate with a token file; signed worker keys are refused, and the
   reply says what to use instead. Signed operator keys work as before (hivebus/WO-424)
 - A token file and `HIVEBUS_API_VERIFY_KEY` can be set together, and an embedded
