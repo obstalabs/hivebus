@@ -10,6 +10,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-44: the fields recovery reads from a promotion receipt
 type promotedWorkOrderPayload struct {
 	TrackingSystem      string           `json:"tracking_system"`
 	WorkledgerProject   string           `json:"workledger_project"`
@@ -21,6 +22,7 @@ type promotedWorkOrderPayload struct {
 	EvidenceIDs         []string         `json:"evidence_ids"`
 }
 
+// WO-44: accepts recovery facts under either field name
 type recoveryFactsPayload struct {
 	RecoveryFacts []model.RecoveryFact `json:"recovery_facts"`
 	Facts         []model.RecoveryFact `json:"facts"`
@@ -29,6 +31,7 @@ type recoveryFactsPayload struct {
 // BuildPromotedThreadRecoveryCapsule projects a thread into a compact recovery
 // surface after promotion. It is intentionally derived from verified envelopes
 // only and never includes raw transcript payloads.
+// WO-44: compact recovery view built only from verified envelopes
 func BuildPromotedThreadRecoveryCapsule(
 	snapshot ThreadSnapshot,
 	generatedAt time.Time,
@@ -90,6 +93,7 @@ func BuildPromotedThreadRecoveryCapsule(
 	return capsule, nil
 }
 
+// WO-61: recovery prefers passed diagnoses and bounds the legacy fallback
 func latestVerifiedDiagnosis(
 	threadID string,
 	envelopes []model.Envelope,
@@ -126,6 +130,7 @@ func latestVerifiedDiagnosis(
 	return selectedEnvelope, selected, nil
 }
 
+// WO-61: recovery needs the receipt that names the work order
 func latestPromotionReceipt(
 	threadID string,
 	envelopes []model.Envelope,
@@ -180,6 +185,7 @@ func promotionPassedForRecovery(envelope model.Envelope, authoritativePairExists
 	}
 }
 
+// WO-61: one valid passed pair closes the legacy window
 func hasSemanticallyValidAuthoritativePromotionPair(threadID string, envelopes []model.Envelope) bool {
 	hasDiagnosis := false
 	hasPromotion := false
@@ -206,6 +212,7 @@ func hasSemanticallyValidAuthoritativePromotionPair(threadID string, envelopes [
 	return false
 }
 
+// WO-61: a diagnosis counts only when its payload is valid
 func recoveryDiagnosisFromEnvelope(envelope model.Envelope) (model.Diagnosis, error) {
 	var diagnosis model.Diagnosis
 	if err := json.Unmarshal(envelope.Payload, &diagnosis); err != nil {
@@ -224,6 +231,7 @@ func recoveryDiagnosisFromEnvelope(envelope model.Envelope) (model.Diagnosis, er
 	return diagnosis, nil
 }
 
+// WO-61: a receipt must name this thread; passed ones need full work order fields
 func recoveryPromotionReceiptFromEnvelope(
 	threadID string,
 	envelope model.Envelope,
@@ -261,6 +269,7 @@ func recoveryPromotionReceiptFromEnvelope(
 	return payload, nil
 }
 
+// WO-44: the capsule points at evidence instead of copying it
 func recoveryEvidenceRefs(
 	artifacts []model.Artifact,
 	evidenceIDs []string,
@@ -297,6 +306,7 @@ func recoveryEvidenceRefs(
 	return refs
 }
 
+// WO-44: facts are labelled with the verified envelopes behind them
 func verifiedRecoveryFacts(
 	envelope model.Envelope,
 	diagnosis model.Diagnosis,
@@ -349,6 +359,7 @@ func verifiedRecoveryFacts(
 	return facts
 }
 
+// WO-44: rejected and superseded claims are shown as such
 func rejectedOrStaleFacts(envelopes []model.Envelope) []model.RecoveryFact {
 	facts := []model.RecoveryFact{}
 	for _, envelope := range envelopes {
@@ -383,6 +394,7 @@ func rejectedOrStaleFacts(envelopes []model.Envelope) []model.RecoveryFact {
 	return facts
 }
 
+// WO-44: notes that the promoted diagnosis had no open questions
 func missingInfoResolution(envelopes []model.Envelope) model.MissingInfoResolution {
 	notes := []string{"verified promoted diagnosis has no unresolved missing_info entries"}
 	for _, envelope := range envelopes {
@@ -397,6 +409,7 @@ func missingInfoResolution(envelopes []model.Envelope) model.MissingInfoResoluti
 	}
 }
 
+// WO-44: tells a resuming agent where the canonical work lives
 func nextRecoveryHandoff(threadID string, promotion promotedWorkOrderPayload) string {
 	if promotion.WorkledgerProject != "" && promotion.WorkOrderID > 0 {
 		return fmt.Sprintf(

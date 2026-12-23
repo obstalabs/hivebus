@@ -11,6 +11,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-26: completion waits for the answer
 func TestClarificationRequestResponseFlowBlocksCompletionOverHTTP(t *testing.T) {
 	t.Helper()
 
@@ -148,6 +149,7 @@ func TestClarificationRequestResponseFlowBlocksCompletionOverHTTP(t *testing.T) 
 	}
 }
 
+// WO-26: appends a message in authenticated tests
 func mustAppendMessageWithAuth(
 	t *testing.T,
 	handler http.Handler,

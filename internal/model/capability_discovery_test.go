@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// WO-35: duplicate tool names collapse
 func TestTaskResultFinalPayloadNormalizesTools(t *testing.T) {
 	t.Helper()
 
@@ -19,6 +20,7 @@ func TestTaskResultFinalPayloadNormalizesTools(t *testing.T) {
 	}
 }
 
+// WO-35: structured results are read
 func TestParseTaskResultFinalPayloadAcceptsStructuredPayload(t *testing.T) {
 	t.Helper()
 
@@ -34,6 +36,7 @@ func TestParseTaskResultFinalPayloadAcceptsStructuredPayload(t *testing.T) {
 	}
 }
 
+// WO-35: trust without approval is invalid
 func TestDiscoveredCapabilityValidateRequiresApprovalForTrusted(t *testing.T) {
 	t.Helper()
 

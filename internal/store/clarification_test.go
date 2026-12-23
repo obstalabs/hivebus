@@ -8,6 +8,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-26: a task cannot finish while its question is open
 func TestClarificationBlocksCompletionUntilResponse(t *testing.T) {
 	t.Helper()
 
@@ -89,6 +90,7 @@ func TestClarificationBlocksCompletionUntilResponse(t *testing.T) {
 	}
 }
 
+// WO-26: late or outdated replies are refused
 func TestClarificationResponseRejectsExpiredAndStaleReplies(t *testing.T) {
 	t.Helper()
 

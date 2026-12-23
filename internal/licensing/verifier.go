@@ -12,6 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-43: products share one verify key variable and key prefix
 const (
 	// VerifyKeyEnv is the shared Obstalabs license verification key env var.
 	VerifyKeyEnv = "OL_LICENSE_VERIFY_KEY"
@@ -27,8 +28,10 @@ const (
 )
 
 // LicenseTier is the commercial tier string carried by billing v2 licenses.
+// WO-43: the commercial tier a license states
 type LicenseTier string
 
+// WO-43: the tiers billing may issue
 const (
 	LicenseTierFree       LicenseTier = "free"
 	LicenseTierTrial      LicenseTier = "trial"
@@ -39,12 +42,14 @@ const (
 )
 
 // ProductEntitlement is one product+tier grant in a unified Obstalabs license.
+// WO-43: one product and tier granted by a license
 type ProductEntitlement struct {
 	Product string      `json:"product"`
 	Tier    LicenseTier `json:"tier"`
 }
 
 // Payload is the signed claim set embedded in a unified billing v2 license key.
+// WO-43: the signed claims inside a license key
 type Payload struct {
 	Version        int                  `json:"version"`
 	LicenseID      string               `json:"license_id"`
@@ -63,17 +68,20 @@ type Payload struct {
 }
 
 // VerifiedLicense is the Hivebus entitlement extracted from a valid license.
+// WO-43: what remains after a license passes every check
 type VerifiedLicense struct {
 	Payload     Payload
 	Entitlement ProductEntitlement
 }
 
 // Verifier checks unified Obstalabs ol_ license keys.
+// WO-43: checks license keys offline with a public key
 type Verifier struct {
 	publicKey ed25519.PublicKey
 }
 
 // NewVerifier creates a verifier from a base64-encoded Ed25519 public key.
+// WO-43: refuses a malformed verify key
 func NewVerifier(encodedPublicKey string) (*Verifier, error) {
 	publicKey, err := parseVerifyKey(encodedPublicKey)
 	if err != nil {
@@ -84,6 +92,7 @@ func NewVerifier(encodedPublicKey string) (*Verifier, error) {
 }
 
 // NewVerifierFromEnv creates a verifier using OL_LICENSE_VERIFY_KEY.
+// WO-43: the verify key comes from the environment
 func NewVerifierFromEnv(getenv func(string) string) (*Verifier, error) {
 	if getenv == nil {
 		getenv = os.Getenv
@@ -93,11 +102,13 @@ func NewVerifierFromEnv(getenv func(string) string) (*Verifier, error) {
 }
 
 // VerifyHivebus verifies a license and returns its Hivebus product entitlement.
+// WO-43: a license counts only if it grants hivebus
 func (v *Verifier) VerifyHivebus(rawKey string) (VerifiedLicense, error) {
 	return v.VerifyHivebusAt(rawKey, time.Now().UTC())
 }
 
 // VerifyHivebusAt verifies a license at a deterministic time for tests.
+// WO-43: verification at a given time, so expiry is testable
 func (v *Verifier) VerifyHivebusAt(rawKey string, now time.Time) (VerifiedLicense, error) {
 	if v == nil || len(v.publicKey) == 0 {
 		return VerifiedLicense{}, fmt.Errorf("license verifier is not configured")
@@ -131,6 +142,7 @@ func (v *Verifier) VerifyHivebusAt(rawKey string, now time.Time) (VerifiedLicens
 	return VerifiedLicense{Payload: payload, Entitlement: entitlement}, nil
 }
 
+// WO-43: rejects keys without the shared prefix and two parts
 func splitLicenseKey(rawKey string) (string, []byte, error) {
 	key := strings.TrimSpace(rawKey)
 	if !strings.HasPrefix(key, LicensePrefix) {
@@ -153,6 +165,7 @@ func splitLicenseKey(rawKey string) (string, []byte, error) {
 	return parts[0], signature, nil
 }
 
+// WO-43: validity window and an explicit entitlement are both required
 func (payload Payload) hivebusEntitlement(now time.Time) (ProductEntitlement, error) {
 	if err := payload.validateShape(); err != nil {
 		return ProductEntitlement{}, err
@@ -181,6 +194,7 @@ func (payload Payload) hivebusEntitlement(now time.Time) (ProductEntitlement, er
 	return ProductEntitlement{}, fmt.Errorf("license does not include %s entitlement", ProductName)
 }
 
+// WO-43: incomplete payloads are refused
 func (payload Payload) validateShape() error {
 	if payload.Version != licensePayloadVersion {
 		return fmt.Errorf("unsupported license payload version %d", payload.Version)
@@ -197,6 +211,7 @@ func (payload Payload) validateShape() error {
 	return nil
 }
 
+// WO-43: unknown tiers are refused
 func validateTier(tier LicenseTier) error {
 	switch tier {
 	case LicenseTierFree, LicenseTierTrial, LicenseTierPro, LicenseTierTeam, LicenseTierTeams, LicenseTierEnterprise:
@@ -207,6 +222,7 @@ func validateTier(tier LicenseTier) error {
 }
 
 // CustomerTier maps a billing license tier into the local policy tier space.
+// WO-43: maps billing tiers onto the local policy tiers
 func (entitlement ProductEntitlement) CustomerTier() (model.Tier, bool) {
 	switch entitlement.Tier {
 	case LicenseTierFree:
@@ -222,6 +238,7 @@ func (entitlement ProductEntitlement) CustomerTier() (model.Tier, bool) {
 	}
 }
 
+// WO-43: accepts only a well-formed public key
 func parseVerifyKey(value string) (ed25519.PublicKey, error) {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {

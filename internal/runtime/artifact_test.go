@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// WO-24: an upload appears in the thread
 func TestPutArtifactStoresManifestAndAssociatesThreadEvidence(t *testing.T) {
 	t.Helper()
 
@@ -80,6 +81,7 @@ func TestPutArtifactStoresManifestAndAssociatesThreadEvidence(t *testing.T) {
 	}
 }
 
+// WO-24: stored bytes come back unchanged
 func TestGetArtifactReturnsManifestAndBody(t *testing.T) {
 	t.Helper()
 
@@ -140,6 +142,7 @@ func TestGetArtifactReturnsManifestAndBody(t *testing.T) {
 	}
 }
 
+// WO-24: creates a thread for authenticated tests
 func mustCreateThreadWithAuth(t *testing.T, handler http.Handler, thread any) {
 	t.Helper()
 

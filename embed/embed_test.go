@@ -18,6 +18,7 @@ import (
 )
 
 // newConfig returns public path-based config; ServeLocal owns opened resources.
+// WO-154: a path-based config for embed tests
 func newConfig(t *testing.T, root string) embed.LocalConfig {
 	t.Helper()
 
@@ -47,6 +48,7 @@ func shortSocketRoot(t *testing.T) string {
 // unixListener binds a Unix domain socket at path. Returns the listener; caller
 // closes it and is responsible for unlinking the path (mirrors the real
 // embedding contract).
+// WO-150: a caller-provided Unix listener
 func unixListener(t *testing.T, path string) net.Listener {
 	t.Helper()
 	ln, err := net.Listen("unix", path)
@@ -56,11 +58,13 @@ func unixListener(t *testing.T, path string) net.Listener {
 	return ln
 }
 
+// WO-150: requests a route over the socket
 func unixGet(t *testing.T, socketPath, route string) (int, error) {
 	t.Helper()
 	return unixGetWithAuth(t, socketPath, route, "")
 }
 
+// WO-163: requests a route over the socket with an optional token
 func unixGetWithAuth(t *testing.T, socketPath, route string, bearer string) (int, error) {
 	t.Helper()
 	client := &http.Client{
@@ -86,6 +90,7 @@ func unixGetWithAuth(t *testing.T, socketPath, route string, bearer string) (int
 	return resp.StatusCode, nil
 }
 
+// WO-163: a signed worker key and its verify key
 func signedWorkerKey(t *testing.T) (string, string) {
 	t.Helper()
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
@@ -112,6 +117,7 @@ func signedWorkerKey(t *testing.T) (string, string) {
 
 // TestServeOverInjectedUnixListener is the static half: the runtime serves the
 // existing routes over a caller-provided Unix listener with no TCP daemon.
+// WO-150: serves health and agent routes over a caller's socket
 func TestServeOverInjectedUnixListener(t *testing.T) {
 	root := shortSocketRoot(t)
 	sock := filepath.Join(root, "hb.sock")
@@ -151,6 +157,7 @@ func TestServeOverInjectedUnixListener(t *testing.T) {
 // serve -> shutdown -> rebind cycle on the SAME socket path must leave no orphan.
 // After Shutdown + unlink, a fresh Serve must rebind cleanly;
 // if Shutdown leaked the socket, the second bind would fail with EADDRINUSE.
+// WO-150: the same socket path serves again after shutdown
 func TestRestartLifecycle(t *testing.T) {
 	root := shortSocketRoot(t)
 	sock := filepath.Join(root, "hb.sock")
@@ -177,6 +184,7 @@ func TestRestartLifecycle(t *testing.T) {
 	}
 }
 
+// WO-163: with a verify key, requests need a token
 func TestServeLocalWithVerifyKeyRequiresAuth(t *testing.T) {
 	root := shortSocketRoot(t)
 	sock := filepath.Join(root, "hb.sock")
@@ -212,6 +220,7 @@ func TestServeLocalWithVerifyKeyRequiresAuth(t *testing.T) {
 	}
 }
 
+// WO-163: no open auth on a public listener
 func TestServeLocalRejectsUnauthenticatedNonLocalListener(t *testing.T) {
 	root := t.TempDir()
 	ln, err := net.Listen("tcp", "0.0.0.0:0")
@@ -230,6 +239,7 @@ func TestServeLocalRejectsUnauthenticatedNonLocalListener(t *testing.T) {
 // than silently producing two leaders / two rosters. The embed package does not
 // arbitrate leadership; the bound socket is the structural guard, and this test
 // pins that the guard actually holds.
+// WO-150: a held socket path refuses a second bind
 func TestNoSplitBrainSecondBindFails(t *testing.T) {
 	root := shortSocketRoot(t)
 	sock := filepath.Join(root, "hb.sock")
@@ -252,6 +262,7 @@ func TestNoSplitBrainSecondBindFails(t *testing.T) {
 }
 
 // TestServeRejectsBadConfig guards the required-dependency contract.
+// WO-154: missing paths, auth or listener are refused
 func TestServeRejectsBadConfig(t *testing.T) {
 	root := shortSocketRoot(t)
 	ln := unixListener(t, filepath.Join(root, "hb.sock"))
@@ -275,6 +286,7 @@ func TestServeRejectsBadConfig(t *testing.T) {
 	}
 }
 
+// WO-156: Shutdown still returns after Err
 func TestErrBeforeShutdownDoesNotConsumeTerminalState(t *testing.T) {
 	root := shortSocketRoot(t)
 	sock := filepath.Join(root, "hb.sock")

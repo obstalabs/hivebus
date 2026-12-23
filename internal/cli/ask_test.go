@@ -19,6 +19,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-84: offline ask produces a verifiable exchange
 func TestAskCommandBuildsSignedReadOnlyRoundTrip(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -97,6 +98,7 @@ func TestAskCommandBuildsSignedReadOnlyRoundTrip(t *testing.T) {
 	}
 }
 
+// WO-84: altered queries get no answer
 func TestBuildFixtureAnswerRejectsUnsignedAndTamperedQuery(t *testing.T) {
 	exchange := buildDeterministicAskExchange(t)
 	queryPublicKey := decodeAskPublicKey(t, exchange.QueryPublicKey)
@@ -123,6 +125,7 @@ func TestBuildFixtureAnswerRejectsUnsignedAndTamperedQuery(t *testing.T) {
 	}
 }
 
+// WO-94: live ask sends a signed query and verifies the reply
 func TestAskCommandPostsSignedQueryAndVerifiesLiveAnswer(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -277,6 +280,7 @@ func TestAskCommandPostsSignedQueryAndVerifiesLiveAnswer(t *testing.T) {
 	}
 }
 
+// WO-122: the first key seen is remembered
 func TestAskCommandPinsResolvedAnswerKeyOnFirstUse(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -374,6 +378,7 @@ func TestAskCommandPinsResolvedAnswerKeyOnFirstUse(t *testing.T) {
 	}
 }
 
+// WO-122: a changed key stops the ask
 func TestAskCommandRejectsResolvedAnswerKeyMismatch(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -500,6 +505,7 @@ func TestAskCommandRejectsResolvedAnswerKeyMismatch(t *testing.T) {
 	}
 }
 
+// WO-108: registration precedes the send
 func TestAskCommandInsecureSelfRegistersSessionBeforeSend(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -608,6 +614,7 @@ func TestAskCommandInsecureSelfRegistersSessionBeforeSend(t *testing.T) {
 	}
 }
 
+// WO-100: a malformed queued message cannot hide the answer
 func TestAskCommandSkipsMalformedUnrelatedInboxMessages(t *testing.T) {
 	// WO-100: stale malformed queue entries must not hide a later correlated answer.
 	withDeterministicAskRuntime(t)
@@ -680,6 +687,7 @@ func TestAskCommandSkipsMalformedUnrelatedInboxMessages(t *testing.T) {
 	}
 }
 
+// WO-98: live ask needs its session and worker credentials
 func TestAskCommandRejectsLiveAskWithoutRuntimeSessionAuth(t *testing.T) {
 	answerPublicKey, _ := deterministicAskSigningKey(12)
 	validOptions := askOptions{
@@ -882,6 +890,7 @@ func TestAskCommandInsecureLiveAskAuthorizationHeaders(t *testing.T) {
 	}
 }
 
+// WO-99: a rejected send fails even with a message object
 func TestAskCommandLiveSendResponseObjectStillFailsRejectedStatus(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -920,6 +929,7 @@ func TestAskCommandLiveSendResponseObjectStillFailsRejectedStatus(t *testing.T) 
 	}
 }
 
+// WO-109: no reply means no answer
 func TestAskCommandLiveTimeoutDoesNotFabricateAnswer(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -992,6 +1002,7 @@ func TestAskCommandLiveTimeoutDoesNotFabricateAnswer(t *testing.T) {
 	}
 }
 
+// WO-109: a reply that fails verification is ignored
 func TestAskCommandRejectsUnverifiedLiveAnswer(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -1067,6 +1078,7 @@ func TestAskCommandRejectsUnverifiedLiveAnswer(t *testing.T) {
 	}
 }
 
+// WO-110: a forged candidate cannot mask the valid answer
 func TestAskCommandPrefersValidAnswerOverEarlierUnverifiedCandidate(t *testing.T) {
 	// WO-110: a bad candidate in the same inbox batch must not mask a later valid answer.
 	withDeterministicAskRuntime(t)
@@ -1159,6 +1171,7 @@ func TestAskCommandPrefersValidAnswerOverEarlierUnverifiedCandidate(t *testing.T
 	}
 }
 
+// WO-101: a validly signed answer on a wrong route is refused
 func TestValidateLiveAskAnswerRejectsWrongRoute(t *testing.T) {
 	// WO-101: cryptographic validity is not enough without route coherence.
 	withDeterministicAskRuntime(t)
@@ -1235,6 +1248,7 @@ func TestValidateLiveAskAnswerRejectsWrongRoute(t *testing.T) {
 	}
 }
 
+// WO-102: an answer may address the asker by recipient
 func TestValidateLiveAskAnswerAcceptsCanonicalTargetedRecipient(t *testing.T) {
 	// WO-102: canonical targeted answers may address the asker via Recipient.
 	withDeterministicAskRuntime(t)
@@ -1267,6 +1281,7 @@ func TestValidateLiveAskAnswerAcceptsCanonicalTargetedRecipient(t *testing.T) {
 	}
 }
 
+// WO-105: a query may name its target by recipient alone
 func TestValidateLiveAskAnswerAcceptsCanonicalTargetedQueryRecipient(t *testing.T) {
 	// WO-105: canonical targeted queries may identify the target without legacy To.
 	withDeterministicAskRuntime(t)
@@ -1295,6 +1310,7 @@ func TestValidateLiveAskAnswerAcceptsCanonicalTargetedQueryRecipient(t *testing.
 	}
 }
 
+// WO-119: the signed status must observe the addressed repo
 func TestValidateLiveAskAnswerBindsRepoStatusObservationContext(t *testing.T) {
 	// WO-119: a valid signature is not enough unless the signed card observed the addressed repo.
 	if _, err := exec.LookPath("git"); err != nil {
@@ -1330,6 +1346,7 @@ func TestValidateLiveAskAnswerBindsRepoStatusObservationContext(t *testing.T) {
 	}
 }
 
+// WO-119: matching labels cannot hide a different git dir
 func TestValidateLiveAskAnswerRejectsRepoStatusGitDirDrift(t *testing.T) {
 	// WO-119: registration labels can drift; the signed live git dir is the binding.
 	if _, err := exec.LookPath("git"); err != nil {
@@ -1363,6 +1380,7 @@ func TestValidateLiveAskAnswerRejectsRepoStatusGitDirDrift(t *testing.T) {
 	}
 }
 
+// WO-119: a stale repository observation is refused
 func TestValidateLiveAskAnswerRejectsStaleRepoStatusObservation(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
@@ -1387,6 +1405,7 @@ func TestValidateLiveAskAnswerRejectsStaleRepoStatusObservation(t *testing.T) {
 	}
 }
 
+// WO-119: without git, the repository id still has to match
 func TestValidateLiveAskAnswerFallsBackToRepoIDWhenGitDirIsUnavailable(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -1433,6 +1452,7 @@ func TestValidateLiveAskAnswerFallsBackToRepoIDWhenGitDirIsUnavailable(t *testin
 	}
 }
 
+// WO-123: an asserted remote accepts a match and refuses another
 func TestValidateLiveAskAnswerExpectRemoteMatchAndMismatch(t *testing.T) {
 	// WO-123: an operator-asserted remote anchors a cross-machine ask; a mismatch is a
 	// distinct observation-context error, a match passes and is named.
@@ -1470,6 +1490,7 @@ func TestValidateLiveAskAnswerExpectRemoteMatchAndMismatch(t *testing.T) {
 	}
 }
 
+// WO-123: the local origin remote is enforced without a flag
 func TestValidateLiveAskAnswerAutoDerivedRemoteMismatchRejected(t *testing.T) {
 	// WO-123: when the asker has a local clone, the origin URL anchors the remote without
 	// a flag; a signed remote naming a different repo is rejected, not silently accepted.
@@ -1510,6 +1531,7 @@ func TestValidateLiveAskAnswerAutoDerivedRemoteMismatchRejected(t *testing.T) {
 	}
 }
 
+// WO-123: scheme and suffix variants name the same remote
 func TestNormalizeRemoteURLEquivalence(t *testing.T) {
 	// WO-123: structural-only normalization equates scheme/suffix variants of the same
 	// repo without folding genuinely distinct hosts, orgs, or case.
@@ -1536,6 +1558,7 @@ func TestNormalizeRemoteURLEquivalence(t *testing.T) {
 	}
 }
 
+// WO-123: without inode data the weaker binding level is named
 func TestValidateLiveAskAnswerNamesPathLevelWhenInodeUnavailable(t *testing.T) {
 	// WO-123: when the git dir path matches but inode data is unavailable, verification
 	// passes at the named git_dir_path level rather than silently as the strongest tier.
@@ -1563,6 +1586,7 @@ func TestValidateLiveAskAnswerNamesPathLevelWhenInodeUnavailable(t *testing.T) {
 	}
 }
 
+// WO-102: a mismatched answer recipient route is refused
 func TestValidateLiveAskAnswerRejectsCanonicalRecipientRouteMismatch(t *testing.T) {
 	// WO-102: signed canonical recipient fields are part of answer route trust.
 	withDeterministicAskRuntime(t)
@@ -1646,6 +1670,7 @@ func TestValidateLiveAskAnswerRejectsCanonicalRecipientRouteMismatch(t *testing.
 	}
 }
 
+// WO-105: a bad query route is refused as a route error
 func TestValidateLiveAskAnswerRejectsCanonicalQueryRouteMismatch(t *testing.T) {
 	// WO-105: query route coherence is checked before answer signature errors.
 	withDeterministicAskRuntime(t)
@@ -1710,6 +1735,7 @@ func TestValidateLiveAskAnswerRejectsCanonicalQueryRouteMismatch(t *testing.T) {
 	}
 }
 
+// WO-94: a refusal reaches the asker
 func TestAskCommandSurfacesUnsupportedQueryClassAnswer(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
@@ -1769,6 +1795,7 @@ func TestAskCommandSurfacesUnsupportedQueryClassAnswer(t *testing.T) {
 	}
 }
 
+// WO-84: command-like fields are refused
 func TestValidateAskQueryReadOnlyRejectsExecutableFields(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -1802,6 +1829,7 @@ func TestValidateAskQueryReadOnlyRejectsExecutableFields(t *testing.T) {
 	}
 }
 
+// WO-84: the size limit is enforced
 func TestReadAskQuestionRejectsOversizedInput(t *testing.T) {
 	oversized := strings.NewReader(strings.Repeat("x", askMaxQuestionBytes+1))
 
@@ -1810,6 +1838,7 @@ func TestReadAskQuestionRejectsOversizedInput(t *testing.T) {
 	}
 }
 
+// WO-84: a repeatable exchange for tests
 func buildDeterministicAskExchange(t *testing.T) askExchange {
 	t.Helper()
 
@@ -1826,6 +1855,7 @@ func buildDeterministicAskExchange(t *testing.T) askExchange {
 	return exchange
 }
 
+// WO-84: pins clock and randomness for one test
 // WO-201: keep ask runtime tests deterministic and isolated from host git config.
 func withDeterministicAskRuntime(t *testing.T) {
 	t.Helper()
@@ -1844,6 +1874,7 @@ func withDeterministicAskRuntime(t *testing.T) {
 	})
 }
 
+// WO-108: routes ask calls to a test handler
 func withAskHTTPHandler(t *testing.T, handler http.Handler) string {
 	t.Helper()
 
@@ -1856,10 +1887,12 @@ func withAskHTTPHandler(t *testing.T, handler http.Handler) string {
 	return "http://hivebus.test"
 }
 
+// WO-84: a fixed clock for ask tests
 func fixedAskTime() time.Time {
 	return time.Date(2026, time.June, 5, 14, 0, 0, 0, time.UTC)
 }
 
+// WO-84: decodes a key or fails the test
 func decodeAskPublicKey(t *testing.T, encoded string) ed25519.PublicKey {
 	t.Helper()
 
@@ -1874,12 +1907,14 @@ func decodeAskPublicKey(t *testing.T, encoded string) ed25519.PublicKey {
 	return ed25519.PublicKey(decoded)
 }
 
+// WO-84: the same seed gives the same key pair
 func deterministicAskSigningKey(seedByte byte) (ed25519.PublicKey, ed25519.PrivateKey) {
 	seed := bytes.Repeat([]byte{seedByte}, ed25519.SeedSize)
 	privateKey := ed25519.NewKeyFromSeed(seed)
 	return privateKey.Public().(ed25519.PublicKey), privateKey
 }
 
+// WO-101: the private half for a seed
 func mustAskPrivateKey(t *testing.T, seedByte byte) ed25519.PrivateKey {
 	t.Helper()
 
@@ -1887,6 +1922,7 @@ func mustAskPrivateKey(t *testing.T, seedByte byte) ed25519.PrivateKey {
 	return privateKey
 }
 
+// WO-105: a signed query addressed by recipient field
 func signTargetedLiveAskQuery(
 	t *testing.T,
 	from string,
@@ -1927,6 +1963,7 @@ func signTargetedLiveAskQuery(
 	return signed
 }
 
+// WO-94: a signed reply to a query
 func signLiveAskAnswer(
 	t *testing.T,
 	query model.Envelope,
@@ -1938,6 +1975,7 @@ func signLiveAskAnswer(
 	return signLiveAskAnswerWithRoute(t, query, payload, "workledger/agent", []string{query.From}, "", privateKey)
 }
 
+// WO-101: a signed reply with chosen routing
 func signLiveAskAnswerWithRoute(
 	t *testing.T,
 	query model.Envelope,
@@ -1952,6 +1990,7 @@ func signLiveAskAnswerWithRoute(
 	return signLiveAskAnswerWithRouteAndScope(t, query, payload, from, to, recipient, "", privateKey)
 }
 
+// WO-102: a signed reply with chosen routing and scope
 func signLiveAskAnswerWithRouteAndScope(
 	t *testing.T,
 	query model.Envelope,
@@ -1995,6 +2034,7 @@ func signLiveAskAnswerWithRouteAndScope(
 	return signed
 }
 
+// WO-119: a small git repository for observation tests
 func initAskRepoStatusGitRepo(t *testing.T, name string) string {
 	t.Helper()
 
@@ -2012,6 +2052,7 @@ func initAskRepoStatusGitRepo(t *testing.T, name string) string {
 	return repoPath
 }
 
+// WO-119: a status query about that repository
 func signedRepoStatusAskQuery(t *testing.T, repoPath string) model.Envelope {
 	t.Helper()
 
@@ -2029,6 +2070,7 @@ func signedRepoStatusAskQuery(t *testing.T, repoPath string) model.Envelope {
 	return query
 }
 
+// WO-119: a signed status answer observed from it
 func signedRepoStatusAnswerFromRepo(
 	t *testing.T,
 	query model.Envelope,
@@ -2059,6 +2101,7 @@ func signedRepoStatusAnswerFromRepo(
 	return signLiveAskAnswer(t, query, payloadBytes, privateKey)
 }
 
+// WO-94: test servers reply with JSON
 func writeJSONResponse(t *testing.T, writer http.ResponseWriter, payload any) {
 	t.Helper()
 
@@ -2068,14 +2111,17 @@ func writeJSONResponse(t *testing.T, writer http.ResponseWriter, payload any) {
 	}
 }
 
+// WO-84: predictable bytes in place of randomness
 type countingReader struct {
 	next byte
 }
 
+// WO-84: starts the sequence at one
 func newCountingReader() *countingReader {
 	return &countingReader{next: 1}
 }
 
+// WO-84: fills the buffer with the next values
 func (reader *countingReader) Read(p []byte) (int, error) {
 	for i := range p {
 		p[i] = reader.next

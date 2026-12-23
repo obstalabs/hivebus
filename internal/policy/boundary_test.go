@@ -8,6 +8,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-4: the two repositories stay distinct
 func TestBoundarySplitsFreeAndCommercialRepos(t *testing.T) {
 	t.Helper()
 
@@ -46,6 +47,7 @@ func TestBoundarySplitsFreeAndCommercialRepos(t *testing.T) {
 	}
 }
 
+// WO-42: the core runtime needs no billing
 func TestBoundaryDocumentsSharedBillingContract(t *testing.T) {
 	t.Helper()
 
@@ -80,6 +82,7 @@ func TestBoundaryDocumentsSharedBillingContract(t *testing.T) {
 	}
 }
 
+// WO-4: each tier maps to its repository
 func TestRepoForTierReturnsConfiguredRepo(t *testing.T) {
 	t.Helper()
 
@@ -88,6 +91,7 @@ func TestRepoForTierReturnsConfiguredRepo(t *testing.T) {
 	}
 }
 
+// WO-5: both feature lists are declared
 func TestFeaturesExposeCommunityAndPaidSplit(t *testing.T) {
 	t.Helper()
 

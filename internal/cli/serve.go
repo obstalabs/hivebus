@@ -17,8 +17,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-22: in-flight requests get ten seconds on shutdown
 const shutdownTimeout = 10 * time.Second
 
+// WO-22: runs the HTTP runtime
 func newServeCommand() *cobra.Command {
 	var listenAddr string
 	var dbPath string
@@ -58,6 +60,7 @@ func newServeCommand() *cobra.Command {
 	return cmd
 }
 
+// WO-22: runs the HTTP server over the event store
 func runServe(
 	ctx context.Context,
 	out io.Writer,
@@ -145,6 +148,7 @@ func runServe(
 	}
 }
 
+// WO-108: serving without auth needs no work order bridge
 func loadWorkOrderBridgeFromEnv(authDisabled bool) (runtime.WorkOrderBridge, error) {
 	// WO-108: local auth-disabled serve should not require the optional Workledger bridge.
 	if authDisabled {
@@ -168,6 +172,7 @@ func loadWorkOrderBridgeFromEnv(authDisabled bool) (runtime.WorkOrderBridge, err
 	return runtime.NewWorkledgerHTTPBridge(baseURL, apiKey)
 }
 
+// WO-27: loads runtime credentials; two configured sources are refused
 func loadKeyStore(tokensFile string, authDisabled bool) (*runtime.KeyStore, error) {
 	envTokensJSON := os.Getenv("HIVEBUS_TOKENS_JSON")
 	envTokensFile := os.Getenv("HIVEBUS_TOKENS_FILE")

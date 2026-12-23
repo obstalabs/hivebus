@@ -8,15 +8,18 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-26: a worker's question about its leased task
 type clarificationRequestPayload struct {
 	WorkerID string         `json:"worker_id"`
 	Request  model.Envelope `json:"request_envelope"`
 }
 
+// WO-26: the answer to a pending question
 type clarificationResponsePayload struct {
 	Response model.Envelope `json:"response_envelope"`
 }
 
+// WO-26: lets a lease holder ask before finishing
 func (s *server) handleClarificationRequest(w http.ResponseWriter, r *http.Request) {
 	var request clarificationRequestPayload
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -48,6 +51,7 @@ func (s *server) handleClarificationRequest(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// WO-26: delivers the answer that unblocks the task
 func (s *server) handleClarificationResponse(w http.ResponseWriter, r *http.Request) {
 	var request clarificationResponsePayload
 	if err := decodeJSON(r.Body, &request); err != nil {

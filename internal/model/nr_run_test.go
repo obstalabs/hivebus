@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// WO-47: denial and failure receipts pass validation
 func TestNRRunLifecycleAcceptsPolicyDeniedAndFailedReceipts(t *testing.T) {
 	t.Helper()
 
@@ -39,6 +40,7 @@ func TestNRRunLifecycleAcceptsPolicyDeniedAndFailedReceipts(t *testing.T) {
 	}
 }
 
+// WO-47: optional references may be absent
 func TestNRRunLifecycleAcceptsMissingOptionalRefs(t *testing.T) {
 	t.Helper()
 
@@ -55,6 +57,7 @@ func TestNRRunLifecycleAcceptsMissingOptionalRefs(t *testing.T) {
 	}
 }
 
+// WO-47: raw content is refused in receipts
 func TestNRRunLifecycleRejectsCopiedRawFields(t *testing.T) {
 	t.Helper()
 
@@ -79,6 +82,7 @@ func TestNRRunLifecycleRejectsCopiedRawFields(t *testing.T) {
 	}
 }
 
+// WO-47: receipts must be marked as redacted
 func TestNRRunLifecycleRequiresRedactedPayload(t *testing.T) {
 	t.Helper()
 
@@ -94,6 +98,7 @@ func TestNRRunLifecycleRequiresRedactedPayload(t *testing.T) {
 	}
 }
 
+// WO-47: a run receipt envelope for tests
 func nrRunTestEnvelope(t *testing.T, messageType MessageType, payload NRRunPayload) Envelope {
 	t.Helper()
 

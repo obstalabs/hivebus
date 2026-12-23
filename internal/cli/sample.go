@@ -5,6 +5,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// WO-1: prints a complete example thread
 func newSampleCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "sample-case",

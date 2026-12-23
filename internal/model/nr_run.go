@@ -11,11 +11,13 @@ import (
 	"time"
 )
 
+// WO-47: receipts carry references and short summaries, not content
 const (
 	maxNRRunRefLength     = 512
 	maxNRRunSummaryLength = 1200
 )
 
+// WO-47: the agent run lifecycle events
 var nrRunMessageTypes = []MessageType{
 	MessageTypeNRRunStarted,
 	MessageTypeNRRunContextProjected,
@@ -29,14 +31,17 @@ var nrRunMessageTypes = []MessageType{
 }
 
 // NRRunPolicyDecision records the broker decision that produced an nr.run.* receipt. // WO-47
+// WO-47: the outcome of a tool policy check
 type NRRunPolicyDecision string
 
+// WO-47: the policy decisions a receipt may record
 const (
 	NRRunPolicyAllowed          NRRunPolicyDecision = "allowed"
 	NRRunPolicyDenied           NRRunPolicyDecision = "denied"
 	NRRunPolicyApprovalRequired NRRunPolicyDecision = "approval_required"
 )
 
+// WO-47: validation accepts only listed decisions
 var validNRRunPolicyDecisions = []NRRunPolicyDecision{
 	NRRunPolicyAllowed,
 	NRRunPolicyDenied,
@@ -44,6 +49,7 @@ var validNRRunPolicyDecisions = []NRRunPolicyDecision{
 }
 
 // NRRunPolicyResult is a references-only policy receipt for a governed run. // WO-47
+// WO-47: a policy decision by reference, without the policy body
 type NRRunPolicyResult struct {
 	Decision NRRunPolicyDecision `json:"decision"`           // WO-47: tool-policy decision, not copied policy body
 	RuleRef  string              `json:"rule_ref,omitempty"` // WO-47: stable policy rule reference
@@ -51,6 +57,7 @@ type NRRunPolicyResult struct {
 }
 
 // NRRunCostSummary stores bounded metering metadata without provider transcripts. // WO-47
+// WO-47: usage and cost figures for a run
 type NRRunCostSummary struct {
 	Currency     string  `json:"currency"`      // WO-47: ISO-like display currency
 	InputTokens  int64   `json:"input_tokens"`  // WO-47: prompt-side metering total
@@ -59,6 +66,7 @@ type NRRunCostSummary struct {
 }
 
 // NRRunArtifactRef points at an external artifact rather than copying it. // WO-47
+// WO-47: points at a run artifact without copying it
 type NRRunArtifactRef struct {
 	Ref      string `json:"ref"`                // WO-47: stable artifact reference
 	Kind     string `json:"kind"`               // WO-47: artifact class for readers
@@ -67,6 +75,7 @@ type NRRunArtifactRef struct {
 }
 
 // NRRunPayload is the references-only payload shared by all nr.run.* envelopes. // WO-47
+// WO-47: the receipt fields for agent run events
 type NRRunPayload struct {
 	WorkledgerWORef   string             `json:"workledger_wo_ref,omitempty"`       // WO-47: canonical WO reference
 	AgentBundleRef    string             `json:"agent_bundle_ref,omitempty"`        // WO-47: Agent Bundle id reference
@@ -94,16 +103,19 @@ type NRRunPayload struct {
 }
 
 // IsNRRunMessageType reports whether a message type belongs to the nr.run.* family. // WO-47
+// WO-47: picks out run events, which get extra checks
 func IsNRRunMessageType(messageType MessageType) bool {
 	return slices.Contains(nrRunMessageTypes, messageType)
 }
 
 // NRRunMessageTypes returns the governed NeuroRouter run-lifecycle event types. // WO-47
+// WO-47: hands out a copy, so the list cannot be changed
 func NRRunMessageTypes() []MessageType {
 	return slices.Clone(nrRunMessageTypes)
 }
 
 // ValidateNRRunLifecycle applies strict references-not-copies validation to nr.run.* envelopes. // WO-47
+// WO-47: checks a run event envelope and its payload
 func (e Envelope) ValidateNRRunLifecycle() error {
 	if err := e.validateBase(); err != nil {
 		return err
@@ -112,6 +124,7 @@ func (e Envelope) ValidateNRRunLifecycle() error {
 	return e.validateNRRunLifecyclePayload()
 }
 
+// WO-47: run receipts are checked for shape and forbidden content
 func (e Envelope) validateNRRunLifecyclePayload() error {
 	if !IsNRRunMessageType(e.Type) {
 		return fmt.Errorf("expected nr.run.* event, got %q", e.Type)
@@ -136,6 +149,7 @@ func (e Envelope) validateNRRunLifecyclePayload() error {
 }
 
 // Validate checks that an nr.run.* payload is bounded, redacted, and reference-only. // WO-47
+// WO-47: required references depend on the run event
 func (p NRRunPayload) Validate(eventType MessageType, envelopeThreadID string) error {
 	switch {
 	case strings.TrimSpace(p.NeuroRouterRunID) == "":
@@ -244,6 +258,7 @@ func (p NRRunPayload) Validate(eventType MessageType, envelopeThreadID string) e
 }
 
 // Validate checks a bounded cost summary for an nr.run.* receipt. // WO-47
+// WO-47: figures need a currency and cannot be negative
 func (c NRRunCostSummary) Validate() error {
 	switch {
 	case strings.TrimSpace(c.Currency) == "":
@@ -260,6 +275,7 @@ func (c NRRunCostSummary) Validate() error {
 }
 
 // Validate checks a policy decision summary for an nr.run.* receipt. // WO-47
+// WO-47: a decision must be a listed one, with short fields
 func (p NRRunPolicyResult) Validate() error {
 	if !slices.Contains(validNRRunPolicyDecisions, p.Decision) {
 		return fmt.Errorf("unsupported policy decision %q", p.Decision)
@@ -275,6 +291,7 @@ func (p NRRunPolicyResult) Validate() error {
 }
 
 // Validate checks that an artifact is represented as a stable ref. // WO-47
+// WO-47: an artifact reference must be complete and bounded
 func (r NRRunArtifactRef) Validate() error {
 	switch {
 	case strings.TrimSpace(r.Ref) == "":
@@ -295,6 +312,7 @@ func (r NRRunArtifactRef) Validate() error {
 	return validateOptionalNRRunRef("sha256", r.SHA256)
 }
 
+// WO-47: each reference stays short and single-valued
 func (p NRRunPayload) validateRefs() error {
 	refs := map[string]string{
 		"workledger_wo_ref":   p.WorkledgerWORef,
@@ -326,6 +344,7 @@ func (p NRRunPayload) validateRefs() error {
 	return nil
 }
 
+// WO-47: an absent reference is fine, an oversized one is not
 func validateOptionalNRRunRef(name string, value string) error {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -341,14 +360,17 @@ func validateOptionalNRRunRef(name string, value string) error {
 	return nil
 }
 
+// WO-47: some events must identify the agent bundle
 func (p NRRunPayload) hasAgentBundleRef() bool {
 	return strings.TrimSpace(p.AgentBundleRef) != "" || strings.TrimSpace(p.AgentBundleHash) != ""
 }
 
+// WO-47: some events must identify the context bundle
 func (p NRRunPayload) hasContextBundleRef() bool {
 	return strings.TrimSpace(p.ContextBundleRef) != "" || strings.TrimSpace(p.ContextBundleHash) != ""
 }
 
+// WO-47: some events must identify the tool policy
 func (p NRRunPayload) hasToolPolicyRef() bool {
 	return strings.TrimSpace(p.ToolPolicyRef) != "" || strings.TrimSpace(p.ToolPolicyHash) != ""
 }

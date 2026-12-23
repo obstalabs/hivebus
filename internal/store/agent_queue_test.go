@@ -8,8 +8,10 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
+// WO-122: a fixed public key for registration fixtures
 const sampleAgentAnswerPublicKey = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
 
+// WO-20: a newer registration takes over from the old session
 func TestRegisterAgentSessionReplacesPreviousOnlineSession(t *testing.T) {
 	t.Helper()
 
@@ -64,6 +66,7 @@ func TestRegisterAgentSessionReplacesPreviousOnlineSession(t *testing.T) {
 	}
 }
 
+// WO-20: a message is queued, seen, then acknowledged once
 func TestQueuePeekDeliverAgentMessageLifecycle(t *testing.T) {
 	t.Helper()
 
@@ -136,6 +139,7 @@ func TestQueuePeekDeliverAgentMessageLifecycle(t *testing.T) {
 	}
 }
 
+// WO-20: an expired message can no longer be delivered
 func TestQueueAgentMessageExpiresBeforeDelivery(t *testing.T) {
 	t.Helper()
 
@@ -181,6 +185,7 @@ func TestQueueAgentMessageExpiresBeforeDelivery(t *testing.T) {
 	}
 }
 
+// WO-21: outsiders do not see restricted channel messages
 func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.T) {
 	t.Helper()
 
@@ -253,6 +258,7 @@ func TestPeekAgentInboxHidesRestrictedChannelFromUnauthorizedSession(t *testing.
 	}
 }
 
+// WO-21: outsiders cannot acknowledge restricted messages
 func TestDeliverAgentMessageHidesRestrictedChannelFromUnauthorizedSession(t *testing.T) {
 	t.Helper()
 
@@ -304,6 +310,7 @@ func TestDeliverAgentMessageHidesRestrictedChannelFromUnauthorizedSession(t *tes
 	}
 }
 
+// WO-20: a valid session registration for store tests
 func sampleAgentSessionPayload(sessionID string, participantID string, leaseUntil time.Time) model.AgentSessionPayload {
 	return model.AgentSessionPayload{
 		AgentID:         "nullbot-edge",

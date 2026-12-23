@@ -6,6 +6,7 @@ import (
 	"testing"
 )
 
+// WO-24: the same bytes give one stored copy
 func TestStorePutDeduplicatesByDigest(t *testing.T) {
 	t.Helper()
 
@@ -34,6 +35,7 @@ func TestStorePutDeduplicatesByDigest(t *testing.T) {
 	}
 }
 
+// WO-24: stored content reads back intact
 func TestStoreGetReturnsManifestAndBytes(t *testing.T) {
 	t.Helper()
 

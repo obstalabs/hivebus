@@ -2,6 +2,7 @@ package model
 
 import "testing"
 
+// WO-10: a complete approved context passes
 func TestAuthorizationContextValidateAcceptsApprovedClarification(t *testing.T) {
 	t.Helper()
 
@@ -15,6 +16,7 @@ func TestAuthorizationContextValidateAcceptsApprovedClarification(t *testing.T) 
 	}
 }
 
+// WO-10: a denial must say why
 func TestAuthorizationContextValidateRejectsDeniedWithoutReason(t *testing.T) {
 	t.Helper()
 
@@ -27,6 +29,7 @@ func TestAuthorizationContextValidateRejectsDeniedWithoutReason(t *testing.T) {
 	}
 }
 
+// WO-10: a structured question passes
 func TestClarificationRequestPayloadValidateAcceptsStructuredAuthorization(t *testing.T) {
 	t.Helper()
 
@@ -48,6 +51,7 @@ func TestClarificationRequestPayloadValidateAcceptsStructuredAuthorization(t *te
 	}
 }
 
+// WO-10: a valid context for tests
 func sampleAuthorizationContext() AuthorizationContext {
 	return AuthorizationContext{
 		SenderParticipantID:   "collector.nullbot",

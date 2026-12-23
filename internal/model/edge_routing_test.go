@@ -7,6 +7,7 @@ import (
 	"time"
 )
 
+// WO-9: a complete registration passes
 func TestAgentSessionPayloadValidateAcceptsRegistration(t *testing.T) {
 	t.Helper()
 
@@ -16,6 +17,7 @@ func TestAgentSessionPayloadValidateAcceptsRegistration(t *testing.T) {
 	}
 }
 
+// WO-9: an inconsistent replacement is invalid
 func TestAgentSessionPayloadValidateRejectsBadReplacementState(t *testing.T) {
 	t.Helper()
 
@@ -27,6 +29,7 @@ func TestAgentSessionPayloadValidateRejectsBadReplacementState(t *testing.T) {
 	}
 }
 
+// WO-122: a malformed answer key is invalid
 func TestAgentSessionPayloadValidateRejectsBadAnswerPublicKey(t *testing.T) {
 	t.Helper()
 
@@ -38,6 +41,7 @@ func TestAgentSessionPayloadValidateRejectsBadAnswerPublicKey(t *testing.T) {
 	}
 }
 
+// WO-9: a queued receipt passes
 func TestDeliveryReceiptPayloadValidateAcceptsQueuedReceipt(t *testing.T) {
 	t.Helper()
 
@@ -53,6 +57,7 @@ func TestDeliveryReceiptPayloadValidateAcceptsQueuedReceipt(t *testing.T) {
 	}
 }
 
+// WO-9: a delivered receipt passes
 func TestEnvelopeValidateEdgeRoutingAcceptsDeliveredReceipt(t *testing.T) {
 	t.Helper()
 
@@ -89,6 +94,7 @@ func TestEnvelopeValidateEdgeRoutingAcceptsDeliveredReceipt(t *testing.T) {
 	}
 }
 
+// WO-9: a valid registration for tests
 func sampleAgentSessionPayload() AgentSessionPayload {
 	return AgentSessionPayload{
 		AgentID:        "nullbot-edge",

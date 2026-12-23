@@ -9,6 +9,7 @@ import (
 )
 
 // handlePayload builds a register payload carrying a stable handle + repository.
+// WO-174: a registration carrying a handle and repository
 func handlePayload(sessionID, participantID, handle, repository string, leaseUntil time.Time) model.AgentSessionPayload {
 	payload := sampleAgentSessionPayload(sessionID, participantID, leaseUntil)
 	payload.Handle = handle
@@ -16,6 +17,7 @@ func handlePayload(sessionID, participantID, handle, repository string, leaseUnt
 	return payload
 }
 
+// WO-174: stores a handle session at a given time
 func registerHandleSession(t *testing.T, st *Store, sessionID, participantID, handle, repository string, leaseUntil, at time.Time) {
 	t.Helper()
 	if _, err := st.RegisterAgentSession(
@@ -33,6 +35,7 @@ func registerHandleSession(t *testing.T, st *Store, sessionID, participantID, ha
 // share handle=architect. Resolving the handle MUST pick p2, never the stale p1
 // — the exact stale-target ghost the feature kills. Mirrors NR
 // TestBroker_SendToHandleRoutesFreshestLiveParticipant.
+// WO-174: an expired session loses to the live one
 func TestResolveTargetHandleRoutesFreshestLiveParticipant(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
@@ -59,6 +62,7 @@ func TestResolveTargetHandleRoutesFreshestLiveParticipant(t *testing.T) {
 	}
 }
 
+// WO-176: a heartbeat keeps omitted route keys
 func TestRegisterAgentSessionHeartbeatPreservesHandleAndRepository(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
@@ -105,6 +109,7 @@ func TestRegisterAgentSessionHeartbeatPreservesHandleAndRepository(t *testing.T)
 	}
 }
 
+// WO-174: an unknown handle is not found
 func TestResolveTargetHandleNotFound(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
@@ -115,6 +120,7 @@ func TestResolveTargetHandleNotFound(t *testing.T) {
 	}
 }
 
+// WO-174: a handle with only expired sessions is not live
 func TestResolveTargetHandleNotLive(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
@@ -133,6 +139,7 @@ func TestResolveTargetHandleNotLive(t *testing.T) {
 }
 
 // A broad selector (no #) matching multiple live participants cannot be routed.
+// WO-174: two live matches for a broad handle are ambiguous
 func TestResolveTargetHandleAmbiguous(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
@@ -151,6 +158,7 @@ func TestResolveTargetHandleAmbiguous(t *testing.T) {
 // A #-suffixed selector names one exact key: multiple live rows are never
 // ambiguous (newest wins), and an unknown suffix fails CLOSED as not_found
 // rather than broadening. WO-174.
+// WO-174: a suffixed handle takes the newest or fails
 func TestResolveTargetHandleSuffixedNeverAmbiguousAndFailsClosed(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)
@@ -175,6 +183,7 @@ func TestResolveTargetHandleSuffixedNeverAmbiguousAndFailsClosed(t *testing.T) {
 	}
 }
 
+// WO-181: newest means latest time, not greatest text
 func TestResolveTargetHandleOrdersLastSeenChronologically(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 1, 0, 0, time.UTC)
@@ -198,6 +207,7 @@ func TestResolveTargetHandleOrdersLastSeenChronologically(t *testing.T) {
 }
 
 // A repository scope narrows resolution to the matching session.
+// WO-174: a repository narrows the match
 func TestResolveTargetHandleScopesRepository(t *testing.T) {
 	st := openTestStore(t)
 	now := time.Date(2026, 7, 3, 12, 0, 0, 0, time.UTC)

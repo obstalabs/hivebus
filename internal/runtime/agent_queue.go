@@ -10,13 +10,16 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-20: an unread directed message expires after an hour unless told otherwise
 const defaultAgentMessageTTL = time.Hour
 
+// WO-20: returns the stored session to the agent that registered
 type registerAgentSessionResponse struct {
 	Status  string             `json:"status"`
 	Session store.AgentSession `json:"session"`
 }
 
+// WO-20: the fields an agent supplies to message another
 type sendAgentMessageRequest struct {
 	MessageID           string `json:"message_id"`
 	SenderSessionID     string `json:"sender_session_id"`
@@ -29,33 +32,39 @@ type sendAgentMessageRequest struct {
 	TTLSeconds          int    `json:"ttl_seconds,omitempty"`
 }
 
+// WO-20: confirms queuing with a delivery receipt
 type sendAgentMessageResponse struct {
 	Status  string                       `json:"status"`
 	Message store.AgentMessage           `json:"message"`
 	Receipt model.DeliveryReceiptPayload `json:"receipt"`
 }
 
+// WO-21: echoes the channel as stored
 type upsertChannelResponse struct {
 	Status  string        `json:"status"`
 	Channel model.Channel `json:"channel"`
 }
 
+// WO-20: a session's pending messages
 type inboxResponse struct {
 	Status   string                     `json:"status"`
 	Session  store.AgentSession         `json:"session"`
 	Messages []store.AgentMessageRecord `json:"messages"`
 }
 
+// WO-20: names the session acknowledging the message
 type deliverAgentMessageRequest struct {
 	SessionID string `json:"session_id"`
 }
 
+// WO-20: confirms delivery with a receipt
 type deliverAgentMessageResponse struct {
 	Status  string                       `json:"status"`
 	Message store.AgentMessage           `json:"message"`
 	Receipt model.DeliveryReceiptPayload `json:"receipt"`
 }
 
+// WO-20: registers an agent session
 func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Request) {
 	var payload model.AgentSessionPayload
 	if err := decodeJSON(r.Body, &payload); err != nil {
@@ -82,6 +91,7 @@ func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// WO-20: a heartbeat keeps the session online
 func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Request) {
 	var payload model.AgentSessionPayload
 	if err := decodeJSON(r.Body, &payload); err != nil {
@@ -108,6 +118,7 @@ func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// WO-20: queues a directed message and returns a receipt
 func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	var request sendAgentMessageRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -182,6 +193,7 @@ func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) 
 }
 
 // writeTargetHandleError maps a WO-174 resolution failure to its wire code.
+// WO-174: each handle resolution failure gets its status
 func writeTargetHandleError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrTargetHandleNotFound):
@@ -195,6 +207,7 @@ func writeTargetHandleError(w http.ResponseWriter, err error) {
 	}
 }
 
+// WO-21: operators create or change channel rules
 func (s *server) handleUpsertChannel(w http.ResponseWriter, r *http.Request) {
 	var channel model.Channel
 	if err := decodeJSON(r.Body, &channel); err != nil {
@@ -224,6 +237,7 @@ func (s *server) handleUpsertChannel(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-21: reads one channel's rules
 func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 	channel, err := s.store.LoadChannel(r.Context(), r.PathValue("channelID"))
 	switch {
@@ -238,6 +252,7 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-20: shows waiting messages without consuming them
 func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 	sessionID := strings.TrimSpace(r.PathValue("sessionID"))
 	limit := 0
@@ -258,6 +273,7 @@ func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-20: the recipient acknowledges one message
 func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Request) {
 	var request deliverAgentMessageRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -289,6 +305,7 @@ func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// WO-20: returns one agent message and its state
 func (s *server) handleGetAgentMessage(w http.ResponseWriter, r *http.Request) {
 	record, err := s.store.GetAgentMessage(r.Context(), r.PathValue("messageID"), s.currentTime())
 	switch {
@@ -303,6 +320,7 @@ func (s *server) handleGetAgentMessage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-20: tells the sender the message is waiting and where in line
 func queuedReceipt(record store.AgentMessageRecord) model.DeliveryReceiptPayload {
 	queuePosition := 0
 	for _, event := range record.Events {
@@ -320,6 +338,7 @@ func queuedReceipt(record store.AgentMessageRecord) model.DeliveryReceiptPayload
 	}
 }
 
+// WO-20: builds the receipt for a delivered message
 func deliveredReceipt(record store.AgentMessageRecord) model.DeliveryReceiptPayload {
 	return model.DeliveryReceiptPayload{
 		TargetParticipantID: record.Message.TargetParticipantID,

@@ -11,6 +11,7 @@ import (
 
 // TestShutdownClosesOwnedDependenciesAfterServeError pins WO-158: owned
 // ServeLocal dependencies close even when the serve loop reports failure.
+// WO-158: owned resources close after a serve error
 func TestShutdownClosesOwnedDependenciesAfterServeError(t *testing.T) {
 	closed := false
 	srv := &Server{

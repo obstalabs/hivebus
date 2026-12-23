@@ -13,8 +13,10 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
+// WO-25@v3: how often a watch looks for new events
 const watchPollInterval = 250 * time.Millisecond
 
+// WO-25@v3: streams thread events live and closes on the final result
 func (s *server) handleWatchThread(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -76,6 +78,7 @@ func (s *server) handleWatchThread(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// WO-25@v3: a reconnecting watcher resumes where it stopped
 func parseLastEventID(r *http.Request) (int64, error) {
 	value := strings.TrimSpace(r.Header.Get("Last-Event-ID"))
 	if value == "" {
@@ -93,6 +96,7 @@ func parseLastEventID(r *http.Request) (int64, error) {
 	return lastEventID, nil
 }
 
+// WO-25@v3: writes one server-sent event with its sequence
 func writeWatchEvent(w http.ResponseWriter, event store.ThreadEvent) error {
 	payload, err := json.Marshal(event)
 	if err != nil {
@@ -114,6 +118,7 @@ func writeWatchEvent(w http.ResponseWriter, event store.ThreadEvent) error {
 	return err
 }
 
+// WO-25@v3: event names follow the message type
 func sseEventName(event store.ThreadEvent) string {
 	if event.Envelope != nil {
 		return string(event.Envelope.Type)
@@ -121,6 +126,7 @@ func sseEventName(event store.ThreadEvent) string {
 	return event.EventKind
 }
 
+// WO-25@v3: the final result ends the stream
 func watchEventCloses(event store.ThreadEvent) bool {
 	return event.Envelope != nil && event.Envelope.Type == model.MessageTypeTaskResultFinal
 }

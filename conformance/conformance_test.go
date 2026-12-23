@@ -17,6 +17,7 @@ import (
 // An external consumer writes the mirror of this test against ITS own wire
 // types using conformance.Compare — same fixtures, so a divergence on either side
 // fails that side's build.
+// WO-151: every route's sample matches its fixture
 func TestWireConformance(t *testing.T) {
 	update := os.Getenv("UPDATE_GOLDEN") == "1"
 
@@ -40,6 +41,7 @@ func TestWireConformance(t *testing.T) {
 	}
 }
 
+// WO-162: data after the JSON document is rejected
 func TestCompareBytesRejectsTrailingData(t *testing.T) {
 	golden, err := conformance.Golden(conformance.RouteInbox)
 	if err != nil {
@@ -62,6 +64,7 @@ func TestCompareBytesRejectsTrailingData(t *testing.T) {
 // TestEveryRouteHasGoldenAndSample guards completeness: the route table, the
 // sample table, and the embedded fixtures must all agree, so a new route can't be
 // half-added (sample but no fixture, or vice versa).
+// WO-151: no route lacks a sample or a fixture
 func TestEveryRouteHasGoldenAndSample(t *testing.T) {
 	if os.Getenv("UPDATE_GOLDEN") == "1" {
 		t.Skip("regeneration run")
@@ -77,6 +80,7 @@ func TestEveryRouteHasGoldenAndSample(t *testing.T) {
 }
 
 // writeGolden writes the indented canonical JSON for a route under testdata/.
+// WO-151: regenerates one fixture on request
 func writeGolden(t *testing.T, route conformance.Route, sample any) {
 	t.Helper()
 	data, err := json.MarshalIndent(sample, "", "  ")
@@ -92,6 +96,7 @@ func writeGolden(t *testing.T, route conformance.Route, sample any) {
 }
 
 // goldenFileName mirrors the mapping in conformance.go's goldenIndex.
+// WO-151: fixture file names for regeneration
 func goldenFileName(route conformance.Route) string {
 	switch route {
 	case conformance.RouteSessionRegister:
