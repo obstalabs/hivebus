@@ -8,6 +8,10 @@
 
 - Concurrent writes of the same artifact no longer share a temp file, so none of
   them can fail or expose a short file because of another (hivebus/WO-365)
+- A thread that already has a work order for a project refuses a different
+  promotion to it with 409, and the tracker's idempotency key now follows the
+  diagnosis. An attempt whose answer was lost before the upgrade can create a
+  second work order when retried after it (hivebus/WO-73)
 
 ## [0.3.4] - 2026-12-22
 

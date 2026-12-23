@@ -23,6 +23,8 @@ type Draft struct {
 	SourceThreadID      string           `json:"source_thread_id"`
 	CustomerTier        model.Tier       `json:"customer_tier"`
 	Confidence          model.Confidence `json:"confidence"`
+	// WO-73@v6: digest of the whole diagnosis payload, for the tracker's idempotency key; not part of any response
+	DiagnosisDigest string `json:"-"`
 }
 
 // DraftFromThread refuses to generate a WO until the diagnostic thread is structurally ready.
