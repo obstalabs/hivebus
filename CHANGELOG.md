@@ -4,6 +4,9 @@
 
 ### Added
 
+- A check on every pull request and on main that fails when private tooling names
+  or personal signing identifiers are tracked, or when its search
+  fails (hivebus/WO-364)
 - Public embedding surface for the agent-message runtime: `embed.ServeLocal` serves Hivebus over a caller-provided local listener so another product can host the bus in-process without reimplementing the protocol. (hivebus/WO-150)
 - Public conformance package for the `/v0/agents/*` wire contract, with importable golden JSON fixtures that external consumers can run in their own CI. (hivebus/WO-151)
 - Server-side `target_handle` resolution on directed sends: a sender can address a stable `handle` (with an optional `repository` scope) and the bus resolves it to the freshest live participant at send time, so a message survives the target agent restarting under a new participant ID. Resolution runs on directed sends only; channel and broadcast sends are unchanged. Sessions register a `handle`/`repository`; the resolved message carries `resolved_target_participant_id`, `resolved_target_session_id`, `resolution_mode`, and the overridden `ignored_target_participant_id`, persisted through inbox, get, and deliver reads. (hivebus/WO-174, hivebus/WO-175)

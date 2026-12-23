@@ -1,0 +1,19 @@
+name: leak-guard
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # WO-364: keep private tooling names and personal identifiers out of the tree.
+  leak-guard:
+    name: leak-guard (no internal refs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan for internal references
+        run: ./scripts/leak-guard.sh
