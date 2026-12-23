@@ -278,6 +278,10 @@ role are allowed, for rotation.
 A send by `target_handle` goes to the `id` this file grants that handle, whether or not it is online. With no
 `repository`, exactly one `id` may hold the handle. What a session registers as its handle routes nothing.
 
+The server records who sent what a worker submits, and what was approved or verified. A worker's envelope is
+stored with `trace.verified` false and no promotion status, and a clarification with approval `pending`. A
+signed envelope cannot be rewritten, so it has to state exactly that.
+
 ## Architecture
 
 In Hivebus, one agent asks another a read-only question -- "which checkout is canonical?

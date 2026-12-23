@@ -122,45 +122,12 @@ func ParseKeyStore(data []byte) (*KeyStore, error) {
 	return &KeyStore{keys: keys}, nil
 }
 
-// WO-414: the decoder keeps the last of two equal fields, matching names without case, so a file could
-// read one way and load another. Run after a successful decode, so every value is a single token.
-// WO-418: at every depth, because an entry holds lists and objects.
+// WO-418: a token file is a list; no object in it may give a field twice.
 func refuseRepeatedFields(data []byte) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	if first, err := decoder.Token(); err != nil || first != json.Delim('[') {
+	if first, err := json.NewDecoder(bytes.NewReader(data)).Token(); err != nil || first != json.Delim('[') {
 		return errors.New("a list of entries is required")
 	}
-	return refuseRepeatedIn(decoder, json.Delim('['))
-}
-
-// WO-418: reads to the end of the object or list that was just opened.
-func refuseRepeatedIn(decoder *json.Decoder, opened json.Delim) error {
-	var seen []string
-	for decoder.More() {
-		if opened == json.Delim('{') {
-			name, err := decoder.Token()
-			if err != nil {
-				return err
-			}
-			key, _ := name.(string)
-			// EqualFold, because that is how the decoder matches a name to a field.
-			if slices.ContainsFunc(seen, func(other string) bool { return strings.EqualFold(other, key) }) {
-				return fmt.Errorf("field %q appears twice in one object", key)
-			}
-			seen = append(seen, key)
-		}
-		value, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-		if delim, ok := value.(json.Delim); ok {
-			if err := refuseRepeatedIn(decoder, delim); err != nil {
-				return err
-			}
-		}
-	}
-	_, err := decoder.Token() // the closing bracket
-	return err
+	return model.RefuseRepeatedFields(data)
 }
 
 // WO-17: accepts signed keys using only a public key

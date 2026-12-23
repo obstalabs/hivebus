@@ -245,6 +245,10 @@ func (s *Store) ClaimTask(
 	if !taskAdmits(request, workerID, caller.claimHolds(approved)) {
 		return Lease{}, ErrTaskNotFound
 	}
+	// WO-422: before it is checked or stored.
+	if err := caller.stampEnvelope(&accepted); err != nil {
+		return Lease{}, err
+	}
 	if err := accepted.ValidateTaskAccepted(request); err != nil {
 		return Lease{}, err
 	}
@@ -468,6 +472,10 @@ func (s *Store) CompleteLease(
 	if pendingClarification {
 		return Lease{}, ErrClarificationPending
 	}
+	// WO-422: before it is checked or stored.
+	if err := caller.stampEnvelope(&result); err != nil {
+		return Lease{}, err
+	}
 	if err := result.ValidateTaskResultFinal(request); err != nil {
 		return Lease{}, err
 	}
@@ -580,6 +588,10 @@ func (s *Store) AppendLeaseResultPart(
 
 	request, err := loadTaskEnvelopeTx(ctx, tx, lease.TaskMessageID)
 	if err != nil {
+		return err
+	}
+	// WO-422: before it is checked or stored.
+	if err := caller.stampEnvelope(&result); err != nil {
 		return err
 	}
 	if err := result.ValidateTaskResultPart(request); err != nil {

@@ -82,6 +82,13 @@ func (s *Store) AppendClarificationRequest(
 	if err != nil {
 		return err
 	}
+	// WO-422: before it is checked or stored.
+	if err := caller.stampEnvelope(&request); err != nil {
+		return err
+	}
+	if err := caller.stampClarification(&request, taskRequest); err != nil {
+		return err
+	}
 	if err := request.ValidateClarificationRequest(taskRequest); err != nil {
 		return err
 	}

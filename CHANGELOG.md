@@ -40,6 +40,10 @@
   and at claim; with authentication, capabilities come from the token file or an operator's approval,
   an operator acting for a worker is held to what that worker holds, and a task with no selector goes to
   nobody (hivebus/WO-420)
+- What a worker submits on a claimed task records `trace.verified` as false and no promotion status, and a
+  clarification carries an authorization the server writes, with approval pending; a signed envelope that
+  states any of these otherwise, or a clarification payload with unknown, repeated or null
+  fields or text that is not valid Unicode, is refused (hivebus/WO-422)
 - A send by `target_handle` goes to the participant the token file grants that handle, live or not; the
   handle and repository a session registers no longer route anything, and without a token file there are
   no handles (hivebus/WO-421)
