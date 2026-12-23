@@ -61,10 +61,10 @@ only for an agent you would trust with that token. `listen` and `inbox` need onl
 ```bash
 # once: each token in a file of mode 0600; put the token in place of each <…>
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token &&
-    chmod 600 ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token &&
-    printf %s '<operator token>' > ~/.hivebus/operator.token &&
-    printf %s '<architect token>' > ~/.hivebus/architect.token &&
+touch ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token && \
+    chmod 600 ~/.hivebus/operator.token ~/.hivebus/architect.token ~/.hivebus/codex.token && \
+    printf %s '<operator token>' > ~/.hivebus/operator.token && \
+    printf %s '<architect token>' > ~/.hivebus/architect.token && \
     printf %s '<codex token>' > ~/.hivebus/codex.token
 
 hivebus say --server http://127.0.0.1:7097 \

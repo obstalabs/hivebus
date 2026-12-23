@@ -63,8 +63,8 @@ needs that answerer's **public key** to pin it.
 
 ```sh
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed &&   # the mode first, then the seed
-    head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time, on the machine that ANSWERS
+# one time, on the machine that ANSWERS: the file gets its mode first, then the seed
+touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed && head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed
 ```
 
 **Today (manual):** copy the answerer's public key to the asker side out-of-band (e.g. scp the

@@ -43,8 +43,8 @@ key does not change across restarts. Generate it once and save it.
 
 ```sh
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed &&   # the mode first, then the seed
-    head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time only
+# one time only: the file gets its mode first, then the seed
+touch ~/.hivebus/wl.seed && chmod 600 ~/.hivebus/wl.seed && head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed
 ```
 
 The answerer publishes its public key in its session registration. The bus only
@@ -162,10 +162,10 @@ each agent's own token, putting the token in place of each `<…>`:
 
 ```sh
 mkdir -p ~/.hivebus && chmod 700 ~/.hivebus
-touch ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token &&
-    chmod 600 ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token &&
-    printf %s '<operator token>' > ~/.hivebus/operator.token &&
-    printf %s '<agent token>' > ~/.hivebus/agent.token &&
+touch ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token && \
+    chmod 600 ~/.hivebus/operator.token ~/.hivebus/agent.token ~/.hivebus/asker.token && \
+    printf %s '<operator token>' > ~/.hivebus/operator.token && \
+    printf %s '<agent token>' > ~/.hivebus/agent.token && \
     printf %s '<asker token>' > ~/.hivebus/asker.token
 ```
 
