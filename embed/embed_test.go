@@ -97,8 +97,8 @@ func unixGetWithAuth(t *testing.T, socketPath, route string, bearer string) (int
 	return resp.StatusCode, nil
 }
 
-// WO-163: a signed worker key and its verify key
-func signedWorkerKey(t *testing.T) (string, string) {
+// WO-163: a signed key and its verify key
+func signedKeyFor(t *testing.T, role string) (string, string) {
 	t.Helper()
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -109,8 +109,8 @@ func signedWorkerKey(t *testing.T) (string, string) {
 		Role      string `json:"role"`
 		ExpiresAt int64  `json:"exp"`
 	}{
-		Subject:   "embed-worker",
-		Role:      "worker",
+		Subject:   "embed-" + role,
+		Role:      role,
 		ExpiresAt: time.Now().Add(time.Hour).Unix(),
 	}
 	payload, err := json.Marshal(claims)
@@ -195,7 +195,7 @@ func TestRestartLifecycle(t *testing.T) {
 func TestServeLocalWithVerifyKeyRequiresAuth(t *testing.T) {
 	root := shortSocketRoot(t)
 	sock := filepath.Join(root, "hb.sock")
-	verifyKey, signedKey := signedWorkerKey(t)
+	verifyKey, signedKey := signedKeyFor(t, "operator")
 	cfg := newConfig(t, root)
 	cfg.AuthDisabled = false
 	cfg.APIVerifyKey = verifyKey

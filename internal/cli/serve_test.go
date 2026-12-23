@@ -190,30 +190,24 @@ func TestLoadKeyStoreUsesBuiltInVerifyKeyWhenEnvIsUnset(t *testing.T) {
 	}
 
 	token := mustSignedToken(t, privateKey, runtime.SignedTokenClaims{
-		Subject:   "worker.sig",
-		Role:      runtime.RoleWorker,
+		Subject:   "operator.sig",
+		Role:      runtime.RoleOperator,
 		ExpiresAt: time.Now().Add(time.Hour).Unix(),
 	})
-	if entry := keys.Lookup(token); entry == nil || entry.ID != "worker.sig" {
-		t.Fatalf("expected signed worker token to validate, got %#v", entry)
+	if entry := keys.Lookup(token); entry == nil || entry.ID != "operator.sig" {
+		t.Fatalf("expected signed operator token to validate, got %#v", entry)
 	}
 }
 
-// WO-17: one credential source at a time
-func TestLoadKeyStoreRejectsMixedSignedAndLegacySources(t *testing.T) {
-	t.Helper()
-
-	publicKey, _, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatalf("GenerateKey() error = %v", err)
-	}
-
-	t.Setenv("HIVEBUS_API_VERIFY_KEY", base64.StdEncoding.EncodeToString(publicKey))
+// WO-17: one token source at a time
+func TestLoadKeyStoreRejectsTwoTokenSources(t *testing.T) {
+	t.Setenv("HIVEBUS_API_VERIFY_KEY", "")
 	t.Setenv("HIVEBUS_TOKENS_JSON", "[]")
-	t.Setenv("HIVEBUS_TOKENS_FILE", "")
+	t.Setenv("HIVEBUS_TOKENS_FILE", "tokens.json")
 
-	if _, err := loadKeyStore("", false); err == nil {
-		t.Fatal("loadKeyStore() expected an error for mixed auth sources")
+	_, err := loadKeyStore("", false)
+	if err == nil || !strings.Contains(err.Error(), "one source") {
+		t.Fatalf("loadKeyStore() error = %v, want two token sources refused", err)
 	}
 }
 

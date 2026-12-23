@@ -109,8 +109,8 @@ func TestAuthRejectsSignedTokenWithInvalidSignature(t *testing.T) {
 	handler := NewHandler(st, openTestArtifactStore(t), keys)
 
 	token := mustSignedToken(t, privateKey, SignedTokenClaims{
-		Subject:   "worker.sig",
-		Role:      RoleWorker,
+		Subject:   "operator.tampered",
+		Role:      RoleOperator,
 		ExpiresAt: time.Now().Add(time.Hour).Unix(),
 	})
 	token += "tampered"

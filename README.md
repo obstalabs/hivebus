@@ -223,7 +223,13 @@ Run the v0 HTTP runtime with a SQLite append-only event log:
 ./bin/hivebus serve --listen 127.0.0.1:7081 --db /tmp/hivebus.db
 ```
 
-Run the runtime with self-validating Ed25519 API keys:
+Workers authenticate with a token file (see [IDs and token files](#ids-and-token-files)):
+
+```bash
+./bin/hivebus serve --listen 127.0.0.1:7081 --db /tmp/hivebus.db --tokens-file tokens.json
+```
+
+Operators may also use signed Ed25519 keys, alone or beside a token file:
 
 ```bash
 HIVEBUS_API_VERIFY_KEY=<base64-ed25519-public-key> \
@@ -256,6 +262,15 @@ otherwise), and a lease held by another worker answers `404`, like a lease that 
 
 For `ask`, `answer` and `boardroom`, pass the token's ID as `--from`, `--agent` or `--participant`.
 A server started with `--auth-disabled` listens only on a loopback address.
+
+### Signed operator keys
+
+A signed key is for operators. A signed worker key is refused. The server takes the public verify key from
+`HIVEBUS_API_VERIFY_KEY`; a key built into a release is used only when no tokens are configured. An embedded
+server takes `APIVerifyKey`, `TokensFile` or both.
+
+A signed key names no server and no purpose. Every server that trusts the same verify key accepts it until it
+expires, it can be used more than once, and one key cannot be revoked on its own. Keep expiry short.
 
 ### IDs and token files
 
@@ -432,7 +447,7 @@ Background analysis and live-session orchestration are out of tree. They can con
 - The workledger bridge requires explicit `WORKLEDGER_URL` or `WORKLEDGER_HOST` plus `WORKLEDGER_API_KEY` configuration on the runtime host.
 - Optional execution sync is exposed as a hook surface, not a bundled core-runtime integration.
 - Capability routing is still declarative rather than runtime-driven.
-- Runtime auth validates Ed25519-signed API keys locally, with hashed token files retained only as an explicit local fallback.
+- Signed API keys are for operators only and are not bound to a server or a purpose; workers use token files.
 
 ## Roadmap
 

@@ -60,8 +60,10 @@ type LocalConfig struct {
 	StorePath string // WO-154: public embed config must not require internal/store imports.
 	// ArtifactRoot is the artifact directory used by the embedded runtime. Required.
 	ArtifactRoot string // WO-154: public embed config must not require internal/artifact imports.
-	// APIVerifyKey is a base64 Ed25519 public key for signed API-key auth.
+	// APIVerifyKey is a base64 Ed25519 public key for signed operator keys.
 	APIVerifyKey string // WO-163: external embedders can enable auth without internal imports.
+	// TokensFile is a JSON token file, in the format of `hivebus serve --tokens-file`. Workers need it.
+	TokensFile string // WO-424: an embedded server can authenticate workers.
 	// AuthDisabled explicitly opts into unauthenticated local-only serving.
 	AuthDisabled bool // WO-163: unauthenticated embed mode must be visible and local-only.
 }
@@ -172,7 +174,11 @@ func ServeLocal(ctx context.Context, listener net.Listener, cfg LocalConfig) (*S
 // WO-163: auth is on unless disabled explicitly for a local listener
 func localKeyStore(listener net.Listener, cfg LocalConfig) (*runtime.KeyStore, error) {
 	verifyKey := strings.TrimSpace(cfg.APIVerifyKey)
+	hasTokensFile := cfg.TokensFile != ""
 	if cfg.AuthDisabled {
+		if hasTokensFile {
+			return nil, errors.New("embed: LocalConfig.AuthDisabled cannot be combined with LocalConfig.TokensFile")
+		}
 		if verifyKey != "" {
 			return nil, errors.New("embed: LocalConfig.AuthDisabled cannot be combined with LocalConfig.APIVerifyKey")
 		}
@@ -181,8 +187,20 @@ func localKeyStore(listener net.Listener, cfg LocalConfig) (*runtime.KeyStore, e
 		}
 		return nil, nil
 	}
+	if hasTokensFile {
+		keys, err := runtime.LoadKeyStore(cfg.TokensFile)
+		if err != nil {
+			return nil, fmt.Errorf("embed: token file: %w", err)
+		}
+		if verifyKey != "" {
+			if err := keys.AcceptSignedKeys(verifyKey); err != nil {
+				return nil, fmt.Errorf("embed: API verify key: %w", err)
+			}
+		}
+		return keys, nil
+	}
 	if verifyKey == "" {
-		return nil, errors.New("embed: LocalConfig.APIVerifyKey is required unless AuthDisabled is true")
+		return nil, errors.New("embed: LocalConfig.APIVerifyKey or TokensFile is required unless AuthDisabled is true")
 	}
 	keys, err := runtime.NewSignedKeyStore(verifyKey)
 	if err != nil {

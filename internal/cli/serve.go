@@ -55,7 +55,7 @@ func newServeCommand() *cobra.Command {
 	cmd.Flags().StringVar(&listenAddr, "listen", "127.0.0.1:7081", "Listen address for the HTTP runtime")
 	cmd.Flags().StringVar(&dbPath, "db", "", "Path to the SQLite event log")
 	cmd.Flags().StringVar(&artifactsDir, "artifacts-dir", "", "Path to the local artifact store")
-	cmd.Flags().StringVar(&tokensFile, "tokens-file", "", "Path to a JSON file containing hashed operator and worker tokens for local auth fallback")
+	cmd.Flags().StringVar(&tokensFile, "tokens-file", "", "Path to a JSON file of hashed operator and worker tokens; workers authenticate with these")
 	cmd.Flags().BoolVar(&authDisabled, "auth-disabled", false, "Disable runtime auth explicitly for local development")
 
 	return cmd
@@ -192,11 +192,12 @@ func loadWorkOrderBridgeFromEnv(authDisabled bool) (runtime.WorkOrderBridge, err
 	return runtime.NewWorkledgerHTTPBridge(baseURL, apiKey)
 }
 
-// WO-27: loads runtime credentials; two configured sources are refused
+// WO-27: loads runtime credentials; two token sources are refused.
+// WO-424: a verification key in the environment is accepted beside one of them.
 func loadKeyStore(tokensFile string, authDisabled bool) (*runtime.KeyStore, error) {
 	envTokensJSON := os.Getenv("HIVEBUS_TOKENS_JSON")
 	envTokensFile := os.Getenv("HIVEBUS_TOKENS_FILE")
-	envVerifyKey := os.Getenv("HIVEBUS_API_VERIFY_KEY")
+	envVerifyKey := strings.TrimSpace(os.Getenv("HIVEBUS_API_VERIFY_KEY"))
 
 	var configuredSources int
 	if tokensFile != "" {
@@ -208,14 +209,11 @@ func loadKeyStore(tokensFile string, authDisabled bool) (*runtime.KeyStore, erro
 	if envTokensFile != "" {
 		configuredSources++
 	}
-	if strings.TrimSpace(envVerifyKey) != "" {
-		configuredSources++
-	}
 	if configuredSources > 1 {
-		return nil, errors.New("configure auth from exactly one source: --tokens-file, HIVEBUS_TOKENS_FILE, HIVEBUS_TOKENS_JSON, or HIVEBUS_API_VERIFY_KEY")
+		return nil, errors.New("configure tokens from one source only: --tokens-file, HIVEBUS_TOKENS_FILE, or HIVEBUS_TOKENS_JSON")
 	}
 	if authDisabled {
-		if configuredSources > 0 {
+		if configuredSources > 0 || envVerifyKey != "" {
 			return nil, errors.New("cannot combine --auth-disabled with token configuration")
 		}
 		return nil, nil
@@ -224,12 +222,28 @@ func loadKeyStore(tokensFile string, authDisabled bool) (*runtime.KeyStore, erro
 	if tokensFile == "" {
 		tokensFile = envTokensFile
 	}
+	var keys *runtime.KeyStore
+	var err error
 	switch {
 	case tokensFile != "":
-		return runtime.LoadKeyStore(tokensFile)
+		keys, err = runtime.LoadKeyStore(tokensFile)
 	case envTokensJSON != "":
-		return runtime.ParseKeyStore([]byte(envTokensJSON))
-	case strings.TrimSpace(envVerifyKey) != "":
+		keys, err = runtime.ParseKeyStore([]byte(envTokensJSON))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	// WO-424: a built-in key is not added to a token store; only one set for this run is.
+	switch {
+	case keys != nil && envVerifyKey != "":
+		if err := keys.AcceptSignedKeys(envVerifyKey); err != nil {
+			return nil, err
+		}
+		return keys, nil
+	case keys != nil:
+		return keys, nil
+	case envVerifyKey != "":
 		return runtime.NewSignedKeyStore(envVerifyKey)
 	case strings.TrimSpace(runtime.BuiltInAPIVerifyKey) != "":
 		return runtime.NewSignedKeyStore(runtime.BuiltInAPIVerifyKey)

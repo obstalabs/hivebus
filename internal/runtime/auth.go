@@ -31,6 +31,10 @@ const (
 // WO-17: marks signed keys so they are verified, not looked up
 const signedTokenPrefix = "hbk1."
 
+// WO-424: a signed key names no worker the operator has listed, so workers come from a token file.
+var errSignedWorkerKey = errors.New(
+	"signed worker keys are not accepted: give the worker a token in the server's token file")
+
 // BuiltInAPIVerifyKey is set at build time via -ldflags for release builds.
 // WO-17: a key a build may embed to verify signed API keys
 var BuiltInAPIVerifyKey string
@@ -140,6 +144,16 @@ func NewSignedKeyStore(encodedPublicKey string) (*KeyStore, error) {
 	return &KeyStore{publicKey: publicKey}, nil
 }
 
+// WO-424: makes a store built from a token file verify signed operator keys as well.
+func (ks *KeyStore) AcceptSignedKeys(encodedPublicKey string) error {
+	publicKey, err := parseVerifyKey(encodedPublicKey)
+	if err != nil {
+		return err
+	}
+	ks.publicKey = publicKey
+	return nil
+}
+
 // WO-27: tokens are looked up by their hash
 func HashToken(raw string) string {
 	hash := sha256.Sum256([]byte(raw))
@@ -153,19 +167,24 @@ func (ks *KeyStore) Lookup(rawToken string) *TokenEntry {
 
 // WO-17: lookup at a given time, so expiry is testable
 func (ks *KeyStore) LookupAt(rawToken string, now time.Time) *TokenEntry {
-	if ks == nil {
+	entry, err := ks.resolve(rawToken, now)
+	if err != nil {
 		return nil
+	}
+	return entry
+}
+
+// WO-424: the one place a presented key becomes an entry; the error says why a genuine signed key was refused.
+func (ks *KeyStore) resolve(rawToken string, now time.Time) (*TokenEntry, error) {
+	if ks == nil {
+		return nil, nil
 	}
 
 	if strings.HasPrefix(rawToken, signedTokenPrefix) {
-		entry, err := ks.lookupSignedToken(rawToken, now)
-		if err != nil {
-			return nil
-		}
-		return entry
+		return ks.lookupSignedToken(rawToken, now)
 	}
 
-	return ks.keys[HashToken(rawToken)]
+	return ks.keys[HashToken(rawToken)], nil
 }
 
 // WO-27: a bearer token is required when auth is on
@@ -179,8 +198,13 @@ func authenticateRequest(ks *KeyStore, w http.ResponseWriter, r *http.Request) (
 		return nil, false
 	}
 
-	entry := ks.Lookup(strings.TrimPrefix(auth, "Bearer "))
-	if entry == nil {
+	entry, err := ks.resolve(strings.TrimPrefix(auth, "Bearer "), time.Now().UTC())
+	// WO-424: said only to a holder of a key that verified.
+	if errors.Is(err, errSignedWorkerKey) {
+		writeError(w, http.StatusUnauthorized, err)
+		return nil, false
+	}
+	if err != nil || entry == nil {
 		writeError(w, http.StatusUnauthorized, fmt.Errorf("invalid bearer token"))
 		return nil, false
 	}
@@ -222,6 +246,10 @@ func (ks *KeyStore) lookupSignedToken(rawToken string, now time.Time) (*TokenEnt
 		return nil, err
 	}
 
+	// WO-424: workers come from the token file only.
+	if claims.Role == RoleWorker {
+		return nil, errSignedWorkerKey
+	}
 	return &TokenEntry{
 		ID:   claims.Subject,
 		Role: claims.Role,

@@ -19,6 +19,10 @@
 
 ### Changed
 
+- Workers authenticate with a token file; signed worker keys are refused, and the
+  reply says what to use instead. Signed operator keys work as before (hivebus/WO-424)
+- A token file and `HIVEBUS_API_VERIFY_KEY` can be set together, and an embedded
+  server can load a token file through `TokensFile` (hivebus/WO-424)
 - IDs have one stated form and are refused, never trimmed, outside it (hivebus/WO-414)
 - A worker token registers, heartbeats, reads and delivers only as the participant
   with its ID; a heartbeat no longer creates or revives a session, and another's
