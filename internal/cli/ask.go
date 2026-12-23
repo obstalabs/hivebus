@@ -1544,7 +1544,13 @@ func askServerEndpoint(rawBaseURL string, endpointPath string) (string, error) {
 		return "", errors.New("server URL must include a host")
 	}
 
-	parsed.Path = strings.TrimRight(parsed.Path, "/") + endpointPath
+	// WO-440: endpointPath comes with its IDs already escaped; setting it as Path alone would escape them again.
+	escaped := strings.TrimRight(parsed.EscapedPath(), "/") + endpointPath
+	unescaped, err := url.PathUnescape(escaped)
+	if err != nil {
+		return "", fmt.Errorf("server path is invalid: %w", err)
+	}
+	parsed.Path, parsed.RawPath = unescaped, escaped
 	parsed.RawQuery = ""
 	parsed.Fragment = ""
 

@@ -85,6 +85,9 @@
   message that is the reply it verified (hivebus/WO-429)
 - The first registrations on a new database no longer refuse one of the callers when they arrive
   together (hivebus/WO-434)
+- A message ID that needs escaping can be marked delivered; inbox and listen print what they read when marking
+  fails; say, inbox and listen leave a live session and its answer key as they are; and one failed query no longer
+  holds back the answers behind it (hivebus/WO-440)
 
 ## [0.3.5] - 2026-12-23
 

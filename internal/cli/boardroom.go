@@ -26,6 +26,8 @@ const (
 	defaultBoardroomLease    = 24 * time.Hour
 	defaultListenTimeout     = 30 * time.Second
 	defaultListenPoll        = 500 * time.Millisecond
+	// WO-440: the messages were read, and one of them could not be marked delivered
+	boardroomDeliverFailed = "deliver_failed"
 )
 
 // WO-153: client, randomness and clock, replaceable in tests
@@ -94,6 +96,7 @@ type boardroomInboxOutput struct {
 	Session   boardroomAgentSession    `json:"session"`
 	Messages  []boardroomMessageRecord `json:"messages"`
 	Delivered []string                 `json:"delivered,omitempty"`
+	Error     string                   `json:"error,omitempty"`
 }
 
 // WO-153: what listen prints for a message, timeout or bus failure
@@ -242,7 +245,7 @@ func runBoardroomSay(ctx context.Context, out io.Writer, options boardroomOption
 	if err := options.validateSay(); err != nil {
 		return err
 	}
-	if err := boardroomRegister(ctx, options, options.from); err != nil {
+	if err := boardroomEnsureSession(ctx, options, options.from); err != nil {
 		return err
 	}
 	messageID := options.messageID
@@ -285,15 +288,21 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 		return err
 	}
 	response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
-	if err != nil {
-		return err
-	}
-	return writeJSON(out, boardroomInboxOutput{
+	output := boardroomInboxOutput{
 		Status:    "ok",
 		Session:   response.Session,
 		Messages:  response.Messages,
 		Delivered: delivered,
-	})
+	}
+	if err != nil {
+		// WO-440: what was read is printed even though marking it delivered failed.
+		if len(response.Messages) == 0 {
+			return err
+		}
+		output.Status, output.Error = boardroomDeliverFailed, err.Error()
+		return errors.Join(err, writeJSON(out, output))
+	}
+	return writeJSON(out, output)
 }
 
 // WO-153: message, timeout and bus failure are reported distinctly
@@ -305,7 +314,12 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 	for {
 		response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
 		if err != nil {
-			_ = writeJSON(out, boardroomListenOutput{Status: "bus_down", Error: err.Error()})
+			failure := boardroomListenOutput{Status: "bus_down", Error: err.Error()}
+			if len(response.Messages) > 0 {
+				failure.Status, failure.Session = boardroomDeliverFailed, response.Session
+				failure.Messages, failure.Delivered = response.Messages, delivered
+			}
+			_ = writeJSON(out, failure)
 			return err
 		}
 		if len(response.Messages) > 0 {
@@ -326,7 +340,7 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 // WO-153: reads the inbox and acknowledges only when asked
 func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (boardroomInboxResponse, []string, error) {
 	if strings.TrimSpace(options.participantID) != "" {
-		if err := boardroomRegister(ctx, options, options.participantID); err != nil {
+		if err := boardroomEnsureSession(ctx, options, options.participantID); err != nil {
 			return boardroomInboxResponse{}, nil, err
 		}
 	}
@@ -348,11 +362,31 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 			continue
 		}
 		if err := boardroomDeliver(ctx, options, messageID); err != nil {
-			return boardroomInboxResponse{}, delivered, err
+			return response, delivered, err
 		}
 		delivered = append(delivered, messageID)
 	}
 	return response, delivered, nil
+}
+
+// boardroomEnsureSession registers the session only if the server has none by that ID, or an expired one.
+// WO-440: registering over a session replaces what it holds, the answer key of a running answerer too.
+func boardroomEnsureSession(ctx context.Context, options boardroomOptions, participantID string) error {
+	var live boardroomInboxResponse
+	path := "/v0/agents/sessions/" + url.PathEscape(options.sessionID) + "/inbox"
+	err := boardroomRequest(ctx, options, http.MethodGet, path, options.workerToken, nil, &live)
+	var refused *boardroomStatusError
+	switch {
+	case errors.As(err, &refused) && refused.code == http.StatusNotFound:
+		return boardroomRegister(ctx, options, participantID)
+	case err != nil:
+		return err
+	case live.Session.ParticipantID != strings.TrimSpace(participantID):
+		return fmt.Errorf("session %q belongs to %q, not %q; pass another --session-id",
+			options.sessionID, live.Session.ParticipantID, participantID)
+	default:
+		return nil
+	}
 }
 
 // WO-153: registers the participant's session
@@ -383,6 +417,14 @@ func boardroomDeliver(ctx context.Context, options boardroomOptions, messageID s
 	path := "/v0/agents/messages/" + url.PathEscape(messageID) + "/deliver"
 	return boardroomRequest(ctx, options, http.MethodPost, path, options.workerToken, payload, nil)
 }
+
+// WO-440: a refusal that keeps its status, so that a missing session can be told from a failed call
+type boardroomStatusError struct {
+	code int
+	text string
+}
+
+func (e *boardroomStatusError) Error() string { return e.text }
 
 // WO-153: one JSON request with an optional bearer token
 func boardroomRequest(
@@ -427,7 +469,8 @@ func boardroomRequest(
 		return err
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("boardroom %s %s failed: status %d: %s", method, path, response.StatusCode, strings.TrimSpace(string(responseBody)))
+		return &boardroomStatusError{code: response.StatusCode, text: fmt.Sprintf(
+			"boardroom %s %s failed: status %d: %s", method, path, response.StatusCode, strings.TrimSpace(string(responseBody)))}
 	}
 	if responsePayload != nil && strings.TrimSpace(string(responseBody)) != "" {
 		if err := json.Unmarshal(responseBody, responsePayload); err != nil {

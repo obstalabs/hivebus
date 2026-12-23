@@ -46,7 +46,8 @@ hivebus inbox --server http://127.0.0.1:7097 --insecure \
 
 `listen` reports `message`, `timeout`, or `bus_down` distinctly. `inbox --ack` and
 `listen --ack` mark returned messages delivered so repeated reads do not show the same
-item again.
+item again. If marking one fails, they print the messages and the IDs already marked, report `deliver_failed`,
+and exit nonzero.
 
 ## Authenticated Runtime
 
@@ -86,8 +87,8 @@ or in a local secret manager that writes such a file.
 
 ## Command Roles
 
-- `hivebus say` registers the sender session, then queues one bounded text message to a
-target participant.
+- `hivebus say` queues one bounded text message to a target participant. It, and `inbox` and `listen` with
+`--participant`, register the session only if the server has no live one by that ID.
 - `hivebus inbox` fetches queued messages for one session and can acknowledge them with
 `--ack`.
 - `hivebus listen` repeats the inbox read until a message arrives, the timeout expires,

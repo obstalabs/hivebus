@@ -471,13 +471,15 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	runner.left = left
 	runner.warnIfFull(len(records), len(queries))
 
+	// WO-440: a query that fails stays queued and does not hold back the ones behind it.
+	var failed []error
 	for _, record := range queries {
 		if err := runner.handleMessage(ctx, record); err != nil {
-			return err
+			failed = append(failed, fmt.Errorf("query message_id=%s: %w", strings.TrimSpace(record.Message.MessageID), err))
 		}
 	}
 
-	return nil
+	return errors.Join(failed...)
 }
 
 // WO-429: the query a queued message carries, if it carries one.
