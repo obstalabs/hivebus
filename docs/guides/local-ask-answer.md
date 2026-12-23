@@ -9,6 +9,8 @@ is how each shell sets variables and captures command output.
 
 ## What success looks like
 
+`ask` prints JSON with these fields:
+
 ```
 delivered: true   answers: 1   response_status: answered
 ```
@@ -67,6 +69,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 	echo "which checkout is canonical and what is HEAD?" | hivebus ask \
 	    --server http://127.0.0.1:7097 --insecure \
 	    --to workledger/agent --from architect/session --type repo_status \
+	    --repo ~/dev/obstalabs-github/hivebus \
 	    --session-id asker-1 --timeout 6s
 ```
 
@@ -92,6 +95,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 echo "which checkout is canonical and what is HEAD?" | hivebus ask \
     --server http://127.0.0.1:7097 --insecure \
     --to workledger/agent --from architect/session --type repo_status \
+    --repo ~/dev/obstalabs-github/hivebus \
     --session-id asker-1 --timeout 6s
 ```
 
@@ -116,6 +120,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 echo "which checkout is canonical and what is HEAD?" | hivebus ask \
     --server http://127.0.0.1:7097 --insecure \
     --to workledger/agent --from architect/session --type repo_status \
+    --repo "$HOME/dev/obstalabs-github/hivebus" \
     --session-id asker-1 --timeout 6s
 ```
 
@@ -134,8 +139,45 @@ hivebus answer --server http://127.0.0.1:7097 --insecure \
 	    --repo ~/dev/obstalabs-github/workledger --project workledger
 ```
 
-Then `ask --to workledger/wl-repo ...`. The first successful resolution pins that
+Then `ask --to workledger/wl-repo --repo ~/dev/obstalabs-github/workledger ...`. The first successful resolution pins that
 agent's declared key locally.
+
+---
+
+## With tokens
+
+Without `--auth-disabled`, give each agent its own worker token and list it in the server's token file (see
+[Upgrading to 0.4.0](upgrade-0.4.0.md#one-token-per-agent) for the file). Each agent's ID is its token's `id`.
+`answer` and `ask` also send messages, which needs an operator token.
+
+**An operator token is admitted to everything on the server:** it sends as any participant, reads every inbox
+and file, creates and dispatches tasks and approves capabilities. Run `answer` only for an agent you would
+trust with that token.
+
+With tokens in the environment (bash, zsh and sh; in fish write `(cat …)` for `"$(cat …)"`):
+
+```sh
+# terminal 1
+env -u WORKLEDGER_API_KEY hivebus serve --tokens-file "$HOME/.hivebus/tokens.json" \
+    --listen 127.0.0.1:7097 --db "$HOME/.hivebus/bus.db" --artifacts-dir "$HOME/.hivebus/art"
+
+# terminal 2: --agent is the id of the worker token
+env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 \
+    --operator-token "$HIVEBUS_OPERATOR_BEARER" --worker-token "$HIVEBUS_WORKER_BEARER" \
+    --agent workledger/agent --session-id wl-1 \
+    --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
+    --repo "$HOME/dev/obstalabs-github/hivebus" --project hivebus
+
+# terminal 3: --from is the id of the asker's own worker token
+echo "which checkout is canonical and what is HEAD?" | hivebus ask \
+    --server http://127.0.0.1:7097 \
+    --operator-token "$HIVEBUS_OPERATOR_BEARER" --worker-token "$HIVEBUS_WORKER_BEARER" \
+    --to workledger/agent --from architect/session --type repo_status \
+    --repo "$HOME/dev/obstalabs-github/hivebus" \
+    --session-id asker-1 --timeout 6s
+```
+
+`HIVEBUS_WORKER_BEARER` differs between terminals 2 and 3: each holds that agent's own token.
 
 ---
 

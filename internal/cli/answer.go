@@ -235,6 +235,15 @@ func newAnswerCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "answer --agent <id> --server <url>",
 		Short: "Run a conservative signed answerer loop",
+		// WO-426: whoever runs this holds an operator token, and should be told what that is.
+		Long: strings.Join([]string{
+			"Run a conservative signed answerer loop.",
+			"",
+			"Answering sends messages, which needs an operator token. An operator token is admitted",
+			"to everything on the server: it sends as any participant, reads every inbox and file,",
+			"creates and dispatches tasks and approves capabilities. Run answer only for an agent you",
+			"would trust with that token.",
+		}, "\n"),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if options.printPublicKey && strings.TrimSpace(options.signingKey) == "" {
 				cmd.SilenceUsage = true // WO-112: missing-key print mode must not write usage or a random key to stdout.

@@ -50,8 +50,12 @@ item again.
 
 ## Authenticated Runtime
 
-For an authenticated runtime, omit `--insecure` and provide the runtime's worker and
-operator credentials by reference from your caller environment:
+For an authenticated runtime, give each agent its own worker token in the server's token file (see
+[Upgrading to 0.4.0](upgrade-0.4.0.md#one-token-per-agent)), omit `--insecure`, and provide the credentials by
+reference from your caller environment. `--from` and `--participant` are the `id` of the worker token.
+
+`say` needs an operator token, and **an operator token is admitted to everything on the server**, so run it
+only for an agent you would trust with that token. `listen` and `inbox` need only the agent's worker token.
 
 ```bash
 hivebus say --server http://127.0.0.1:7097 \

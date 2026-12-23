@@ -44,7 +44,11 @@ import (
 // asserts its vendored Version is within one minor of the peer's; see the
 // field-change discipline in the package doc.
 // WO-178: the fixture version kept in step with the protocol version
-const Version = "0.3.0"
+//
+// WO-426: 0.4.0 removes and retypes no field. It changes who may do what: a worker token acts only as the
+// participant with its ID, another participant's session or message answers like an unknown one, and a handle
+// resolves from the server's token file, so a send can succeed while its holder has no live session.
+const Version = "0.4.0"
 
 // Route identifies a /v0/agents wire surface covered by the fixtures.
 // WO-151: names one wire surface the fixtures cover
@@ -58,6 +62,12 @@ const (
 	RouteMessageSendHandle Route = "agents.messages.send_by_handle" // WO-174
 	RouteMessageDeliver    Route = "agents.messages.deliver"
 	RouteInbox             Route = "agents.sessions.inbox"
+
+	// WO-426: answers a consumer acts on. An unknown session, or another participant's, is 404 on
+	// heartbeat and inbox, and the client registers again; a message likewise is 404 on deliver.
+	RouteSessionUnknown        Route = "agents.sessions.unknown"
+	RouteMessageUnknown        Route = "agents.messages.unknown"
+	RouteMessageSendHandleAway Route = "agents.messages.send_by_handle_away"
 )
 
 // Routes returns every covered route in a stable order.
@@ -86,6 +96,10 @@ var goldenIndex = map[Route]string{
 	RouteMessageSendHandle: "testdata/agents_messages_send_by_handle.json",
 	RouteMessageDeliver:    "testdata/agents_messages_deliver.json",
 	RouteInbox:             "testdata/agents_sessions_inbox.json",
+
+	RouteSessionUnknown:        "testdata/agents_sessions_unknown.json", // WO-426
+	RouteMessageUnknown:        "testdata/agents_messages_unknown.json",
+	RouteMessageSendHandleAway: "testdata/agents_messages_send_by_handle_away.json",
 }
 
 // Golden returns the canonical wire bytes for a route (indented JSON).

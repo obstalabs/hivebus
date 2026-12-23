@@ -2,85 +2,75 @@
 
 ## [Unreleased]
 
-### Added
-
-- Run CI on pull requests to release branches (hivebus/WO-206)
-- A check on every pull request and on main that fails when private tooling names
-  or personal signing identifiers are tracked, or when its search
-  fails (hivebus/WO-364)
-- Public embedding surface for the agent-message runtime: `embed.ServeLocal` serves Hivebus over a caller-provided local listener so another product can host the bus in-process without reimplementing the protocol. (hivebus/WO-150)
-- Public conformance package for the `/v0/agents/*` wire contract, with importable golden JSON fixtures that external consumers can run in their own CI. (hivebus/WO-151)
-- Server-side `target_handle` resolution on directed sends: a sender can address a stable `handle` (with an optional `repository` scope) and the bus resolves it to the freshest live participant at send time, so a message survives the target agent restarting under a new participant ID. Resolution runs on directed sends only; channel and broadcast sends are unchanged. Sessions register a `handle`/`repository`; the resolved message carries `resolved_target_participant_id`, `resolved_target_session_id`, `resolution_mode`, and the overridden `ignored_target_participant_id`, persisted through inbox, get, and deliver reads. (hivebus/WO-174, hivebus/WO-175)
-- Conformance route and golden fixture for a handle-resolved message, so a consumer can pin the resolution wire shape. Wire-contract version (`conformance.Version` / `spec.V0().Version`) bumped 0.2.0 → 0.3.0 for the added optional fields, and a test now fails if the two versions drift. (hivebus/WO-178, hivebus/WO-179)
-- Standalone boardroom CLI commands: `hivebus say`, `hivebus inbox`, and `hivebus listen` let a non-orchestrated process send, read, and optionally acknowledge local Hivebus messages. (hivebus/WO-153)
-- Windows release artifacts are now built alongside macOS and Linux artifacts for amd64 and arm64. (hivebus/WO-173)
-- README install instructions now cover Go installs, direct release-archive installs, and the optional Homebrew tap. (hivebus/WO-173)
-- Focused guide for standalone boardroom use and the embedding/conformance boundary. (hivebus/WO-153)
-
 ### Changed
 
-- The first start on an older database copies it and says where, then expires
-  active leases and queued messages, has every session register again, lowers
-  capability approvals and closes unanswered questions. It happens again when a database run with auth
-  disabled is served with auth on. A start that fails before the reset is saved
-  leaves no copy behind (hivebus/WO-425)
-- Workers authenticate with a token file; signed worker keys are refused, and the
-  reply says what to use instead. Signed operator keys work as before (hivebus/WO-424)
-- A token file and `HIVEBUS_API_VERIFY_KEY` can be set together, and an embedded
-  server can load a token file through `TokensFile` (hivebus/WO-424)
-- IDs have one stated form and are refused, never trimmed, outside it (hivebus/WO-414)
-- A worker token registers, heartbeats, reads and delivers only as the participant
-  with its ID; a heartbeat no longer creates or revives a session, and another's
-  session or message answers like an unknown one (hivebus/WO-415)
-- Registering a session now replaces every earlier session of that participant, including ones
-  that had gone offline (hivebus/WO-428)
-- A worker token polls, claims, renews, completes, streams and asks only as the worker
-  with its ID, and another worker's lease answers like an unknown one (hivebus/WO-416)
+- Read [Upgrading to 0.4.0](docs/guides/upgrade-0.4.0.md) before the first start: workers that share a token
+  or use a signed key stop working until each has its own token (hivebus/WO-426)
+- A worker token acts only as the participant with its ID: it registers, heartbeats, reads and delivers only
+  its own sessions and messages, and polls, claims, renews, completes, streams and asks only under its own ID.
+  Another participant's session, message or lease answers like an unknown one (hivebus/WO-415, hivebus/WO-416)
+- A heartbeat keeps a session and no longer creates or revives one, and registering a session replaces every
+  earlier session of that participant (hivebus/WO-415, hivebus/WO-428)
+- Workers authenticate with a token file; signed worker keys are refused, and the reply says what to use
+  instead. Signed operator keys work as before and can be set beside a token file (hivebus/WO-424)
+- IDs have one stated form and are refused, never trimmed, outside it. A token file with an unknown field, a
+  repeated key hash or one ID with two roles stops the server (hivebus/WO-414)
+- A token file entry may grant `handles`, `channel_roles` and `capabilities`; two keys for one ID must grant
+  the same, and a handle in a repository belongs to one ID. `HIVEBUS_TOKENS_JSON` takes the same
+  list (hivebus/WO-418)
+- A restricted channel admits a worker by its token's ID or its `channel_roles`, not by what its session
+  states; operators and servers without authentication read every channel (hivebus/WO-419)
+- A task goes to a worker only when its `recipient`, `to` and `capability` all admit that worker, at poll and
+  at claim. With authentication, capabilities come from the token file or an operator's approval, an operator
+  acting for a worker is held to what that worker holds, and a task with no selector goes to
+  nobody (hivebus/WO-420)
+- A worker adds files only to the task it holds a lease on, and reads only that task's files, the operator's
+  and those the task names; a digest alone opens nothing. A read whose lease ends while the file is being read
+  returns nothing. Files uploaded before this release stay readable to a worker only if they were attached
+  when the thread was created (hivebus/WO-423)
+- What a worker submits on a claimed task records `trace.verified` as false and no promotion status, and a
+  clarification carries an authorization the server writes, with approval pending. A signed envelope that
+  states otherwise, or a clarification payload with unknown, repeated or null fields or text that is not valid
+  Unicode, is refused (hivebus/WO-422)
 - `ask` registers its session under its own `--from` ID, with a token too, and `answer` registers again when
   its session is gone, so it keeps running across an upgrade or a replacement (hivebus/WO-417)
 - `serve --auth-disabled` listens only on a loopback address (hivebus/WO-417)
-- Two internal error values that nothing returned are gone (hivebus/WO-415, hivebus/WO-416)
-- A token file entry may grant `handles`, `channel_roles` and `capabilities`; two keys for one ID must
-  grant the same, and a handle in a repository belongs to one ID; `HIVEBUS_TOKENS_JSON` takes the same
-  list (hivebus/WO-418)
-- A restricted channel admits a worker by its token's ID or its token file `channel_roles`, not by what
-  its session states; operators and servers without authentication read every channel (hivebus/WO-419)
-- A task goes to a worker only when its `recipient`, `to` and `capability` all admit that worker, at poll
-  and at claim; with authentication, capabilities come from the token file or an operator's approval,
-  an operator acting for a worker is held to what that worker holds, and a task with no selector goes to
-  nobody (hivebus/WO-420)
-- A worker adds files only to the task it holds a lease on, and reads only that task's files, the operator's
-  and those the task names; a digest alone opens nothing, and stored bytes that nothing records are read by
-  nobody. A read whose lease ends while the file is being read returns nothing, and a
-  task's file name opens only what the thread held when the task was written. Files uploaded before this release stay readable
-  to a worker only if they were attached when the thread was created (hivebus/WO-423)
-- What a worker submits on a claimed task records `trace.verified` as false and no promotion status, and a
-  clarification carries an authorization the server writes, with approval pending; a signed envelope that
-  states any of these otherwise, or a clarification payload with unknown, repeated or null
-  fields or text that is not valid Unicode, is refused (hivebus/WO-422)
-- A send by `target_handle` goes to the participant the token file grants that handle, live or not; the
-  handle and repository a session registers no longer route anything, and without a token file there are
-  no handles (hivebus/WO-421)
-- A token file with an unknown field, a repeated key hash or one ID with two roles now
-  stops the server (hivebus/WO-414)
-- Worker routes are registered through one router that applies authentication itself;
-  no change in behaviour (hivebus/WO-413)
-- Worker routes can be registered only once; a second registration stops the server
-  at start (hivebus/WO-413)
-- Name the work order behind each declaration of the embed, conformance, boardroom,
-  handle-resolution, version-output, live ask and serve code, leading each
-  declaration;
-  no code changes (hivebus/WO-218)
-- `hivebus version` now follows the NeuroRouter Pro build-provenance shape, reporting `version`, `binary_sha`, and `binary_built_at`; release builds inject the full commit SHA and build timestamp. (hivebus/WO-173)
+- The first start on an older database copies it and says where, then expires active leases and queued
+  messages, has every session register again, lowers capability approvals and closes unanswered questions. It
+  happens again when a database run with auth disabled is served with auth on. A start that fails before the
+  reset is saved leaves no copy behind (hivebus/WO-425)
+- `hivebus version` reports `version`, `binary_sha` and `binary_built_at`; release builds set the full commit
+  and build time (hivebus/WO-173)
+- Worker routes go through one router that applies authentication itself and accepts one
+  registration (hivebus/WO-413)
+- Source comments name the work orders behind the embedding, conformance, boardroom, handle, version, ask and
+  serve code (hivebus/WO-218)
+
+### Added
+
+- `embed.ServeLocal` serves Hivebus over a caller-provided local listener, so another program can host the bus
+  in-process; `LocalConfig.TokensFile` lets it authenticate workers (hivebus/WO-150, hivebus/WO-424)
+- A public `conformance` package with golden JSON fixtures for the `/v0/agents/*` wire contract, which
+  consumers can run in their own CI. The protocol version goes from 0.2.0 to 0.4.0 (hivebus/WO-151,
+  hivebus/WO-178, hivebus/WO-179, hivebus/WO-161, hivebus/WO-162, hivebus/WO-426)
+- Directed sends by `target_handle`, with an optional `repository`: the server resolves the handle to the
+  participant the token file grants it, online or not, and records how it resolved (hivebus/WO-174,
+  hivebus/WO-175, hivebus/WO-421)
+- `hivebus say`, `hivebus inbox` and `hivebus listen` send, read and acknowledge local
+  messages (hivebus/WO-153)
+- An upgrade guide, token setup and a boardroom and embedding guide, and a plain statement in `answer --help`
+  and `SECURITY.md` of what an operator token admits (hivebus/WO-426, hivebus/WO-153)
+- Windows release artifacts for amd64 and arm64, and install instructions for Go, release archives and the
+  optional Homebrew tap (hivebus/WO-173)
+- CI runs on pull requests to release branches (hivebus/WO-206), and a check on pull requests and on main
+  fails when private tooling names or personal signing identifiers are tracked, or when its search
+  fails (hivebus/WO-364)
 
 ### Fixed
 
-- `answer` no longer marks messages it does not handle as read (hivebus/WO-429)
-- `ask` uses a live session of its own instead of registering over it, so an agent can answer
-  and ask under one ID (hivebus/WO-429)
-- `ask` marks as delivered only a queued message that is byte for byte the reply it verified,
-  apart from white space (hivebus/WO-429)
-- Conformance raw JSON comparisons now reject trailing data after the single JSON document, and inbox fixtures are verified against the real runtime HTTP response. (hivebus/WO-161, hivebus/WO-162)
+- `answer` no longer marks messages it does not handle as read; `ask` uses a live session of its own instead
+  of registering over it, so an agent can answer and ask under one ID, and marks as delivered only the queued
+  message that is the reply it verified (hivebus/WO-429)
 
 ## [0.3.5] - 2026-12-23
 

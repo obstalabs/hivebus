@@ -103,6 +103,14 @@ worker it opens this same `-R` forward as part of dispatch; here we open it by h
 
 ---
 
+The commands below run the bus with `--auth-disabled`, so anyone who can reach that loopback port, on either
+machine, has full use of the bus. On a machine you share, use tokens instead: start the server with
+`--tokens-file` and pass `--operator-token` and `--worker-token` in place of `--insecure`, as in
+[With tokens](local-ask-answer.md#with-tokens). The machine that runs `answer` or `ask` then holds an operator
+token, which is admitted to everything on the server.
+
+---
+
 ## Direction A — the remote reports back (operator asks, remote answers)
 
 The remote worker is the warm answerer for its own checkout; the operator asks it.

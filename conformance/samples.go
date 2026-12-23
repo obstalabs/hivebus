@@ -148,6 +148,12 @@ type MessageEvent struct {
 	QueuePosition   int    `json:"queue_position,omitempty"`
 }
 
+// ErrorResponse is the body of a refused request.
+// WO-426: public shape of a refusal
+type ErrorResponse struct {
+	Error string `json:"error"`
+}
+
 // Sample returns the canonical sample value for a route. These values are
 // deterministic (no clocks, no randomness) so the golden fixtures are stable.
 // WO-151: fixed sample values, so fixtures stay stable
@@ -192,6 +198,28 @@ func Sample(route Route) any {
 			ResolvedTargetSessionID:     "nr-session-2",
 			ResolutionMode:              "server_side_handle",
 			IgnoredTargetParticipantID:  "nr-participant-1",
+			Body:                        "which work order are you on?",
+			CreatedAt:                   "2026-01-01T00:00:30Z",
+			ExpiresAt:                   "2026-01-01T00:10:30Z",
+			State:                       "queued",
+			DeliveredAt:                 "0001-01-01T00:00:00Z",
+		}
+	case RouteSessionUnknown: // WO-426
+		return ErrorResponse{Error: "agent session not found"}
+	case RouteMessageUnknown: // WO-426
+		return ErrorResponse{Error: "agent message not found"}
+	case RouteMessageSendHandleAway:
+		// WO-426: the holder is named by the server's configuration and has no live session, so no
+		// session is resolved and the message waits for one.
+		return SentByHandleMessage{
+			MessageID:                   "hbm-3",
+			SenderSessionID:             "nr-session-1",
+			SenderParticipantID:         "nr-participant-1",
+			TargetParticipantID:         "nr-participant-2",
+			TargetHandle:                "architect",
+			TargetRepository:            "neurorouter-pro",
+			ResolvedTargetParticipantID: "nr-participant-2",
+			ResolutionMode:              "server_side_handle",
 			Body:                        "which work order are you on?",
 			CreatedAt:                   "2026-01-01T00:00:30Z",
 			ExpiresAt:                   "2026-01-01T00:10:30Z",

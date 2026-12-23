@@ -304,6 +304,8 @@ the task reads its files and the former holder does not. Operators need no lease
 
 ### Upgrading a database from before 0.4.0
 
+The steps, the token file and how to go back are in [Upgrading to 0.4.0](docs/guides/upgrade-0.4.0.md).
+
 The first start on an older database takes away what was granted before sender identity was enforced. Every
 active lease is expired, so its task can be claimed again. Every session must register again. Capability
 approvals must be given again. Queued messages are expired, and questions still open are closed by an event
@@ -464,7 +466,7 @@ Background analysis and live-session orchestration are out of tree. They can con
 ## Known Limitations
 
 - The v0 runtime is HTTP-only and intentionally small: nullbot intake, thread promotion, dispatch, append, and replay.
-- Runtime HTTP intake (`internal/runtime`) authenticates signed API-key tokens but does not yet cryptographically verify posted envelope signatures. The `ask`/`answer` CLI path does verify them (see [docs/specs/observation-context-v0.md](docs/specs/observation-context-v0.md)).
+- Runtime HTTP intake (`internal/runtime`) authenticates bearer tokens but does not yet cryptographically verify posted envelope signatures. The `ask`/`answer` CLI path does verify them (see [docs/specs/observation-context-v0.md](docs/specs/observation-context-v0.md)).
 - The workledger bridge requires explicit `WORKLEDGER_URL` or `WORKLEDGER_HOST` plus `WORKLEDGER_API_KEY` configuration on the runtime host.
 - Optional execution sync is exposed as a hook surface, not a bundled core-runtime integration.
 - Capability routing is still declarative rather than runtime-driven.

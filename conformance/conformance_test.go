@@ -111,6 +111,12 @@ func goldenFileName(route conformance.Route) string {
 		return "agents_messages_deliver.json"
 	case conformance.RouteInbox:
 		return "agents_sessions_inbox.json"
+	case conformance.RouteSessionUnknown: // WO-426
+		return "agents_sessions_unknown.json"
+	case conformance.RouteMessageUnknown: // WO-426
+		return "agents_messages_unknown.json"
+	case conformance.RouteMessageSendHandleAway: // WO-426
+		return "agents_messages_send_by_handle_away.json"
 	default:
 		return string(route) + ".json"
 	}
