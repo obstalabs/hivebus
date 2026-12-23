@@ -13,7 +13,8 @@ import (
 )
 
 // WO-20: one inbox read returns a bounded batch
-const defaultInboxLimit = 32
+// WO-429: exported, so a reader can tell that an inbox came back full.
+const DefaultInboxLimit = 32
 
 // ResolutionModeServerSideHandle marks a message whose target participant was
 // resolved server-side from a stable handle at send time. WO-174.
@@ -797,7 +798,7 @@ func (s *Store) PeekAgentInbox(
 		now = time.Now().UTC()
 	}
 	if limit <= 0 {
-		limit = defaultInboxLimit
+		limit = DefaultInboxLimit
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)

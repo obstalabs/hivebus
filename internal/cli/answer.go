@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/obstalabs/hivebus/internal/model"
+	"github.com/obstalabs/hivebus/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -204,6 +205,8 @@ type answerRunner struct {
 	now        func() time.Time
 	logs       io.Writer
 	answered   map[string]struct{}
+	left       map[string]struct{} // WO-429: queued messages that are not queries, as of the last poll.
+	fullWarned bool                // WO-429: the full inbox has been reported and has not cleared.
 }
 
 // WO-95: the answer loop's calls to a hivebus server
@@ -436,7 +439,25 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// WO-429: the whole batch is sorted before any query is handled, so what is remembered about the other
+	// messages is exactly this batch, however the handling ends.
+	var queries []answerAgentMessageRecord
+	left := make(map[string]struct{}, len(records))
 	for _, record := range records {
+		if _, ok := queryIn(record); ok {
+			queries = append(queries, record)
+			continue
+		}
+		recordID := strings.TrimSpace(record.Message.MessageID)
+		if _, seen := runner.left[recordID]; !seen {
+			runner.logf("left queued message_id=%s: not a query", recordID)
+		}
+		left[recordID] = struct{}{}
+	}
+	runner.left = left
+	runner.warnIfFull(len(records), len(queries))
+
+	for _, record := range queries {
 		if err := runner.handleMessage(ctx, record); err != nil {
 			return err
 		}
@@ -445,17 +466,34 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	return nil
 }
 
-// WO-95: refuses messages that are not verified queries, and answers the rest
+// WO-429: the query a queued message carries, if it carries one.
+func queryIn(record answerAgentMessageRecord) (model.Envelope, bool) {
+	var query model.Envelope
+	if err := json.Unmarshal([]byte(record.Message.Body), &query); err != nil || query.Type != model.MessageTypeQuery {
+		return model.Envelope{}, false
+	}
+	return query, true
+}
+
+// WO-429: the inbox returns the oldest messages first, so a full one without a query may be hiding some.
+func (runner *answerRunner) warnIfFull(received, queries int) {
+	full := received >= store.DefaultInboxLimit && queries == 0
+	if full && !runner.fullWarned {
+		runner.logf("warning: %d unread messages that are not queries fill the inbox of %s and may be hiding "+
+			"new questions; they can be read with `hivebus inbox --session-id <this session>` (no --participant); "+
+			"adding --ack also marks replies ask has not read yet",
+			received, runner.options.agentID)
+	}
+	runner.fullWarned = full
+}
+
+// WO-95: refuses queries that do not verify, and answers the rest
+// WO-429: anything that is not a query is not the answerer's to mark delivered.
 func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgentMessageRecord) error {
 	recordID := strings.TrimSpace(record.Message.MessageID)
-	var query model.Envelope
-	if err := json.Unmarshal([]byte(record.Message.Body), &query); err != nil {
-		runner.logRefused(recordID, "", "malformed_query_body")
-		return runner.deliverIfPossible(ctx, recordID)
-	}
-	if query.Type != model.MessageTypeQuery {
-		runner.logRefused(recordID, query.MessageID, "non_query_message")
-		return runner.deliverIfPossible(ctx, recordID)
+	query, ok := queryIn(record)
+	if !ok {
+		return nil
 	}
 	if _, exists := runner.answered[query.MessageID]; exists {
 		return runner.deliverIfPossible(ctx, recordID)

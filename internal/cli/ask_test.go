@@ -1879,7 +1879,19 @@ func withAskHTTPHandler(t *testing.T, handler http.Handler) string {
 	t.Helper()
 
 	oldClient := askHTTPClient
+	sent := false
 	askHTTPClient = handlerBackedClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// WO-429: ask first looks for its session, which a fake does not have before the send.
+		if !sent && r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/inbox") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		sent = sent || r.URL.Path == "/v0/agents/messages/send"
+		// WO-429: ask marks the reply it accepted; the real-server tests check that it did.
+		if strings.HasSuffix(r.URL.Path, "/deliver") {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		// WO-417: ask registers with its token first; the fakes are about what follows.
 		if r.URL.Path == "/v0/agents/sessions/register" && r.Header.Get("Authorization") != "" {
 			w.WriteHeader(http.StatusCreated)

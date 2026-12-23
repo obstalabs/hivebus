@@ -139,6 +139,16 @@ agent's declared key locally.
 
 ---
 
+## Answering and asking under one ID
+
+An agent that runs `hivebus answer` and also asks passes the answerer's `--session-id` to `ask`. `ask` then uses
+that session as it is. With a new session ID, `ask` would replace the answerer's session, and the answerer would
+replace `ask`'s at its next heartbeat. The other way is two IDs with two tokens, one to answer and one to ask.
+
+`answer` marks only queries as delivered. Other messages to the same ID stay queued for `hivebus inbox` (pass it
+the answerer's `--session-id` and no `--participant`, which would register over that session; adding `--ack` also marks replies `ask` has not read yet); if 32 of
+them pile up, they can hide new questions until they are read or expire, and `answer` warns about it.
+
 ## Known answerer pins
 
 When `ask --server` has no `--answer-public-key` or `--answer-public-key-file`,

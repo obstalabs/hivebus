@@ -182,6 +182,9 @@ func newAskCommand() *cobra.Command {
 		Long: strings.Join([]string{
 			"Ask a warm agent a read-only signed question.",
 			"",
+			"If this ID also runs `hivebus answer`, pass the answerer's --session-id: a new session",
+			"would replace the answerer's, which then replaces ask's at its next heartbeat.",
+			"",
 			"Live ask exit semantics:",
 			"  delivery failed: non-zero error; the query did not reach the addressed recipient set",
 			"  delivered answered: exit 0 with delivered=true and answers=1",
@@ -372,8 +375,8 @@ func buildLiveAskExchange(
 	}
 	queryPublicKeyEncoded := base64.StdEncoding.EncodeToString(queryPublicKey)
 
-	// WO-108: only the explicit insecure dogfood path self-provisions an asker session.
-	if err := transport.registerAskerSession(options); err != nil {
+	// WO-429: a session that works is used as it is; only a missing one is registered.
+	if err := transport.ensureAskerSession(options); err != nil {
 		return askExchange{}, err
 	}
 	sendResponse, err := transport.sendQuery(query, options)
@@ -554,6 +557,32 @@ func buildFixtureAnswer(
 	return model.SignEnvelope(answer, answerPrivateKey)
 }
 
+// WO-429: registering would replace the metadata of a session an answerer under this ID is running.
+func (transport askLiveTransport) ensureAskerSession(options askOptions) error {
+	status, body, err := transport.fetchInbox(options.sessionID)
+	if err != nil {
+		return err
+	}
+	var live struct {
+		Session struct {
+			ParticipantID string `json:"participant_id"`
+		} `json:"session"`
+	}
+	switch {
+	case status == http.StatusNotFound:
+		return transport.registerAskerSession(options)
+	case status < http.StatusOK || status >= http.StatusMultipleChoices:
+		return askInboxError(status, body)
+	case json.Unmarshal(body, &live) != nil:
+		return fmt.Errorf("poll live ask inbox failed: the reply for session %q is not readable", options.sessionID)
+	case live.Session.ParticipantID != options.from:
+		return fmt.Errorf("session %q belongs to %q, not %q; pass another --session-id",
+			options.sessionID, live.Session.ParticipantID, options.from)
+	default:
+		return nil
+	}
+}
+
 // WO-108: the asker registers itself before it asks.
 // WO-417: with a token too, so it has its own session after an upgrade.
 func (transport askLiveTransport) registerAskerSession(options askOptions) error {
@@ -698,7 +727,12 @@ func (transport askLiveTransport) awaitAnswer(
 	var verificationError string
 
 	for attempt := 0; ; attempt++ {
-		answers, err := transport.fetchInboxAnswers(options.sessionID)
+		answers, records, err := transport.fetchInboxAnswers(options.sessionID)
+		if errors.Is(err, errAskSessionGone) {
+			err = fmt.Errorf("%w: session %q of %q is gone, most likely because another session of this ID took over; "+
+				"an agent that answers and asks under one ID passes the answerer's --session-id to ask",
+				err, options.sessionID, options.from)
+		}
 		if err != nil {
 			return askAnswerWaitResult{}, err
 		}
@@ -712,6 +746,13 @@ func (transport askLiveTransport) awaitAnswer(
 					verificationError = err.Error()
 				}
 				continue
+			}
+
+			// WO-429: only the reply that verified is taken off the queue.
+			if queueID := queuedAs(records, answer); queueID != "" {
+				if err := transport.markDelivered(options.sessionID, queueID); err != nil && transport.trustLog != nil {
+					_, _ = fmt.Fprintf(transport.trustLog, "warning: reply verified but not marked delivered: %v\n", err)
+				}
 			}
 
 			return askAnswerWaitResult{
@@ -759,19 +800,27 @@ func askMaxLivePolls(timeout time.Duration, pollInterval time.Duration) int {
 	return polls + 1
 }
 
-// WO-94: looks for replies in the asker's inbox
-func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.Envelope, error) {
+// WO-429: an inbox that is no longer there, as opposed to a call that failed.
+var errAskSessionGone = errors.New("poll live ask inbox failed")
+
+// WO-429: the same text for every refused inbox call.
+func askInboxError(status int, body []byte) error {
+	return fmt.Errorf("poll live ask inbox failed: status %d: %s", status, strings.TrimSpace(string(body)))
+}
+
+// WO-94: reads the asker's inbox
+func (transport askLiveTransport) fetchInbox(sessionID string) (int, []byte, error) {
 	endpoint, err := askServerEndpoint(
 		transport.baseURL,
 		"/v0/agents/sessions/"+url.PathEscape(sessionID)+"/inbox",
 	)
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 
 	request, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 	if strings.TrimSpace(transport.workerToken) != "" {
 		request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(transport.workerToken))
@@ -779,24 +828,66 @@ func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.E
 
 	response, err := transport.httpClient().Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("poll live ask inbox: %w", err)
+		return 0, nil, fmt.Errorf("poll live ask inbox: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
 	body, err := io.ReadAll(response.Body)
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("poll live ask inbox failed: status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+
+	return response.StatusCode, body, nil
+}
+
+// WO-94: looks for replies in the asker's inbox
+// WO-429: also returns the queued messages, so that the accepted reply can be marked.
+func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.Envelope, []answerAgentMessageRecord, error) {
+	status, body, err := transport.fetchInbox(sessionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if status == http.StatusNotFound {
+		return nil, nil, fmt.Errorf("%w: status %d", errAskSessionGone, status)
+	}
+	if status < http.StatusOK || status >= http.StatusMultipleChoices {
+		return nil, nil, askInboxError(status, body)
 	}
 
 	answers, err := decodeAskInboxAnswers(body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return answers, nil
+	var inbox answerInboxResponse
+	if json.Unmarshal(body, &inbox) != nil {
+		return answers, nil, nil // WO-100: a shape the decoder tolerates, with nothing to mark.
+	}
+
+	return answers, inbox.Messages, nil
+}
+
+// WO-429: the queued message whose body is by itself this envelope, byte for byte apart from white space.
+// Comparing decoded values would lose what a body holds twice or besides; one that differs stays queued.
+func queuedAs(records []answerAgentMessageRecord, answer model.Envelope) string {
+	want, err := json.Marshal(answer)
+	if err != nil {
+		return ""
+	}
+	for _, record := range records {
+		var held bytes.Buffer
+		if json.Compact(&held, []byte(record.Message.Body)) == nil && bytes.Equal(held.Bytes(), want) {
+			return record.Message.MessageID
+		}
+	}
+	return ""
+}
+
+// WO-429: marks the reply ask accepted as delivered.
+func (transport askLiveTransport) markDelivered(sessionID, messageID string) error {
+	answerer := answerHTTPTransport{baseURL: transport.baseURL, workerToken: transport.workerToken,
+		client: transport.httpClient()}
+	return answerer.DeliverMessage(context.Background(), messageID, sessionID)
 }
 
 // WO-94: an answer must be signed and match the query

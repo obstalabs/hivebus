@@ -44,6 +44,11 @@
 
 ### Fixed
 
+- `answer` no longer marks messages it does not handle as read (hivebus/WO-429)
+- `ask` uses a live session of its own instead of registering over it, so an agent can answer
+  and ask under one ID (hivebus/WO-429)
+- `ask` marks as delivered only a queued message that is byte for byte the reply it verified,
+  apart from white space (hivebus/WO-429)
 - Conformance raw JSON comparisons now reject trailing data after the single JSON document, and inbox fixtures are verified against the real runtime HTTP response. (hivebus/WO-161, hivebus/WO-162)
 
 ## [0.3.5] - 2026-12-23
