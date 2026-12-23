@@ -50,6 +50,8 @@ func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request, caller
 
 	result, err := s.store.PollTask(r.Context(), caller, request.WorkerID, request.Capabilities, currentTime())
 	switch {
+	case errors.Is(err, store.ErrNotCallerParticipant):
+		writeError(w, http.StatusForbidden, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -86,6 +88,8 @@ func (s *server) handleWorkerClaim(w http.ResponseWriter, r *http.Request, calle
 		currentTime(),
 	)
 	switch {
+	case errors.Is(err, store.ErrNotCallerParticipant):
+		writeError(w, http.StatusForbidden, err)
 	case errors.Is(err, store.ErrTaskNotFound):
 		writeError(w, http.StatusNotFound, err)
 	case errors.Is(err, store.ErrTaskAlreadyClaimed), errors.Is(err, store.ErrTaskCompleted), errors.Is(err, store.ErrWorkerBusy):

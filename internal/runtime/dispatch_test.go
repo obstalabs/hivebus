@@ -184,7 +184,9 @@ func TestDispatchCreatesClaimableTaskForCapabilityWorker(t *testing.T) {
 	t.Helper()
 
 	st := openTestStore(t)
-	keys := mustTestKeyStore(t)
+	keys := testKeys(t,
+		TokenEntry{ID: "worker.reviewer", KeyHash: HashToken("worker-secret"), Role: RoleWorker},
+		TokenEntry{ID: "operator", KeyHash: HashToken("operator-secret"), Role: RoleOperator})
 	handler := NewHandler(st, openTestArtifactStore(t), keys)
 
 	dispatchBody := marshalJSON(t, dispatchRequest{
@@ -396,7 +398,9 @@ func TestDispatchResumeCapsuleForCompletedTask(t *testing.T) {
 	t.Helper()
 
 	st := openTestStore(t)
-	keys := mustTestKeyStore(t)
+	keys := testKeys(t,
+		TokenEntry{ID: "worker.reviewer", KeyHash: HashToken("worker-secret"), Role: RoleWorker},
+		TokenEntry{ID: "operator", KeyHash: HashToken("operator-secret"), Role: RoleOperator})
 	handler := NewHandler(st, openTestArtifactStore(t), keys)
 
 	threadID, taskMessageID := mustDispatchTaskWithMessageID(t, handler, dispatchRequest{

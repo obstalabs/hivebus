@@ -59,7 +59,7 @@ func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request, caller
 		writeError(w, http.StatusNotFound, err)
 	case errors.Is(err, store.ErrLeaseExpired), errors.Is(err, store.ErrLeaseFinalized):
 		writeError(w, http.StatusConflict, err)
-	case errors.Is(err, store.ErrLeaseNotOwned):
+	case errors.Is(err, store.ErrLeaseNotOwned), errors.Is(err, store.ErrNotCallerParticipant):
 		writeError(w, http.StatusForbidden, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
@@ -95,7 +95,7 @@ func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request, cal
 	case errors.Is(err, store.ErrLeaseExpired), errors.Is(err, store.ErrLeaseFinalized),
 		errors.Is(err, store.ErrClarificationPending):
 		writeError(w, http.StatusConflict, err)
-	case errors.Is(err, store.ErrLeaseNotOwned):
+	case errors.Is(err, store.ErrLeaseNotOwned), errors.Is(err, store.ErrNotCallerParticipant):
 		writeError(w, http.StatusForbidden, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
@@ -130,7 +130,7 @@ func (s *server) handleLeasePartial(w http.ResponseWriter, r *http.Request, call
 		writeError(w, http.StatusNotFound, err)
 	case errors.Is(err, store.ErrLeaseExpired), errors.Is(err, store.ErrLeaseFinalized):
 		writeError(w, http.StatusConflict, err)
-	case errors.Is(err, store.ErrLeaseNotOwned):
+	case errors.Is(err, store.ErrLeaseNotOwned), errors.Is(err, store.ErrNotCallerParticipant):
 		writeError(w, http.StatusForbidden, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)

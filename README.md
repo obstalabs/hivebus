@@ -251,6 +251,9 @@ A worker token registers, heartbeats, reads its inbox and delivers only as the p
 token's ID. Registering a `session_id` that another participant holds is refused. A heartbeat keeps an existing
 session alive; after a `404`, register again.
 
+The same holds for tasks: the token polls and claims only as `worker_id` equal to its ID (`403`
+otherwise), and a lease held by another worker answers `404`, like a lease that does not exist.
+
 ### IDs and token files
 
 Token, participant, worker and agent IDs hold ASCII letters, digits and `.` `_` `:` `@` `/` `-`, start with a

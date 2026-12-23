@@ -151,7 +151,8 @@ func mustTestKeyStore(t *testing.T) *KeyStore {
 	t.Helper()
 
 	entries := []TokenEntry{
-		{ID: "worker", KeyHash: HashToken("worker-secret"), Role: RoleWorker},
+		// WO-416: a worker token acts only as its ID, the worker these tests drive.
+		{ID: "worker.smokevm", KeyHash: HashToken("worker-secret"), Role: RoleWorker},
 		{ID: "operator", KeyHash: HashToken("operator-secret"), Role: RoleOperator},
 	}
 

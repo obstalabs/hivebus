@@ -37,6 +37,10 @@ func (s *Store) AppendClarificationRequest(
 	if strings.TrimSpace(workerID) == "" {
 		return errors.New("worker_id is required")
 	}
+	// WO-416: a worker token names only itself.
+	if !caller.actsFor(workerID) {
+		return ErrNotCallerParticipant
+	}
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -60,8 +64,9 @@ func (s *Store) AppendClarificationRequest(
 	if err != nil {
 		return err
 	}
+	// WO-416: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
-		return ErrLeaseNotOwned
+		return ErrLeaseNotFound
 	}
 	switch lease.Status {
 	case LeaseStatusExpired:

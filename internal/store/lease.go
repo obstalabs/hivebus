@@ -120,6 +120,10 @@ func (s *Store) PollTask(
 	if strings.TrimSpace(workerID) == "" {
 		return PollResult{}, errors.New("worker_id is required")
 	}
+	// WO-416: a worker token names only itself.
+	if !caller.actsFor(workerID) {
+		return PollResult{}, ErrNotCallerParticipant
+	}
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -194,6 +198,10 @@ func (s *Store) ClaimTask(
 	}
 	if strings.TrimSpace(workerID) == "" {
 		return Lease{}, errors.New("worker_id is required")
+	}
+	// WO-416: a worker token names only itself.
+	if !caller.actsFor(workerID) {
+		return Lease{}, ErrNotCallerParticipant
 	}
 	if strings.TrimSpace(taskMessageID) == "" {
 		return Lease{}, errors.New("task_message_id is required")
@@ -301,6 +309,10 @@ func (s *Store) RenewLease(
 	if strings.TrimSpace(workerID) == "" {
 		return Lease{}, errors.New("worker_id is required")
 	}
+	// WO-416: a worker token names only itself.
+	if !caller.actsFor(workerID) {
+		return Lease{}, ErrNotCallerParticipant
+	}
 	if leaseDuration <= 0 {
 		return Lease{}, errors.New("lease duration must be positive")
 	}
@@ -327,8 +339,9 @@ func (s *Store) RenewLease(
 	if err != nil {
 		return Lease{}, err
 	}
+	// WO-416: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
-		return Lease{}, ErrLeaseNotOwned
+		return Lease{}, ErrLeaseNotFound
 	}
 	switch lease.Status {
 	case LeaseStatusExpired:
@@ -388,6 +401,10 @@ func (s *Store) CompleteLease(
 	if strings.TrimSpace(workerID) == "" {
 		return Lease{}, errors.New("worker_id is required")
 	}
+	// WO-416: a worker token names only itself.
+	if !caller.actsFor(workerID) {
+		return Lease{}, ErrNotCallerParticipant
+	}
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -411,8 +428,9 @@ func (s *Store) CompleteLease(
 	if err != nil {
 		return Lease{}, err
 	}
+	// WO-416: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
-		return Lease{}, ErrLeaseNotOwned
+		return Lease{}, ErrLeaseNotFound
 	}
 	switch lease.Status {
 	case LeaseStatusExpired:
@@ -512,6 +530,10 @@ func (s *Store) AppendLeaseResultPart(
 	if strings.TrimSpace(workerID) == "" {
 		return errors.New("worker_id is required")
 	}
+	// WO-416: a worker token names only itself.
+	if !caller.actsFor(workerID) {
+		return ErrNotCallerParticipant
+	}
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -535,8 +557,9 @@ func (s *Store) AppendLeaseResultPart(
 	if err != nil {
 		return err
 	}
+	// WO-416: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
-		return ErrLeaseNotOwned
+		return ErrLeaseNotFound
 	}
 	switch lease.Status {
 	case LeaseStatusExpired:
