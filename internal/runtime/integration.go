@@ -101,6 +101,11 @@ func (b *WorkledgerHTTPBridge) CreateWorkOrder(ctx context.Context, draft work.D
 		ctx = context.Background()
 	}
 
+	// WO-73@v6: without the digest two diagnoses of one thread would share a key, so nothing is sent
+	if draft.DiagnosisDigest == "" {
+		return WorkOrderRef{}, errors.New("draft has no diagnosis digest")
+	}
+
 	body, err := json.Marshal(workledgerCreateRequest{
 		Project:  draft.WorkledgerProject,
 		Title:    draft.Title,
@@ -122,7 +127,8 @@ func (b *WorkledgerHTTPBridge) CreateWorkOrder(ctx context.Context, draft work.D
 				draft.Confidence,
 			),
 		},
-		IdempotencyKey: "hivebus:" + draft.WorkledgerProject + ":" + draft.SourceThreadID,
+		// WO-73@v6: an exact retry repeats this key; a different diagnosis never does
+		IdempotencyKey: "hivebus:" + draft.WorkledgerProject + ":" + draft.SourceThreadID + ":" + draft.DiagnosisDigest,
 	})
 	if err != nil {
 		return WorkOrderRef{}, fmt.Errorf("marshal workledger create request: %w", err)
