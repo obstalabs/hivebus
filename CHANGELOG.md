@@ -83,7 +83,7 @@
 - `--worker-token-file`, `--operator-token-file` and `--signing-key-file` read a token or key from a file only you
   can read, so it need not be a program argument; `watch` reads `--token-file`; the guides use the files and write
   secret files only once their mode is set; and `say`, `inbox` and `listen` do not renew a live
-  session (hivebus/WO-436)
+  session; and `go.mod` lists `pflag`, which a test uses, as a direct dependency (hivebus/WO-436)
 
 ### Fixed
 
