@@ -11,13 +11,13 @@ import (
 	"testing"
 )
 
-// WO-413: the module root, seen from this package; every non-test file below it is scanned.
+// WO-413@v2: the module root, seen from this package; every non-test file below it is scanned.
 const moduleRoot = "../.."
 
-// WO-413: the one file that derives a caller from a token.
+// WO-413@v2: the one file that derives a caller from a token.
 const callerFile = "internal/runtime/router/router.go"
 
-// WO-413: a caller is made in one place, from the token; a handler cannot invent one.
+// WO-413@v2: a caller is made in one place, from the token; a handler cannot invent one.
 func TestOnlyTheRouteTableMakesACaller(t *testing.T) {
 	constructors := []string{"LocalCaller", "OperatorCaller", "WorkerCaller"}
 	made := 0
@@ -42,7 +42,7 @@ func TestOnlyTheRouteTableMakesACaller(t *testing.T) {
 	}
 }
 
-// WO-413: parses every non-test Go file of the module.
+// WO-413@v2: parses every non-test Go file of the module.
 func forEachSourceFile(t *testing.T, visit func(string, *token.FileSet, *ast.File)) {
 	t.Helper()
 	seen := 0

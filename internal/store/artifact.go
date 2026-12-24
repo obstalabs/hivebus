@@ -18,7 +18,7 @@ const eventKindArtifactRecorded = "artifact.recorded"
 var ErrDuplicateArtifactID = errors.New("artifact already exists in thread")
 
 // WO-24: ties stored artifact metadata to its thread for replay
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) AppendArtifact(ctx context.Context, caller Caller, threadID string, artifact model.Artifact, at string) error {
 	if err := caller.require(); err != nil {
 		return err
@@ -33,7 +33,7 @@ func (s *Store) AppendArtifact(ctx context.Context, caller Caller, threadID stri
 		ctx = context.Background()
 	}
 
-	// WO-423: one transaction, so the lease still holds when the record is written.
+	// WO-423@v3: one transaction, so the lease still holds when the record is written.
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin artifact transaction: %w", err)

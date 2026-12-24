@@ -10,24 +10,24 @@ import (
 )
 
 // HandleGrant is one address an ID may be reached by.
-// WO-418: a handle, optionally within a repository.
+// WO-418@v2: a handle, optionally within a repository.
 type HandleGrant struct {
 	Handle     string `json:"handle"`
 	Repository string `json:"repository,omitempty"`
 }
 
-// WO-418: what the file has granted so far, to hold entries to each other.
+// WO-418@v2: what the file has granted so far, to hold entries to each other.
 type grantSet struct {
 	byID    map[string]string      // ID -> its grants, in one order
 	holders map[HandleGrant]string // handle and repository -> ID
 }
 
-// WO-418: an empty set.
+// WO-418@v2: an empty set.
 func newGrantSet() grantSet {
 	return grantSet{byID: map[string]string{}, holders: map[HandleGrant]string{}}
 }
 
-// WO-418: two keys of one ID grant the same, and a handle in a repository belongs to one ID.
+// WO-418@v2: two keys of one ID grant the same, and a handle in a repository belongs to one ID.
 func (g grantSet) add(entry TokenEntry) error {
 	checks := append(model.Labels("channel_roles", entry.ChannelRoles),
 		model.Labels("capabilities", entry.Capabilities)...)
@@ -66,7 +66,7 @@ func (g grantSet) add(entry TokenEntry) error {
 	return nil
 }
 
-// WO-418: the grants as sets, so that order and repeats within a list do not count as a difference.
+// WO-418@v2: the grants as sets, so that order and repeats within a list do not count as a difference.
 func canonicalGrants(entry TokenEntry) (string, error) {
 	sortedSet := func(values []string) []string {
 		// an omitted list and an empty one grant the same, so neither becomes null
@@ -84,7 +84,7 @@ func canonicalGrants(entry TokenEntry) (string, error) {
 	return string(data), err
 }
 
-// WO-420: what the token file grants an ID; every key of one ID grants the same.
+// WO-420@v2: what the token file grants an ID; every key of one ID grants the same.
 func (ks *KeyStore) capabilitiesOf(id string) []string {
 	if ks == nil {
 		return nil
@@ -97,7 +97,7 @@ func (ks *KeyStore) capabilitiesOf(id string) []string {
 	return nil
 }
 
-// WO-421: the participant the token file names for a handle. With a repository the pair must match; without
+// WO-421@v2: the participant the token file names for a handle. With a repository the pair must match; without
 // one, exactly one participant may hold the handle. Session rows are never read, and without a token file
 // there are no handles.
 func (ks *KeyStore) resolveHandle(handle, repository string) (string, error) {

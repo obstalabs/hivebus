@@ -34,7 +34,7 @@ type leaseResponse struct {
 }
 
 // WO-23: keeps a long task from being reassigned
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request leaseRenewRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -74,7 +74,7 @@ func (s *server) handleLeaseRenew(w http.ResponseWriter, r *http.Request, caller
 }
 
 // WO-23: records the result and ends the lease
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request leaseCompleteRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -110,7 +110,7 @@ func (s *server) handleLeaseComplete(w http.ResponseWriter, r *http.Request, cal
 }
 
 // WO-25@v3: streams progress from the lease holder
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleLeasePartial(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request leasePartialRequest
 	if err := decodeJSON(r.Body, &request); err != nil {

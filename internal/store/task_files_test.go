@@ -10,7 +10,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-423: the lease is checked again when the record is written, whatever was checked before.
+// WO-423@v3: the lease is checked again when the record is written, whatever was checked before.
 func TestAppendArtifactChecksTheLeaseAgain(t *testing.T) {
 	const worker = "worker-a"
 	for name, change := range map[string]string{

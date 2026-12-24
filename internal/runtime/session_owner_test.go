@@ -11,12 +11,13 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-415: a server with two workers and an operator; each bearer value is just the ID.
+// WO-415@v2: a server with two workers and an operator; each bearer value is just the ID.
 type sessionBus struct {
 	t       *testing.T
 	handler http.Handler
 }
 
+// WO-415@v2: a server with two worker tokens and an operator token.
 func newSessionBus(t *testing.T) sessionBus {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "hivebus.db"))
@@ -31,6 +32,7 @@ func newSessionBus(t *testing.T) sessionBus {
 	return sessionBus{t: t, handler: NewHandler(st, nil, keys)}
 }
 
+// WO-415@v2: one request with one token.
 func (b sessionBus) do(as, method, path, body string) (int, string) {
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
 	request.Header.Set("Authorization", "Bearer "+as)
@@ -39,12 +41,12 @@ func (b sessionBus) do(as, method, path, body string) (int, string) {
 	return response.Code, strings.TrimSpace(response.Body.String())
 }
 
-// WO-415: register or heartbeat, as the token `as`, for a participant and session.
+// WO-415@v2: register or heartbeat, as the token `as`, for a participant and session.
 func (b sessionBus) session(as, verb, participant, session string) (int, string) {
 	return b.sessionUntil(as, verb, participant, session, "2126-01-01T00:00:00Z")
 }
 
-// WO-415: the same, with the session's lease deadline stated.
+// WO-415@v2: the same, with the session's lease deadline stated.
 func (b sessionBus) sessionUntil(as, verb, participant, session, until string) (int, string) {
 	return b.do(as, http.MethodPost, "/v0/agents/sessions/"+verb, fmt.Sprintf(
 		`{"agent_id":%q,"installation_id":"i","session_id":%q,"participant_id":%q,`+
@@ -52,6 +54,7 @@ func (b sessionBus) sessionUntil(as, verb, participant, session, until string) (
 		participant, session, participant, until))
 }
 
+// WO-415@v2: registers a session and fails the test if refused.
 func (b sessionBus) register(participant, session string) {
 	b.t.Helper()
 	if code, body := b.session(participant, "register", participant, session); code != http.StatusCreated {
@@ -59,6 +62,7 @@ func (b sessionBus) register(participant, session string) {
 	}
 }
 
+// WO-415@v2: queues a message as the operator.
 func (b sessionBus) send(message, target string) {
 	b.t.Helper()
 	code, body := b.do("op", http.MethodPost, "/v0/agents/messages/send", fmt.Sprintf(
@@ -69,15 +73,17 @@ func (b sessionBus) send(message, target string) {
 	}
 }
 
+// WO-415@v2: marks a message delivered with one token.
 func (b sessionBus) deliver(as, message, session string) (int, string) {
 	return b.do(as, http.MethodPost, "/v0/agents/messages/"+message+"/deliver", fmt.Sprintf(`{"session_id":%q}`, session))
 }
 
+// WO-415@v2: reads a session's inbox with one token.
 func (b sessionBus) inbox(as, session string) (int, string) {
 	return b.do(as, http.MethodGet, "/v0/agents/sessions/"+session+"/inbox", "")
 }
 
-// WO-415: a worker token speaks only for the participant whose ID is the token's.
+// WO-415@v2: a worker token speaks only for the participant whose ID is the token's.
 func TestSessionRoutesActOnlyForTheToken(t *testing.T) {
 	for _, verb := range []string{"register", "heartbeat"} {
 		t.Run("POST sessions/"+verb+" participant_name", func(t *testing.T) {

@@ -8,10 +8,10 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-413: admits the principal it holds; a nil principal stands for a request without a valid token.
+// WO-413@v2: admits the principal it holds; a nil principal stands for a request without a valid token.
 type fakeGate struct{ principal *Principal }
 
-// WO-413: refuses as the real gate does when there is no principal.
+// WO-413@v2: refuses as the real gate does when there is no principal.
 func (g fakeGate) Authenticate(w http.ResponseWriter, _ *http.Request) (Principal, bool) {
 	if g.principal == nil {
 		w.WriteHeader(http.StatusUnauthorized)
@@ -20,10 +20,10 @@ func (g fakeGate) Authenticate(w http.ResponseWriter, _ *http.Request) (Principa
 	return *g.principal, true
 }
 
-// WO-413: a refused role answers 403.
+// WO-413@v2: a refused role answers 403.
 func (g fakeGate) Forbid(w http.ResponseWriter, _ Principal) { w.WriteHeader(http.StatusForbidden) }
 
-// WO-413: who reaches a handler, and with which caller.
+// WO-413@v2: who reaches a handler, and with which caller.
 func TestGuardsAndCallers(t *testing.T) {
 	worker := &Principal{ID: "worker-a", Role: RoleWorker}
 	operator := &Principal{ID: "op", Role: RoleOperator}
@@ -74,7 +74,7 @@ func TestGuardsAndCallers(t *testing.T) {
 	}
 }
 
-// WO-413: neither a row without checks nor a router without a gate can be built by accident.
+// WO-413@v2: neither a row without checks nor a router without a gate can be built by accident.
 func TestRouterRefusesAnUnguardedConstruction(t *testing.T) {
 	for name, build := range map[string]func(){
 		"row without a check": func() { NewWithoutAuth().Worker([]Route{{Pattern: "POST /x"}}) },

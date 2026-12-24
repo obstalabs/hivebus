@@ -11,7 +11,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-420: a task goes only to a worker that every selector it names admits, at poll and at claim alike.
+// WO-420@v2: a task goes only to a worker that every selector it names admits, at poll and at claim alike.
 func TestTaskEligibility(t *testing.T) {
 	const a, b = "w/a", "w/b"
 	task := func(to []string, recipient, capability string) model.Envelope {

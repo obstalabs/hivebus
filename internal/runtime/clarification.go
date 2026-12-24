@@ -20,7 +20,7 @@ type clarificationResponsePayload struct {
 }
 
 // WO-26: lets a lease holder ask before finishing
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleClarificationRequest(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request clarificationRequestPayload
 	if err := decodeJSON(r.Body, &request); err != nil {

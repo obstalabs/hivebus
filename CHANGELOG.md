@@ -46,8 +46,8 @@
   and build time (hivebus/WO-173)
 - Worker routes go through one router that applies authentication itself and accepts one
   registration (hivebus/WO-413)
-- Source comments name the work orders behind the embedding, conformance, boardroom, handle, version, ask and
-  serve code (hivebus/WO-218)
+- Source comments name the work orders behind the embedding, conformance, boardroom, handle, version, ask,
+  serve, identity, access and upgrade code (hivebus/WO-218)
 - A file read reports the content type of the record that admits it, not of another upload of the same
   bytes (hivebus/WO-435)
 - The copy the upgrade makes is readable only by the account that ran it, and a start that fails at any step says

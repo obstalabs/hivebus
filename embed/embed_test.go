@@ -97,7 +97,8 @@ func unixGetWithAuth(t *testing.T, socketPath, route string, bearer string) (int
 	return resp.StatusCode, nil
 }
 
-// WO-163: a signed key and its verify key
+// WO-163: a signed worker key and its verify key
+// WO-424@v2: the key is now made for the role asked, since a signed worker key is refused.
 func signedKeyFor(t *testing.T, role string) (string, string) {
 	t.Helper()
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)

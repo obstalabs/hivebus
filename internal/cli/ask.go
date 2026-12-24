@@ -376,6 +376,8 @@ func buildLiveAskExchange(
 	}
 	queryPublicKeyEncoded := base64.StdEncoding.EncodeToString(queryPublicKey)
 
+	// WO-108: only the explicit insecure dogfood path self-provisions an asker session.
+	// WO-417: every asker has its own session now, with a token or without.
 	// WO-429: a session that works is used as it is; only a missing one is registered.
 	if err := transport.ensureAskerSession(options); err != nil {
 		return askExchange{}, err
@@ -584,7 +586,7 @@ func (transport askLiveTransport) ensureAskerSession(options askOptions) error {
 	}
 }
 
-// WO-108: the asker registers itself before it asks.
+// WO-108: without auth, the asker registers itself first
 // WO-417: with a token too, so it has its own session after an upgrade.
 func (transport askLiveTransport) registerAskerSession(options askOptions) error {
 	if transport.registered != nil {

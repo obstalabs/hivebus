@@ -22,8 +22,10 @@ import (
 // WO-417: a client transport that hands requests straight to a handler.
 type doerFunc func(*http.Request) (*http.Response, error)
 
+// WO-417: lets a function stand in for the HTTP client.
 func (f doerFunc) Do(request *http.Request) (*http.Response, error) { return f(request) }
 
+// WO-417: answers a request from the handler without a socket.
 func serveDirectly(handler http.Handler, request *http.Request) *http.Response {
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)

@@ -11,7 +11,7 @@ import (
 // RefuseRepeatedFields refuses a JSON value that gives one field twice in an object, at any depth.
 // WO-414: the decoder keeps the last of two equal fields, matching names without case, so a value could
 // read one way and load another. Run after a successful decode, so every value is a single token.
-// WO-422: shared by the token file and worker payloads.
+// WO-422@v2: shared by the token file and worker payloads.
 func RefuseRepeatedFields(data []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber() // WO-438: a number that does not fit a float64 is still one value
@@ -25,7 +25,7 @@ func RefuseRepeatedFields(data []byte) error {
 	return nil
 }
 
-// WO-418: reads to the end of the object or list that was just opened.
+// WO-418@v2: reads to the end of the object or list that was just opened.
 func refuseRepeatedIn(decoder *json.Decoder, opened json.Delim) error {
 	var seen []string
 	for decoder.More() {

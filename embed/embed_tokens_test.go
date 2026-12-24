@@ -13,7 +13,7 @@ import (
 	"github.com/obstalabs/hivebus/embed"
 )
 
-// WO-424: an embedded server authenticates workers from a token file, alone or beside a verification key
+// WO-424@v2: an embedded server authenticates workers from a token file, alone or beside a verification key
 func TestServeLocalWithTokensFile(t *testing.T) {
 	verifyKey, signedKey := signedKeyFor(t, "operator")
 	for name, key := range map[string]string{"alone": "", "with a verify key": verifyKey} {
@@ -57,7 +57,7 @@ func TestServeLocalWithTokensFile(t *testing.T) {
 	}
 }
 
-// WO-424: any path that is set is a token file, as in serve
+// WO-424@v2: any path that is set is a token file, as in serve
 func TestServeLocalOpensABlankLookingTokensPath(t *testing.T) {
 	root := shortSocketRoot(t)
 	cfg := newConfig(t, root)
@@ -71,7 +71,7 @@ func TestServeLocalOpensABlankLookingTokensPath(t *testing.T) {
 	}
 }
 
-// WO-424: auth off takes no token file
+// WO-424@v2: auth off takes no token file
 func TestServeLocalRefusesTokensFileWithAuthDisabled(t *testing.T) {
 	root := shortSocketRoot(t)
 	cfg := newConfig(t, root)

@@ -39,7 +39,7 @@ type getArtifactResponse struct {
 }
 
 // WO-24: stores the body and records it as thread evidence
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	if s.artifacts == nil {
 		writeError(w, http.StatusInternalServerError, errors.New("artifact store is not configured"))
@@ -47,7 +47,7 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, calle
 	}
 
 	threadID := r.PathValue("threadID")
-	// WO-423: the caller and its task, before the thread is read and before a byte is written.
+	// WO-423@v3: the caller and its task, before the thread is read and before a byte is written.
 	caller, err := s.store.MayAddArtifact(r.Context(), caller, threadID, currentTime())
 	if err != nil {
 		writeUploadRefusal(w, err)
@@ -75,7 +75,7 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, calle
 		return
 	}
 
-	// WO-423: again, right before the bytes are written: reading the body may have outlasted the lease.
+	// WO-423@v3: again, right before the bytes are written: reading the body may have outlasted the lease.
 	if _, err := s.store.MayAddArtifact(r.Context(), caller, threadID, currentTime()); err != nil {
 		writeUploadRefusal(w, err)
 		return
@@ -121,7 +121,7 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request, calle
 	}
 }
 
-// WO-423: a worker without the lease is told what an unknown thread is told.
+// WO-423@v3: a worker without the lease is told what an unknown thread is told.
 func writeUploadRefusal(w http.ResponseWriter, err error) {
 	if errors.Is(err, store.ErrThreadNotFound) {
 		writeError(w, http.StatusNotFound, err)
@@ -130,7 +130,7 @@ func writeUploadRefusal(w http.ResponseWriter, err error) {
 	writeError(w, http.StatusInternalServerError, err)
 }
 
-// WO-423: a digest the caller may not read is told what an unknown one is told.
+// WO-423@v3: a digest the caller may not read is told what an unknown one is told.
 func writeReadRefusal(w http.ResponseWriter, err error) {
 	if errors.Is(err, os.ErrNotExist) {
 		writeError(w, http.StatusNotFound, os.ErrNotExist)
@@ -140,7 +140,7 @@ func writeReadRefusal(w http.ResponseWriter, err error) {
 }
 
 // WO-24: serves a recorded artifact back
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	if s.artifacts == nil {
 		writeError(w, http.StatusInternalServerError, errors.New("artifact store is not configured"))
@@ -148,7 +148,7 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, calle
 	}
 
 	digest := r.PathValue("sha256")
-	// WO-423: a well formed digest is looked up only for a caller who may read it; a malformed one is
+	// WO-423@v3: a well formed digest is looked up only for a caller who may read it; a malformed one is
 	// refused by the blob store, the same for everyone.
 	// WO-435: what the reader is told of the file comes from the record that admits them.
 	contentType := ""
@@ -181,7 +181,7 @@ func (s *server) handleGetArtifact(w http.ResponseWriter, r *http.Request, calle
 			writeError(w, http.StatusInternalServerError, err)
 			return
 		}
-		// WO-423: asked again as the last thing before the first byte is sent, since reading and encoding the
+		// WO-423@v3: asked again as the last thing before the first byte is sent, since reading and encoding the
 		// file take time. A lease is judged when a check starts, and what the check admits may finish: it ends
 		// by the clock, so no check can be atomic with the bytes that follow it.
 		if _, err := s.store.MayReadArtifact(r.Context(), caller, digest, currentTime()); err != nil {

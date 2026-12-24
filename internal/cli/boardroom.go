@@ -424,6 +424,7 @@ type boardroomStatusError struct {
 	text string
 }
 
+// WO-440: a refusal reads as before while keeping its status code.
 func (e *boardroomStatusError) Error() string { return e.text }
 
 // WO-153: one JSON request with an optional bearer token

@@ -223,7 +223,7 @@ func TestAgentMessagingRequiresMatchingQueueOnDeliver(t *testing.T) {
 	deliverReq.Header.Set("Authorization", "Bearer operator-secret")
 	deliverRec := httptest.NewRecorder()
 	handler.ServeHTTP(deliverRec, deliverReq)
-	// WO-415: a message that is not this session's is answered like an unknown one.
+	// WO-415@v2: a message that is not this session's is answered like an unknown one.
 	if deliverRec.Code != http.StatusNotFound {
 		t.Fatalf("deliver status = %d, body = %s", deliverRec.Code, deliverRec.Body.String())
 	}
@@ -279,7 +279,7 @@ func TestRestrictedChannelHiddenFromUnauthorizedAgentOverHTTP(t *testing.T) {
 	if got := read(asWorker); got != 0 {
 		t.Fatalf("the worker reads %d restricted messages, want none", got)
 	}
-	// WO-419: the operator sees what the channel keeps from the worker.
+	// WO-419@v2: the operator sees what the channel keeps from the worker.
 	if got := read("operator-secret"); got != 1 {
 		t.Fatalf("the operator reads %d messages, want 1", got)
 	}
@@ -359,7 +359,7 @@ func mustRegisterAgentSession(
 	})
 	req := httptest.NewRequest(http.MethodPost, "/v0/agents/sessions/register", bytes.NewReader(registerBody))
 	req.Header.Set("Content-Type", "application/json")
-	// WO-415: the operator registers for any participant; worker identity has its own tests.
+	// WO-415@v2: the operator registers for any participant; worker identity has its own tests.
 	req.Header.Set("Authorization", "Bearer operator-secret")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)

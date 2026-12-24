@@ -13,7 +13,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/runtime"
 )
 
-// WO-424: a token file and a verification key work together; signed operator keys are unchanged
+// WO-424@v2: a token file and a verification key work together; signed operator keys are unchanged
 func TestLoadKeyStoreTakesTokenFileAndVerifyKey(t *testing.T) {
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -65,7 +65,7 @@ func TestLoadKeyStoreTakesTokenFileAndVerifyKey(t *testing.T) {
 	}
 }
 
-// WO-424: a built-in verification key is not added to configured tokens
+// WO-424@v2: a built-in verification key is not added to configured tokens
 func TestLoadKeyStoreKeepsBuiltInKeyOutOfTokens(t *testing.T) {
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -90,7 +90,7 @@ func TestLoadKeyStoreKeepsBuiltInKeyOutOfTokens(t *testing.T) {
 	}
 }
 
-// WO-424: a verification key that does not parse stops the start even beside a token file
+// WO-424@v2: a verification key that does not parse stops the start even beside a token file
 func TestLoadKeyStoreRefusesBadVerifyKeyBesideTokens(t *testing.T) {
 	t.Setenv("HIVEBUS_API_VERIFY_KEY", "not-a-key")
 	t.Setenv("HIVEBUS_TOKENS_FILE", "")

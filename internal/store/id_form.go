@@ -83,7 +83,7 @@ func (s *Store) OutOfFormAddressees(ctx context.Context) ([]string, error) {
 	return outOfFormAddressees(ctx, s.db)
 }
 
-// WO-425: the same list inside the upgrade's transaction.
+// WO-425@v4: the same list inside the upgrade's transaction.
 func outOfFormAddressees(ctx context.Context, q querier) ([]string, error) {
 	found := map[string]bool{}
 	collect := func(query string, args []any, ids func(string) []string) error {

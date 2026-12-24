@@ -105,7 +105,7 @@ func runServe(
 		}
 	}
 
-	// WO-425: after everything that can refuse the start, and before anything listens.
+	// WO-425@v4: after everything that can refuse the start, and before anything listens.
 	st, _, err := store.OpenForServing(context.WithoutCancel(ctx), dbPath, authDisabled, time.Now(), out)
 	if err != nil {
 		return err
@@ -193,8 +193,8 @@ func loadWorkOrderBridgeFromEnv(authDisabled bool) (runtime.WorkOrderBridge, err
 	return runtime.NewWorkledgerHTTPBridge(baseURL, apiKey)
 }
 
-// WO-27: loads runtime credentials; two token sources are refused.
-// WO-424: a verification key in the environment is accepted beside one of them.
+// WO-27: loads runtime credentials; two configured sources are refused
+// WO-424@v2: two token sources are refused; a verification key in the environment is accepted beside one.
 func loadKeyStore(tokensFile string, authDisabled bool) (*runtime.KeyStore, error) {
 	envTokensJSON := os.Getenv("HIVEBUS_TOKENS_JSON")
 	envTokensFile := os.Getenv("HIVEBUS_TOKENS_FILE")
@@ -235,7 +235,7 @@ func loadKeyStore(tokensFile string, authDisabled bool) (*runtime.KeyStore, erro
 		return nil, err
 	}
 
-	// WO-424: a built-in key is not added to a token store; only one set for this run is.
+	// WO-424@v2: a built-in key is not added to a token store; only one set for this run is.
 	switch {
 	case keys != nil && envVerifyKey != "":
 		if err := keys.AcceptSignedKeys(envVerifyKey); err != nil {

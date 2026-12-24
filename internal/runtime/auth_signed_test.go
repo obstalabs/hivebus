@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// WO-424: a signed worker key is refused and the answer says what to use; an operator's is unchanged
+// WO-424@v2: a signed worker key is refused and the answer says what to use; an operator's is unchanged
 func TestAuthRefusesSignedWorkerKeys(t *testing.T) {
 	keys, privateKey := mustSignedTestKeyStore(t)
 	handler := NewHandler(openTestStore(t), openTestArtifactStore(t), keys)

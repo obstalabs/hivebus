@@ -13,7 +13,7 @@ import (
 	artifactstore "github.com/obstalabs/hivebus/internal/artifact"
 )
 
-// WO-423: a read in flight when the lease ends returns nothing. The stored bytes are replaced by a named
+// WO-423@v3: a read in flight when the lease ends returns nothing. The stored bytes are replaced by a named
 // pipe, so the server waits inside the read, past its first check, until the test has ended the lease.
 func TestTaskFileReadOutlastingTheLease(t *testing.T) {
 	const worker = "w/a"

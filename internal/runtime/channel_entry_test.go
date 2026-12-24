@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// WO-419: who reads a restricted channel is decided by the token, not by what a session says about itself.
+// WO-419@v2: who reads a restricted channel is decided by the token, not by what a session says about itself.
 func TestRestrictedChannelEntryComesFromTheToken(t *testing.T) {
 	const granted, listed, named, outsider, op = "w/granted", "w/listed", "w/named", "w/outsider", "op"
 	var entries []TokenEntry

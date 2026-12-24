@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// WO-418: entry builds one token file entry with the given hash tag and extra fields.
+// WO-418@v2: entry builds one token file entry with the given hash tag and extra fields.
 func grantEntry(id, hashTag, extra string) string {
 	entry := `{"id":"` + id + `","key_hash":"` + HashToken(hashTag) + `","role":"worker"`
 	if extra != "" {
@@ -15,7 +15,7 @@ func grantEntry(id, hashTag, extra string) string {
 	return entry + "}"
 }
 
-// WO-418: handles, channel_roles and capabilities are what the operator grants an ID.
+// WO-418@v2: handles, channel_roles and capabilities are what the operator grants an ID.
 func TestTokenFileGrants(t *testing.T) {
 	const full = `"handles":[{"handle":"architect"},{"handle":"reviewer","repository":"github.com/obstalabs/hivebus"}],` +
 		`"channel_roles":["ops","release"],"capabilities":["repo_status"]`
@@ -65,7 +65,7 @@ func TestTokenFileGrants(t *testing.T) {
 	}
 }
 
-// WO-418: what the file grants is on the entry the server looks a token up to.
+// WO-418@v2: what the file grants is on the entry the server looks a token up to.
 func TestTokenFileGrantsAreKept(t *testing.T) {
 	keys, err := ParseKeyStore([]byte("[" + grantEntry("a", "1",
 		`"handles":[{"handle":"h","repository":"r"}],"channel_roles":["ops"],"capabilities":["c"]`) + "]"))

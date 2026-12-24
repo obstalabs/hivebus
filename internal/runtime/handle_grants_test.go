@@ -11,7 +11,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-421: a send by handle goes to the participant the token file names, whoever claims the handle or is live.
+// WO-421@v2: a send by handle goes to the participant the token file names, whoever claims the handle or is live.
 func TestHandlesResolveFromTheTokenFile(t *testing.T) {
 	const one, two, claimer, op = "w/one", "w/two", "w/claimer", "op"
 	entry := func(id string, handles ...HandleGrant) TokenEntry {

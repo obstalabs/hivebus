@@ -12,7 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-413: each call is made twice with the same valid arguments, in an order that keeps them valid:
+// WO-413@v2: each call is made twice with the same valid arguments, in an order that keeps them valid:
 // with no caller it must be refused for that reason, and with one it must succeed.
 func TestStoreCallsRefuseAnEmptyCaller(t *testing.T) {
 	st := openTestStore(t)
@@ -135,7 +135,7 @@ func TestStoreCallsRefuseAnEmptyCaller(t *testing.T) {
 	}
 }
 
-// WO-413: a worker caller without an ID is as empty as no caller.
+// WO-413@v2: a worker caller without an ID is as empty as no caller.
 func TestWorkerCallerNeedsAnID(t *testing.T) {
 	if err := WorkerCaller("").require(); !errors.Is(err, ErrNoCaller) {
 		t.Errorf("empty worker ID: error = %v, want ErrNoCaller", err)

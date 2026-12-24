@@ -13,7 +13,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-422: what a worker submits says who sent it and what was approved or verified only as the server does.
+// WO-422@v2: what a worker submits says who sent it and what was approved or verified only as the server does.
 func TestWorkerEnvelopeFieldsAreTheServers(t *testing.T) {
 	const worker = "w/a"
 	now := time.Now().UTC()

@@ -9,13 +9,13 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-416: a running server with one task for alice, and one request for each lease operation.
+// WO-416@v2: a running server with one task for alice, and one request for each lease operation.
 type leaseBus struct {
 	sessionBus
 	task model.Envelope
 }
 
-// WO-416: the leased routes, each with a request a given worker would make.
+// WO-416@v2: the leased routes, each with a request a given worker would make.
 var leaseOperations = []struct {
 	verb string
 	code int
@@ -43,6 +43,7 @@ var leaseOperations = []struct {
 	}},
 }
 
+// WO-416@v2: a bus with one task two workers could ask for.
 func newLeaseBus(t *testing.T) leaseBus {
 	t.Helper()
 	b := leaseBus{sessionBus: newSessionBus(t)}
@@ -58,6 +59,7 @@ func newLeaseBus(t *testing.T) leaseBus {
 	return b
 }
 
+// WO-416@v2: claims the task with one token for a named worker.
 func (b leaseBus) claim(as, worker string) (int, string) {
 	accepted := sampleAcceptedEnvelope(b.task, worker, "msg_accepted", "idem_accepted", b.task.SentAt.Add(time.Second))
 	return b.do(as, http.MethodPost, "/v0/workers/claim", string(marshalJSON(b.t, workerClaimRequest{
@@ -65,11 +67,12 @@ func (b leaseBus) claim(as, worker string) (int, string) {
 	})))
 }
 
+// WO-416@v2: calls one lease action with one token.
 func (b leaseBus) lease(as, verb, leaseID, body string) (int, string) {
 	return b.do(as, http.MethodPost, "/v0/workers/leases/"+leaseID+"/"+verb, body)
 }
 
-// WO-416: design points 1 and 9, one subtest for each route and check.
+// WO-416@v2: design points 1 and 9, one subtest for each route and check.
 func TestLeaseRoutesActOnlyForTheToken(t *testing.T) {
 	const held = "msg_accepted" // a lease takes its ID from the acceptance
 

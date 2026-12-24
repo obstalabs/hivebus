@@ -40,7 +40,7 @@ type workerClaimResponse struct {
 }
 
 // WO-23: workers fetch work without accepting connections
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request workerPollRequest
 	if err := decodeJSON(r.Body, &request); err != nil {
@@ -67,7 +67,7 @@ func (s *server) handleWorkerPoll(w http.ResponseWriter, r *http.Request, caller
 }
 
 // WO-23: accepts a task and opens a lease
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleWorkerClaim(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request workerClaimRequest
 	if err := decodeJSON(r.Body, &request); err != nil {

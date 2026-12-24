@@ -12,7 +12,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-421: an operator, and one ID the token file grants the handle architect.
+// WO-421@v2: an operator, and one ID the token file grants the handle architect.
 func handleKeys(t *testing.T, holder, repository string) *KeyStore {
 	t.Helper()
 	operator := TokenEntry{ID: "op", Role: RoleOperator}
@@ -217,7 +217,8 @@ func TestChannelSendIgnoresTargetHandleRouting(t *testing.T) {
 	}
 }
 
-// WO-421: the route does not depend on who is live; the message waits for the holder.
+// WO-174: a handle with no live session is refused
+// WO-421@v2: no longer refused: the route does not depend on who is live; the message waits for the holder.
 func TestSendToHandleQueuesWhileTheHolderIsAway(t *testing.T) {
 	st := openTestStore(t)
 	handler := NewHandler(st, openTestArtifactStore(t), handleKeys(t, "participant-stale", ""))

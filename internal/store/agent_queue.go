@@ -35,9 +35,9 @@ var agentMessageResolutionColumns = []string{
 // WO-20: callers tell a missing session or message apart from a finished one
 var (
 	ErrAgentSessionNotFound = errors.New("agent session not found")
-	// WO-415: a worker named a participant other than its own.
+	// WO-415@v2: a worker named a participant other than its own.
 	ErrNotCallerParticipant = errors.New("a worker token acts only as the participant with its ID")
-	// WO-415: says nothing about who holds it.
+	// WO-415@v2: says nothing about who holds it.
 	ErrSessionInUse          = errors.New("session_id is in use")
 	ErrAgentMessageNotFound  = errors.New("agent message not found")
 	ErrAgentMessageFinalized = errors.New("agent message is already finalized")
@@ -230,7 +230,7 @@ func (s *Store) LoadChannel(ctx context.Context, channelID string) (model.Channe
 }
 
 // WO-20: records a session or heartbeat and replaces the agent's previous online one
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) RegisterAgentSession(
 	ctx context.Context,
 	caller Caller,
@@ -245,7 +245,7 @@ func (s *Store) RegisterAgentSession(
 	if err := validateSessionIDs(payload); err != nil {
 		return AgentSession{}, err
 	}
-	// WO-415: who the caller is comes before anything stored.
+	// WO-415@v2: who the caller is comes before anything stored.
 	if !caller.actsFor(payload.ParticipantID) {
 		return AgentSession{}, ErrNotCallerParticipant
 	}
@@ -275,7 +275,7 @@ func (s *Store) RegisterAgentSession(
 		_ = tx.Rollback()
 	}()
 
-	// WO-415: checked inside the transaction that writes.
+	// WO-415@v2: checked inside the transaction that writes.
 	if err := checkSessionHolderTx(ctx, tx, payload, eventType); err != nil {
 		return AgentSession{}, err
 	}
@@ -364,7 +364,7 @@ func (s *Store) RegisterAgentSession(
 	if err != nil {
 		return AgentSession{}, fmt.Errorf("upsert agent session: %w", err)
 	}
-	// WO-415: the write itself never takes over another participant's row, even if it raced the check.
+	// WO-415@v2: the write itself never takes over another participant's row, even if it raced the check.
 	if rows, err := written.RowsAffected(); err != nil {
 		return AgentSession{}, fmt.Errorf("upsert agent session: %w", err)
 	} else if rows == 0 {
@@ -483,7 +483,7 @@ func (s *Store) QueueAgentMessage(
 	case err != nil:
 		return AgentMessageRecord{}, fmt.Errorf("lookup target agent session: %w", err)
 	}
-	// WO-421: the route came from the token file; which session is live is only reported with it.
+	// WO-421@v2: the route came from the token file; which session is live is only reported with it.
 	if input.ResolutionMode == ResolutionModeServerSideHandle && input.ResolvedTargetSessionID == "" {
 		input.ResolvedTargetSessionID = targetSessionID
 	}
@@ -676,7 +676,7 @@ func (s *Store) ResolveTargetHandle(
 }
 
 // WO-20: lists queued messages a session may see without acknowledging them
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) PeekAgentInbox(
 	ctx context.Context,
 	caller Caller,
@@ -739,7 +739,7 @@ func (s *Store) PeekAgentInbox(
 	if err != nil {
 		return AgentSession{}, nil, err
 	}
-	if !caller.actsFor(session.ParticipantID) || // WO-415: ownership, answered like an unknown session.
+	if !caller.actsFor(session.ParticipantID) || // WO-415@v2: ownership, answered like an unknown session.
 		session.SessionStatus != model.AgentSessionOnline || !session.LeaseExpiresAt.After(now) {
 		return AgentSession{}, nil, ErrAgentSessionNotFound
 	}
@@ -787,7 +787,7 @@ func (s *Store) PeekAgentInbox(
 }
 
 // WO-20: delivery is acknowledged explicitly, once, by an eligible session
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) DeliverAgentMessage(
 	ctx context.Context,
 	caller Caller,
@@ -850,7 +850,7 @@ func (s *Store) DeliverAgentMessage(
 	if err != nil {
 		return AgentMessageRecord{}, err
 	}
-	if !caller.actsFor(session.ParticipantID) || // WO-415: ownership, answered like an unknown session.
+	if !caller.actsFor(session.ParticipantID) || // WO-415@v2: ownership, answered like an unknown session.
 		session.SessionStatus != model.AgentSessionOnline || !session.LeaseExpiresAt.After(now) {
 		return AgentMessageRecord{}, ErrAgentSessionNotFound
 	}
@@ -859,7 +859,7 @@ func (s *Store) DeliverAgentMessage(
 	if err != nil {
 		return AgentMessageRecord{}, err
 	}
-	// WO-415: not yours is answered like unknown, and before the state says anything.
+	// WO-415@v2: not yours is answered like unknown, and before the state says anything.
 	if record.Message.TargetParticipantID != session.ParticipantID || !channelAdmits(record.Channel, caller) {
 		return AgentMessageRecord{}, ErrAgentMessageNotFound
 	}
@@ -990,7 +990,7 @@ func expireQueuedAgentMessagesTx(ctx context.Context, tx *sql.Tx, now time.Time)
 	return nil
 }
 
-// WO-425: expires one queued message and records why.
+// WO-425@v4: expires one queued message and records why.
 func expireAgentMessageTx(ctx context.Context, tx *sql.Tx, messageID, reason string, now time.Time) error {
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE agent_messages
@@ -1274,7 +1274,7 @@ func loadChannelRow(row *sql.Row) (model.Channel, error) {
 }
 
 // WO-21: a restricted channel admits listed participants, agents or roles
-// WO-419: all three are matched against the token; a session's agent ID and roles count for nothing.
+// WO-419@v2: all three are matched against the token; a session's agent ID and roles count for nothing.
 // An operator and a local caller are not held to the channel.
 func channelAdmits(channel *model.Channel, caller Caller) bool {
 	if channel == nil || !channel.Restricted || caller.kind == callerOperator || caller.kind == callerLocal {
@@ -1296,7 +1296,7 @@ func boolToInt(value bool) int {
 	return 0
 }
 
-// WO-415: register refuses a session another participant holds; heartbeat only keeps an existing,
+// WO-415@v2: register refuses a session another participant holds; heartbeat only keeps an existing,
 // not replaced session of the same participant.
 func checkSessionHolderTx(
 	ctx context.Context,

@@ -100,7 +100,7 @@ type PollResult struct {
 }
 
 // WO-23: workers ask for work outbound, so they need no open port
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) PollTask(
 	ctx context.Context,
 	caller Caller,
@@ -119,7 +119,7 @@ func (s *Store) PollTask(
 	if strings.TrimSpace(workerID) == "" {
 		return PollResult{}, errors.New("worker_id is required")
 	}
-	// WO-416: a worker token names only itself.
+	// WO-416@v2: a worker token names only itself.
 	if !caller.actsFor(workerID) {
 		return PollResult{}, ErrNotCallerParticipant
 	}
@@ -178,7 +178,7 @@ func (s *Store) PollTask(
 }
 
 // WO-23: an unclaimed task is taken exactly once
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) ClaimTask(
 	ctx context.Context,
 	caller Caller,
@@ -198,7 +198,7 @@ func (s *Store) ClaimTask(
 	if strings.TrimSpace(workerID) == "" {
 		return Lease{}, errors.New("worker_id is required")
 	}
-	// WO-416: a worker token names only itself.
+	// WO-416@v2: a worker token names only itself.
 	if !caller.actsFor(workerID) {
 		return Lease{}, ErrNotCallerParticipant
 	}
@@ -241,11 +241,11 @@ func (s *Store) ClaimTask(
 	if err != nil {
 		return Lease{}, err
 	}
-	// WO-420: a task that does not admit this worker is answered like an unknown one, before anything about it.
+	// WO-420@v2: a task that does not admit this worker is answered like an unknown one, before anything about it.
 	if !taskAdmits(request, workerID, caller.claimHolds(approved)) {
 		return Lease{}, ErrTaskNotFound
 	}
-	// WO-422: before it is checked or stored.
+	// WO-422@v2: before it is checked or stored.
 	if err := caller.stampEnvelope(&accepted); err != nil {
 		return Lease{}, err
 	}
@@ -302,7 +302,7 @@ func (s *Store) ClaimTask(
 }
 
 // WO-23: only the holder extends an unexpired lease
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) RenewLease(
 	ctx context.Context,
 	caller Caller,
@@ -320,7 +320,7 @@ func (s *Store) RenewLease(
 	if strings.TrimSpace(workerID) == "" {
 		return Lease{}, errors.New("worker_id is required")
 	}
-	// WO-416: a worker token names only itself.
+	// WO-416@v2: a worker token names only itself.
 	if !caller.actsFor(workerID) {
 		return Lease{}, ErrNotCallerParticipant
 	}
@@ -350,7 +350,7 @@ func (s *Store) RenewLease(
 	if err != nil {
 		return Lease{}, err
 	}
-	// WO-416: another worker's lease answers like an unknown one, before its state.
+	// WO-416@v2: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
 		return Lease{}, ErrLeaseNotFound
 	}
@@ -394,7 +394,7 @@ func (s *Store) RenewLease(
 }
 
 // WO-23: completion closes the claim once and records the final result
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) CompleteLease(
 	ctx context.Context,
 	caller Caller,
@@ -412,7 +412,7 @@ func (s *Store) CompleteLease(
 	if strings.TrimSpace(workerID) == "" {
 		return Lease{}, errors.New("worker_id is required")
 	}
-	// WO-416: a worker token names only itself.
+	// WO-416@v2: a worker token names only itself.
 	if !caller.actsFor(workerID) {
 		return Lease{}, ErrNotCallerParticipant
 	}
@@ -439,7 +439,7 @@ func (s *Store) CompleteLease(
 	if err != nil {
 		return Lease{}, err
 	}
-	// WO-416: another worker's lease answers like an unknown one, before its state.
+	// WO-416@v2: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
 		return Lease{}, ErrLeaseNotFound
 	}
@@ -472,7 +472,7 @@ func (s *Store) CompleteLease(
 	if pendingClarification {
 		return Lease{}, ErrClarificationPending
 	}
-	// WO-422: before it is checked or stored.
+	// WO-422@v2: before it is checked or stored.
 	if err := caller.stampEnvelope(&result); err != nil {
 		return Lease{}, err
 	}
@@ -527,7 +527,7 @@ func (s *Store) CompleteLease(
 }
 
 // WO-25@v3: a lease holder streams ordered partial output
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) AppendLeaseResultPart(
 	ctx context.Context,
 	caller Caller,
@@ -545,7 +545,7 @@ func (s *Store) AppendLeaseResultPart(
 	if strings.TrimSpace(workerID) == "" {
 		return errors.New("worker_id is required")
 	}
-	// WO-416: a worker token names only itself.
+	// WO-416@v2: a worker token names only itself.
 	if !caller.actsFor(workerID) {
 		return ErrNotCallerParticipant
 	}
@@ -572,7 +572,7 @@ func (s *Store) AppendLeaseResultPart(
 	if err != nil {
 		return err
 	}
-	// WO-416: another worker's lease answers like an unknown one, before its state.
+	// WO-416@v2: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
 		return ErrLeaseNotFound
 	}
@@ -590,7 +590,7 @@ func (s *Store) AppendLeaseResultPart(
 	if err != nil {
 		return err
 	}
-	// WO-422: before it is checked or stored.
+	// WO-422@v2: before it is checked or stored.
 	if err := caller.stampEnvelope(&result); err != nil {
 		return err
 	}
@@ -650,7 +650,7 @@ func expireStaleLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) error {
 	return nil
 }
 
-// WO-425: ends one lease and leaves its receipt.
+// WO-425@v4: ends one lease and leaves its receipt.
 func expireLeaseTx(ctx context.Context, tx *sql.Tx, lease Lease, now time.Time) error {
 	if _, err := tx.ExecContext(
 		ctx,
@@ -821,7 +821,7 @@ func loadTaskEnvelopeTx(ctx context.Context, tx *sql.Tx, messageID string) (mode
 	if err := json.Unmarshal(payload, &envelope); err != nil {
 		return model.Envelope{}, fmt.Errorf("unmarshal task envelope: %w", err)
 	}
-	// WO-420: a message that is not a task is not found as one.
+	// WO-420@v2: a message that is not a task is not found as one.
 	if envelope.Type != model.MessageTypeTaskRequest {
 		return model.Envelope{}, ErrTaskNotFound
 	}

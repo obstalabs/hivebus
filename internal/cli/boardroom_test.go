@@ -15,7 +15,7 @@ func TestBoardroomSayInboxRoundTripThroughRealRuntime(t *testing.T) {
 	const (
 		serverURL     = "http://hivebus.test"
 		operatorToken = "operator-secret"
-		workerToken   = "peer/hivebus" // WO-415: a worker token is its participant's.
+		workerToken   = "peer/hivebus" // WO-415@v2: a worker token is its participant's.
 		senderSession = "sess-codex"
 		sender        = "codex/hivebus"
 		targetSession = "sess-peer"

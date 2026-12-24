@@ -503,8 +503,8 @@ func (runner *answerRunner) warnIfFull(received, queries int) {
 	runner.fullWarned = full
 }
 
-// WO-95: refuses queries that do not verify, and answers the rest
-// WO-429: anything that is not a query is not the answerer's to mark delivered.
+// WO-95: refuses messages that are not verified queries, and answers the rest
+// WO-429: only a query that does not verify is refused; other messages are left unread for their reader.
 func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgentMessageRecord) error {
 	recordID := strings.TrimSpace(record.Message.MessageID)
 	query, ok := queryIn(record)

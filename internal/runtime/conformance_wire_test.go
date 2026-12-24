@@ -189,7 +189,7 @@ func conformanceAuthHeader(role Role) string {
 	if role == RoleOperator {
 		return "Bearer op"
 	}
-	// WO-415: the worker token whose ID is the fixtures' participant.
+	// WO-415@v2: the worker token whose ID is the fixtures' participant.
 	return "Bearer nr-participant-2"
 }
 

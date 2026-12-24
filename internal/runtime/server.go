@@ -32,7 +32,7 @@ type server struct {
 	workOrders WorkOrderBridge
 	syncHooks  map[string]ExecutionSyncHook
 	now        func() time.Time // WO-161: test-only clock hook for exact HTTP fixtures.
-	keys       *KeyStore        // WO-420: what the token file grants a worker an operator acts for.
+	keys       *KeyStore        // WO-420@v2: what the token file grants a worker an operator acts for.
 }
 
 // WO-22: builds the API handler over the event store
@@ -59,7 +59,7 @@ func NewHandlerWithOptions(
 		now:        now,
 		keys:       keys,
 	}
-	// WO-413: the router owns the mux and guards what is registered on it.
+	// WO-413@v2: the router owns the mux and guards what is registered on it.
 	api := newRouter(keys)
 	api.Health(srv.handleHealthz)
 	api.Operator("POST /v0/channels", srv.handleUpsertChannel)
@@ -80,7 +80,7 @@ func NewHandlerWithOptions(
 	api.Operator("GET /v0/workers/{workerID}/capabilities", srv.handleListWorkerCapabilities)
 	api.Operator("POST /v0/workers/{workerID}/capabilities/{capabilityID}/approve", srv.handleApproveWorkerCapability)
 
-	// WO-413: every worker route comes from the one table.
+	// WO-413@v2: every worker route comes from the one table.
 	api.Worker(srv.workerRoutes())
 
 	return api
@@ -226,14 +226,14 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 	_ = encodeJSON(w, value)
 }
 
-// WO-423: the one reply encoding, for a reply that is built before it is sent.
+// WO-423@v3: the one reply encoding, for a reply that is built before it is sent.
 func encodeJSON(w io.Writer, value any) error {
 	encoder := json.NewEncoder(w)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(value)
 }
 
-// WO-423: sends a reply that is already encoded.
+// WO-423@v3: sends a reply that is already encoded.
 func writeJSONBytes(w http.ResponseWriter, status int, reply []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

@@ -65,10 +65,10 @@ type LocalConfig struct {
 	// APIVerifyKey is a base64 Ed25519 public key for signed operator keys.
 	APIVerifyKey string // WO-163: external embedders can enable auth without internal imports.
 	// TokensFile is a JSON token file, in the format of `hivebus serve --tokens-file`. Workers need it.
-	TokensFile string // WO-424: an embedded server can authenticate workers.
+	TokensFile string // WO-424@v2: an embedded server can authenticate workers.
 	// Log receives what the server has to tell its operator at start, such as an upgrade of the database and
 	// where the copy of it is. Nil means standard error.
-	Log io.Writer // WO-425: an upgrade is never silent.
+	Log io.Writer // WO-425@v4: an upgrade is never silent.
 	// AuthDisabled explicitly opts into unauthenticated local-only serving.
 	AuthDisabled bool // WO-163: unauthenticated embed mode must be visible and local-only.
 }
@@ -161,7 +161,7 @@ func ServeLocal(ctx context.Context, listener net.Listener, cfg LocalConfig) (*S
 	if err != nil {
 		return nil, fmt.Errorf("embed: open artifacts: %w", err)
 	}
-	// WO-425: upgraded, if it has to be, before anything is served.
+	// WO-425@v4: upgraded, if it has to be, before anything is served.
 	log := cfg.Log
 	if log == nil {
 		log = os.Stderr

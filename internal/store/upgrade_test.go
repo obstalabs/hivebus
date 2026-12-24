@@ -20,6 +20,7 @@ import (
 )
 
 // loadOldDatabase writes the v0.3.5 fixture to a new file and returns its path.
+// WO-425@v4: tests upgrade a real old database, not a hand-built one.
 func loadOldDatabase(t *testing.T) string {
 	t.Helper()
 	script, err := os.ReadFile("testdata/v035.sql")
@@ -37,6 +38,7 @@ func loadOldDatabase(t *testing.T) string {
 	return path
 }
 
+// WO-425@v4: opens the file without the store, so nothing upgrades it.
 func openRaw(t *testing.T, path string) *sql.DB {
 	t.Helper()
 	db, err := sql.Open(sqliteDriver, path+"?_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)")
@@ -48,6 +50,7 @@ func openRaw(t *testing.T, path string) *sql.DB {
 }
 
 // dump renders the schema and every row, so that two states can be compared whole.
+// WO-425@v4: the whole database as text.
 func dump(t *testing.T, path string) string {
 	t.Helper()
 	db := openRaw(t, path)
@@ -92,6 +95,7 @@ func dump(t *testing.T, path string) string {
 	return out.String()
 }
 
+// WO-425@v4: finds the copies beside a database.
 func copiesOf(t *testing.T, path string) []string {
 	t.Helper()
 	found, err := filepath.Glob(path + copySuffix + "*")
@@ -101,7 +105,7 @@ func copiesOf(t *testing.T, path string) []string {
 	return found
 }
 
-// WO-425: a failure after any step leaves the database as it was, and the next start does the upgrade
+// WO-425@v4: a failure after any step leaves the database as it was, and the next start does the upgrade
 func TestUpgradeFailureAtEachStepChangesNothing(t *testing.T) {
 	failed := errors.New("the disk is full")
 	for _, step := range []string{
@@ -150,7 +154,7 @@ func TestUpgradeFailureAtEachStepChangesNothing(t *testing.T) {
 	}
 }
 
-// WO-425: a server that is restarted into the same failure must not fill the disk with copies
+// WO-425@v4: a server that is restarted into the same failure must not fill the disk with copies
 func TestUpgradeFailuresLeaveNoCopies(t *testing.T) {
 	path := loadOldDatabase(t)
 	older := path + copySuffix
@@ -180,7 +184,7 @@ func TestUpgradeFailuresLeaveNoCopies(t *testing.T) {
 	}
 }
 
-// WO-425: a commit that reports a failure may still have happened, so its copy stays
+// WO-425@v4: a commit that reports a failure may still have happened, so its copy stays
 func TestUpgradeKeepsTheCopyWhenTheCommitFails(t *testing.T) {
 	path := loadOldDatabase(t)
 	older := path + copySuffix
@@ -206,7 +210,7 @@ func TestUpgradeKeepsTheCopyWhenTheCommitFails(t *testing.T) {
 	}
 }
 
-// WO-425: the copy includes what is still in the write-ahead log, and never replaces a file that is there
+// WO-425@v4: the copy includes what is still in the write-ahead log, and never replaces a file that is there
 func TestUpgradeCopy(t *testing.T) {
 	path := loadOldDatabase(t)
 	writer := openRaw(t, path)
@@ -246,7 +250,7 @@ func TestUpgradeCopy(t *testing.T) {
 	}
 }
 
-// WO-425: nothing can be written between the copy and the reset, so the copy misses nothing
+// WO-425@v4: nothing can be written between the copy and the reset, so the copy misses nothing
 func TestUpgradeCopiesUnderTheWriteLock(t *testing.T) {
 	path := loadOldDatabase(t)
 	writer := openRaw(t, path)
@@ -275,7 +279,7 @@ func TestUpgradeCopiesUnderTheWriteLock(t *testing.T) {
 	}
 }
 
-// WO-425: an answer is matched as the pending check matches it, spaces around reply_to and all
+// WO-425@v4: an answer is matched as the pending check matches it, spaces around reply_to and all
 func TestUpgradeLeavesAnAnsweredQuestionAlone(t *testing.T) {
 	path := loadOldDatabase(t)
 	db := openRaw(t, path)
@@ -332,6 +336,7 @@ func TestUpgradeLeavesAnAnsweredQuestionAlone(t *testing.T) {
 // onceLog takes the first write and refuses the rest.
 type onceLog struct{ writes int }
 
+// WO-425@v4: a log that fails after the first write.
 func (l *onceLog) Write(p []byte) (int, error) {
 	l.writes++
 	if l.writes > 1 {
@@ -340,7 +345,7 @@ func (l *onceLog) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// WO-425: the addressees are told once, so a reset that cannot tell them does not happen
+// WO-425@v4: the addressees are told once, so a reset that cannot tell them does not happen
 func TestUpgradeThatCannotReportChangesNothing(t *testing.T) {
 	path := loadOldDatabase(t)
 	before := dump(t, path)
@@ -353,7 +358,7 @@ func TestUpgradeThatCannotReportChangesNothing(t *testing.T) {
 	}
 }
 
-// WO-425: the report names the copy, what was reset, and the addressees nobody can reach any more
+// WO-425@v4: the report names the copy, what was reset, and the addressees nobody can reach any more
 func TestUpgradeReport(t *testing.T) {
 	path := loadOldDatabase(t)
 	st, report, err := OpenForServing(context.Background(), path, false, time.Now(), io.Discard)
@@ -376,7 +381,7 @@ func TestUpgradeReport(t *testing.T) {
 	}
 }
 
-// WO-425: without a copy nothing is changed, and the error says so
+// WO-425@v4: without a copy nothing is changed, and the error says so
 func TestUpgradeWithoutRoomForACopy(t *testing.T) {
 	path := loadOldDatabase(t)
 	before := dump(t, path)
@@ -397,7 +402,7 @@ func TestUpgradeWithoutRoomForACopy(t *testing.T) {
 	}
 }
 
-// WO-425: servers open the store through the upgrade only; a second caller of Open would skip it
+// WO-425@v4: servers open the store through the upgrade only; a second caller of Open would skip it
 func TestOnlyOpenForServingOpensAServingStore(t *testing.T) {
 	direct := regexp.MustCompile(`store\.Open\(`)
 	for _, root := range []string{"../../cmd", "../../embed", "../../internal", "../../conformance"} {

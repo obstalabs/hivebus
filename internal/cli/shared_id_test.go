@@ -32,6 +32,7 @@ type sharedBus struct {
 
 const agentX, agentY, agentZ = "agent/x", "agent/y", "agent/z"
 
+// WO-429: a server with two participants and a token each.
 func newSharedBus(t *testing.T) sharedBus {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "events.db"))
@@ -64,11 +65,13 @@ func newSharedBus(t *testing.T) sharedBus {
 		warned: &strings.Builder{}, noDelivery: new(bool)}
 }
 
+// WO-429: a client that reaches the server without a socket.
 func (b sharedBus) direct() doerFunc {
 	return func(r *http.Request) (*http.Response, error) { return serveDirectly(b.handler, r), nil }
 }
 
 // answerer builds and registers what `hivebus answer` runs.
+// WO-429: one answering process for an ID and a session.
 func (b sharedBus) answerer(id, session string) *answerRunner {
 	b.t.Helper()
 	public, private, err := answerSigningKey("", rand.Reader)
@@ -89,6 +92,7 @@ func (b sharedBus) answerer(id, session string) *answerRunner {
 	return runner
 }
 
+// WO-429: one poll of that answerer.
 func (b sharedBus) poll(runner *answerRunner) {
 	b.t.Helper()
 	if err := runner.pollOnce(context.Background()); err != nil {
@@ -97,6 +101,7 @@ func (b sharedBus) poll(runner *answerRunner) {
 }
 
 // ask runs one live ask; onWait is called once, when ask first looks for the reply after sending.
+// WO-429: one live ask from a session to an answerer.
 func (b sharedBus) ask(from, session string, to *answerRunner, onWait func()) (askExchange, error) {
 	b.t.Helper()
 	options := askOptions{from: from, to: to.options.agentID, questionType: "canonical_repo", repoPath: "../..",
@@ -126,6 +131,7 @@ func (b sharedBus) ask(from, session string, to *answerRunner, onWait func()) (a
 }
 
 // inbox reads a session's inbox as its own agent, the way `hivebus inbox` does.
+// WO-429: what a session's inbox holds.
 func (b sharedBus) inbox(id, session string) boardroomInboxResponse {
 	b.t.Helper()
 	old := boardroomHTTPClient
@@ -140,6 +146,7 @@ func (b sharedBus) inbox(id, session string) boardroomInboxResponse {
 	return response
 }
 
+// WO-429: what the server answers for a session's inbox.
 func (b sharedBus) session(id, session string) map[string]any {
 	b.t.Helper()
 	request, err := http.NewRequest(http.MethodGet, "http://bus/v0/agents/sessions/"+session+"/inbox", nil)
@@ -159,6 +166,7 @@ func (b sharedBus) session(id, session string) map[string]any {
 	return view.Session
 }
 
+// WO-429: queues a plain message that is not a query.
 func (b sharedBus) say(to, message, text string) {
 	b.t.Helper()
 	quoted, err := json.Marshal(text)
@@ -278,6 +286,7 @@ func TestAnswerWarnsWhenUnreadMessagesFillTheInbox(t *testing.T) {
 	}
 }
 
+// WO-429: marks a message delivered.
 func (b sharedBus) ack(id, session, message string) {
 	b.t.Helper()
 	transport := answerHTTPTransport{baseURL: "http://bus", client: b.direct()}
@@ -442,6 +451,7 @@ func TestAnswerLogsOnceAcrossFailedPolls(t *testing.T) {
 	}
 }
 
+// WO-429: set membership.
 func has(set map[string]struct{}, key string) bool {
 	_, ok := set[key]
 	return ok

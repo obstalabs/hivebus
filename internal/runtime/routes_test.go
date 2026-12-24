@@ -14,7 +14,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-413: asks the built handler, not the source: every operator route and every row of the worker table
+// WO-413@v2: asks the built handler, not the source: every operator route and every row of the worker table
 // refuses a request without a token, operator routes refuse a worker token, and health is open.
 func TestBuiltHandlerGuardsEveryRoute(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "hivebus.db"))
@@ -70,7 +70,7 @@ func TestBuiltHandlerGuardsEveryRoute(t *testing.T) {
 	}
 }
 
-// WO-413: a key store holding the given entries.
+// WO-413@v2: a key store holding the given entries.
 func testKeys(t *testing.T, entries ...TokenEntry) *KeyStore {
 	t.Helper()
 	data, err := json.Marshal(entries)
@@ -84,7 +84,7 @@ func testKeys(t *testing.T, entries ...TokenEntry) *KeyStore {
 	return keys
 }
 
-// WO-413: turns "POST /a/{id}" into a method and a concrete path.
+// WO-413@v2: turns "POST /a/{id}" into a method and a concrete path.
 func splitRoutePattern(t *testing.T, pattern string) (string, string) {
 	t.Helper()
 	method, path, found := strings.Cut(pattern, " ")
@@ -94,10 +94,10 @@ func splitRoutePattern(t *testing.T, pattern string) (string, string) {
 	return method, placeholder.ReplaceAllString(path, "x")
 }
 
-// WO-413: the path parameters of a route pattern.
+// WO-413@v2: the path parameters of a route pattern.
 var placeholder = regexp.MustCompile(`\{[^}]+\}`)
 
-// WO-413: each route keeps exactly the checks it needs; dropping one of several is caught here.
+// WO-413@v2: each route keeps exactly the checks it needs; dropping one of several is caught here.
 func TestEachWorkerRouteKeepsItsChecks(t *testing.T) {
 	want := map[string][]workerCheck{
 		"POST /v0/agents/sessions/register":                        {checkParticipantName, checkSessionOwner},
@@ -135,7 +135,7 @@ func TestEachWorkerRouteKeepsItsChecks(t *testing.T) {
 	}
 }
 
-// WO-413: the real key store and router hands each handler the caller of the token that was presented.
+// WO-413@v2: the real key store and router hands each handler the caller of the token that was presented.
 func TestRegisteredRoutesPassTheTokensCaller(t *testing.T) {
 	asWorker, asOperator := t.Name()+"/w", t.Name()+"/o" // derived, not stored credentials
 	keys := testKeys(t,

@@ -199,7 +199,8 @@ func TestLoadKeyStoreUsesBuiltInVerifyKeyWhenEnvIsUnset(t *testing.T) {
 	}
 }
 
-// WO-17: one token source at a time
+// WO-17: one credential source at a time
+// WO-424@v2: one token source at a time; a verification key may accompany it.
 func TestLoadKeyStoreRejectsTwoTokenSources(t *testing.T) {
 	t.Setenv("HIVEBUS_API_VERIFY_KEY", "")
 	t.Setenv("HIVEBUS_TOKENS_JSON", "[]")

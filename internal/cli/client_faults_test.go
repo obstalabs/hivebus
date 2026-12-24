@@ -34,6 +34,7 @@ func faultBus(t *testing.T, wrap func(askHTTPDoer) askHTTPDoer) askHTTPDoer {
 	return direct
 }
 
+// WO-440: runs a client command against the test server and returns its output.
 func runBoardroom(cmd *cobra.Command, args ...string) (string, error) {
 	var out bytes.Buffer
 	cmd.SetArgs(append([]string{"--server", faultServer}, args...))
@@ -43,6 +44,7 @@ func runBoardroom(cmd *cobra.Command, args ...string) (string, error) {
 	return out.String(), err
 }
 
+// WO-440: sends one message from the test sender to the test reader.
 func sayTo(t *testing.T, sessionID, messageID string) {
 	t.Helper()
 	// each test role's worker token is its participant ID; see newRuntimeAskHandler
@@ -184,6 +186,7 @@ type firstSendFails struct {
 	sends int
 }
 
+// WO-440: fails the first answer send only.
 func (transport *firstSendFails) SendAnswer(ctx context.Context, request answerSendAgentMessageRequest) error {
 	if transport.sends++; transport.sends == 1 {
 		return errors.New("send refused")

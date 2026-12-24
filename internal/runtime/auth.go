@@ -31,7 +31,7 @@ const (
 // WO-17: marks signed keys so they are verified, not looked up
 const signedTokenPrefix = "hbk1."
 
-// WO-424: a signed key names no worker the operator has listed, so workers come from a token file.
+// WO-424@v2: a signed key names no worker the operator has listed, so workers come from a token file.
 var errSignedWorkerKey = errors.New(
 	"signed worker keys are not accepted: give the worker a token in the server's token file")
 
@@ -44,7 +44,7 @@ type TokenEntry struct {
 	ID      string `json:"id"`
 	KeyHash string `json:"key_hash,omitempty"`
 	Role    Role   `json:"role"`
-	// WO-418: what the operator grants this ID; a worker cannot state any of it.
+	// WO-418@v2: what the operator grants this ID; a worker cannot state any of it.
 	Handles      []HandleGrant `json:"handles,omitempty"`
 	ChannelRoles []string      `json:"channel_roles,omitempty"`
 	Capabilities []string      `json:"capabilities,omitempty"`
@@ -126,7 +126,7 @@ func ParseKeyStore(data []byte) (*KeyStore, error) {
 	return &KeyStore{keys: keys}, nil
 }
 
-// WO-418: a token file is a list; no object in it may give a field twice.
+// WO-418@v2: a token file is a list; no object in it may give a field twice.
 func refuseRepeatedFields(data []byte) error {
 	if first, err := json.NewDecoder(bytes.NewReader(data)).Token(); err != nil || first != json.Delim('[') {
 		return errors.New("a list of entries is required")
@@ -144,7 +144,7 @@ func NewSignedKeyStore(encodedPublicKey string) (*KeyStore, error) {
 	return &KeyStore{publicKey: publicKey}, nil
 }
 
-// WO-424: makes a store built from a token file verify signed operator keys as well.
+// WO-424@v2: makes a store built from a token file verify signed operator keys as well.
 func (ks *KeyStore) AcceptSignedKeys(encodedPublicKey string) error {
 	publicKey, err := parseVerifyKey(encodedPublicKey)
 	if err != nil {
@@ -174,7 +174,9 @@ func (ks *KeyStore) LookupAt(rawToken string, now time.Time) *TokenEntry {
 	return entry
 }
 
-// WO-424: the one place a presented key becomes an entry; the error says why a genuine signed key was refused.
+// WO-27: requires a role for an endpoint when auth is on
+// WO-413@v2: the router requires the role now; this finds the entry it checks.
+// WO-424@v2: the one place a presented key becomes an entry; the error says why a genuine signed key was refused.
 func (ks *KeyStore) resolve(rawToken string, now time.Time) (*TokenEntry, error) {
 	if ks == nil {
 		return nil, nil
@@ -199,7 +201,7 @@ func authenticateRequest(ks *KeyStore, w http.ResponseWriter, r *http.Request) (
 	}
 
 	entry, err := ks.resolve(strings.TrimPrefix(auth, "Bearer "), time.Now().UTC())
-	// WO-424: said only to a holder of a key that verified.
+	// WO-424@v2: said only to a holder of a key that verified.
 	if errors.Is(err, errSignedWorkerKey) {
 		writeError(w, http.StatusUnauthorized, err)
 		return nil, false
@@ -246,7 +248,7 @@ func (ks *KeyStore) lookupSignedToken(rawToken string, now time.Time) (*TokenEnt
 		return nil, err
 	}
 
-	// WO-424: workers come from the token file only.
+	// WO-424@v2: workers come from the token file only.
 	if claims.Role == RoleWorker {
 		return nil, errSignedWorkerKey
 	}

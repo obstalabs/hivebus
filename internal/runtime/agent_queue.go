@@ -65,7 +65,7 @@ type deliverAgentMessageResponse struct {
 }
 
 // WO-20: registers an agent session
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var payload model.AgentSessionPayload
 	if err := decodeJSON(r.Body, &payload); err != nil {
@@ -94,7 +94,7 @@ func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Reque
 }
 
 // WO-20: a heartbeat keeps the session online
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var payload model.AgentSessionPayload
 	if err := decodeJSON(r.Body, &payload); err != nil {
@@ -122,7 +122,7 @@ func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// WO-415: the refusals register and heartbeat share; false leaves err to the caller.
+// WO-415@v2: the refusals register and heartbeat share; false leaves err to the caller.
 func writeSessionError(w http.ResponseWriter, err error) bool {
 	switch {
 	case errors.Is(err, store.ErrNotCallerParticipant):
@@ -164,11 +164,11 @@ func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) 
 	targetRepository := request.Repository
 	targetParticipantID := request.TargetParticipantID
 	var resolution *store.ResolvedTargetHandle
-	// WO-174: resolve a stable handle only on a
-	// WO-421: from the token file, whoever claims the handle or is live.
+	// WO-174: resolve a stable handle to the freshest-live participant only on a
 	// DIRECTED send (no channel_id). A channel/broadcast send never rebinds its
 	// route by handle — a stray target_handle there is metadata, not routing
 	// authority (mirrors the NR directed-only boundary; OSS has no ask channel).
+	// WO-421@v2: the participant now comes from the token file, not from who is live or claims the handle.
 	if targetHandle != "" && strings.TrimSpace(request.ChannelID) == "" {
 		holder, err := s.keys.resolveHandle(targetHandle, targetRepository)
 		if err != nil {
@@ -279,9 +279,9 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 // WO-20: shows waiting messages without consuming them
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request, caller store.Caller) {
-	sessionID := r.PathValue("sessionID") // WO-415: compared as sent.
+	sessionID := r.PathValue("sessionID") // WO-415@v2: compared as sent.
 	limit := 0
 	session, messages, err := s.store.PeekAgentInbox(r.Context(), caller, sessionID, s.currentTime(), limit)
 	switch {
@@ -301,7 +301,7 @@ func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request, ca
 }
 
 // WO-20: the recipient acknowledges one message
-// WO-413: the route table supplies the caller.
+// WO-413@v2: the route table supplies the caller.
 func (s *server) handleDeliverAgentMessage(w http.ResponseWriter, r *http.Request, caller store.Caller) {
 	var request deliverAgentMessageRequest
 	if err := decodeJSON(r.Body, &request); err != nil {

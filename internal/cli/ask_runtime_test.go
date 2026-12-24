@@ -224,7 +224,7 @@ func newRuntimeAskHandler(t *testing.T) http.Handler {
 	}
 
 	entries := []runtime.TokenEntry{
-		// WO-415: one token per participant, its ID the participant's.
+		// WO-415@v2: one token per participant, its ID the participant's.
 		{ID: "architect/agent", KeyHash: runtime.HashToken("worker-secret"), Role: runtime.RoleWorker},
 		{ID: "workledger/agent", KeyHash: runtime.HashToken("workledger/agent"), Role: runtime.RoleWorker},
 		{ID: "codex/hivebus", KeyHash: runtime.HashToken("codex/hivebus"), Role: runtime.RoleWorker},

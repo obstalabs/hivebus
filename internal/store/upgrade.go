@@ -23,8 +23,9 @@ import (
 // auth disabled is served with auth on. Whatever it takes away, it takes away in one transaction, after a
 // copy of the database has been written beside it.
 
+// WO-425@v4: the names the upgrade records and reads.
 const (
-	// WO-425: closes a question that was open when the upgrade ran; the pending check reads it.
+	// WO-425@v4: closes a question that was open when the upgrade ran; the pending check reads it.
 	eventKindClarificationClosed = "clarification.closed"
 
 	// stateIdentityRule records that the reset has run or was never needed; stateAuthMode the mode last served.
@@ -40,7 +41,7 @@ const (
 )
 
 // ClarificationClosedEvent names a question the server closed without an answer.
-// WO-425: the server's own event, not an invented reply.
+// WO-425@v4: the server's own event, not an invented reply.
 type ClarificationClosedEvent struct {
 	MessageID string    `json:"message_id"`
 	Reason    string    `json:"reason"`
@@ -48,7 +49,7 @@ type ClarificationClosedEvent struct {
 }
 
 // UpgradeReport says what an upgrade did. It is empty when there was nothing to do.
-// WO-425: what the operator is told, in serve and embed.
+// WO-425@v4: what the operator is told, in serve and embed.
 type UpgradeReport struct {
 	Copy           string
 	Leases         int
@@ -61,6 +62,7 @@ type UpgradeReport struct {
 }
 
 // String renders the report for a log, and is empty when nothing was reset.
+// WO-425@v4: what the operator reads about the reset.
 func (r UpgradeReport) String() string {
 	if r.Copy == "" {
 		return ""
@@ -84,6 +86,7 @@ func (r UpgradeReport) String() string {
 var upgradeFault = func(string) error { return nil }
 
 // commitUpgrade lets a test make the commit itself report a failure.
+// WO-425@v4: a replaceable commit, for the failure test.
 var commitUpgrade = (*sql.Tx).Commit
 
 type querier interface {
@@ -97,7 +100,7 @@ type execer interface {
 
 // OpenForServing opens the store for a server: the upgrade first, then Open. A server calls this and not Open.
 // When there is something to reset, log is told where the copy is before anything changes.
-// WO-425: the one way to a serving store, so that no listener opens on a database that was not upgraded.
+// WO-425@v4: the one way to a serving store, so that no listener opens on a database that was not upgraded.
 func OpenForServing(
 	ctx context.Context, path string, authDisabled bool, now time.Time, log io.Writer,
 ) (*Store, UpgradeReport, error) {
@@ -119,7 +122,7 @@ func OpenForServing(
 	return st, report, nil
 }
 
-// WO-425: under one write lock: the copy, then schema, reset and the record of it, committed together.
+// WO-425@v4: under one write lock: the copy, then schema, reset and the record of it, committed together.
 func upgrade(
 	ctx context.Context, path string, authDisabled bool, now time.Time, log io.Writer,
 ) (report UpgradeReport, err error) {
@@ -186,12 +189,13 @@ func upgrade(
 const copyMode fs.FileMode = 0o600
 
 // errCommit marks a failure of the commit itself, after which the outcome is not certain.
+// WO-425@v4: a failed commit keeps the copy.
 var errCommit = errors.New("commit upgrade")
 
 // how to go back when the database was not changed
 const unchangedGoBack = "the database is as it was: to go back, start the previous version on it as before"
 
-// WO-425: says what a failed upgrade left behind. Before the commit the database is untouched, so the copy
+// WO-425@v4: says what a failed upgrade left behind. Before the commit the database is untouched, so the copy
 // this start made is removed: a server restarted into the same failure would otherwise fill the disk with
 // copies. A copy from an earlier start is never touched.
 // WO-437: and how to go back to the previous version (design point 2).
@@ -215,7 +219,7 @@ func upgradeFailure(cause error, copied string) error {
 		cause, copied, unchangedGoBack)
 }
 
-// WO-425: everything that changes the database, committed together or not at all.
+// WO-425@v4: everything that changes the database, committed together or not at all.
 func applyUpgrade(
 	ctx context.Context, tx *sql.Tx, needed, authDisabled bool, now time.Time, report *UpgradeReport, log io.Writer,
 ) error {
@@ -255,7 +259,7 @@ func applyUpgrade(
 	return nil
 }
 
-// WO-425: needed for a database that holds anything and was never reset, or ran open and is now served closed.
+// WO-425@v4: needed for a database that holds anything and was never reset, or ran open and is now served closed.
 func resetNeeded(ctx context.Context, q querier, authDisabled bool) (bool, error) {
 	exists := func(query string, args ...any) (bool, error) {
 		var found bool
@@ -301,7 +305,7 @@ func resetNeeded(ctx context.Context, q querier, authDisabled bool) (bool, error
 	return open && !authDisabled, err
 }
 
-// WO-425: SQLite's own copy, which includes what is still in the write-ahead log. An existing copy is never
+// WO-425@v4: SQLite's own copy, which includes what is still in the write-ahead log. An existing copy is never
 // overwritten: the file is created here and only then filled.
 // WO-437: always readable by its owner alone: a new file takes its directory's group, which the original's
 // permissions say nothing about.
@@ -346,7 +350,7 @@ func copyDatabase(ctx context.Context, db *sql.DB, path string) (string, error) 
 	return target, nil
 }
 
-// WO-425: the copy is on disk before anything changes.
+// WO-425@v4: the copy is on disk before anything changes.
 func syncFile(path string) error {
 	file, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
@@ -355,7 +359,7 @@ func syncFile(path string) error {
 	return errors.Join(file.Sync(), file.Close())
 }
 
-// WO-425: the copy's name is on disk too. Windows cannot sync a directory, and some filesystems refuse to.
+// WO-425@v4: the copy's name is on disk too. Windows cannot sync a directory, and some filesystems refuse to.
 func syncDir(path string) error {
 	if runtime.GOOS == "windows" {
 		return nil
@@ -371,7 +375,7 @@ func syncDir(path string) error {
 	return errors.Join(err, dir.Close())
 }
 
-// WO-425: takes away what was granted before the rule.
+// WO-425@v4: takes away what was granted before the rule.
 func reset(ctx context.Context, tx *sql.Tx, now time.Time, report *UpgradeReport) error {
 	steps := []struct {
 		name string
@@ -423,6 +427,7 @@ func reset(ctx context.Context, tx *sql.Tx, now time.Time, report *UpgradeReport
 	return nil
 }
 
+// WO-425@v4: counts what one reset statement changed, for the report.
 func changed(ctx context.Context, tx *sql.Tx, statement string, args ...any) (int, error) {
 	result, err := tx.ExecContext(ctx, statement, args...)
 	if err != nil {
@@ -432,6 +437,7 @@ func changed(ctx context.Context, tx *sql.Tx, statement string, args ...any) (in
 	return int(count), err
 }
 
+// WO-425@v4: collects one text column.
 func column(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -449,7 +455,7 @@ func column(ctx context.Context, tx *sql.Tx, query string, args ...any) ([]strin
 	return values, rows.Err()
 }
 
-// WO-425: every active lease ends, whatever its deadline, with the receipt an expiry always leaves.
+// WO-425@v4: every active lease ends, whatever its deadline, with the receipt an expiry always leaves.
 func expireAllLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) (int, error) {
 	ids, err := column(ctx, tx, `SELECT lease_id FROM worker_leases WHERE status = ?`, string(LeaseStatusActive))
 	if err != nil {
@@ -467,7 +473,7 @@ func expireAllLeasesTx(ctx context.Context, tx *sql.Tx, now time.Time) (int, err
 	return len(ids), nil
 }
 
-// WO-425: every queued message is expired, with the event a sender reads.
+// WO-425@v4: every queued message is expired, with the event a sender reads.
 func expireAllQueuedMessagesTx(ctx context.Context, tx *sql.Tx, now time.Time) (int, error) {
 	ids, err := column(ctx, tx, `SELECT message_id FROM agent_messages WHERE state = ?`,
 		string(model.DeliveryReceiptQueued))
@@ -482,7 +488,7 @@ func expireAllQueuedMessagesTx(ctx context.Context, tx *sql.Tx, now time.Time) (
 	return len(ids), nil
 }
 
-// WO-425: every unanswered question is closed by an event of its own. Every lease has just expired, so none
+// WO-425@v4: every unanswered question is closed by an event of its own. Every lease has just expired, so none
 // of them has a holder to receive an answer.
 func closeOpenClarificationsTx(ctx context.Context, tx *sql.Tx, now time.Time) (int, error) {
 	open, err := openClarificationsTx(ctx, tx)
@@ -506,7 +512,7 @@ func closeOpenClarificationsTx(ctx context.Context, tx *sql.Tx, now time.Time) (
 
 type openClarification struct{ threadID, messageID string }
 
-// WO-425: the questions nothing answers. reply_to is trimmed as the pending check trims it: an earlier
+// WO-425@v4: the questions nothing answers. reply_to is trimmed as the pending check trims it: an earlier
 // version stored an answer whose reply_to had spaces around it, and that question is answered.
 func openClarificationsTx(ctx context.Context, tx *sql.Tx) ([]openClarification, error) {
 	rows, err := tx.QueryContext(ctx, `

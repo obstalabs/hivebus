@@ -18,7 +18,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-423: a worker adds and reads files of the task it holds, plus the operator's.
+// WO-423@v3: a worker adds and reads files of the task it holds, plus the operator's.
 func TestTaskFiles(t *testing.T) {
 	const a, b, c = "w/a", "w/b", "w/c"
 	thread, other := sampleThread(), sampleThread()

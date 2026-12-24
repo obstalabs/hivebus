@@ -20,7 +20,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/store"
 )
 
-// WO-423: a server with one thread, a token per ID and a way to change the database under it.
+// WO-423@v3: a server with one thread, a token per ID and a way to change the database under it.
 type fileBus struct {
 	t       *testing.T
 	handler http.Handler
@@ -31,7 +31,7 @@ type fileBus struct {
 	thread  string
 }
 
-// WO-423: opens the bus with the named workers and an operator.
+// WO-423@v3: opens the bus with the named workers and an operator.
 func newFileBus(t *testing.T, workers ...string) *fileBus {
 	t.Helper()
 	st, path := openTestStoreWithPath(t)
@@ -62,7 +62,7 @@ func newFileBus(t *testing.T, workers ...string) *fileBus {
 		thread: thread.ThreadID}
 }
 
-// WO-423: a request as one ID; the body may be a reader that does something while it is read.
+// WO-423@v3: a request as one ID; the body may be a reader that does something while it is read.
 func (b *fileBus) do(method, url, as string, body io.Reader) (int, string) {
 	request := httptest.NewRequest(method, url, body)
 	request.Header.Set("Authorization", "Bearer as "+as)
@@ -71,7 +71,7 @@ func (b *fileBus) do(method, url, as string, body io.Reader) (int, string) {
 	return recorder.Code, recorder.Body.String()
 }
 
-// WO-423: a task for one worker, naming files.
+// WO-423@v3: a task for one worker, naming files.
 func (b *fileBus) claim(worker, task string, names ...string) {
 	b.t.Helper()
 	envelope := func(id, from, to string, kind model.MessageType) model.Envelope {
@@ -96,14 +96,14 @@ func (b *fileBus) claim(worker, task string, names ...string) {
 	}
 }
 
-// WO-423: the upload request for a body.
+// WO-423@v3: the upload request for a body.
 func (b *fileBus) upload(id, body string) []byte {
 	return marshalJSON(b.t, putArtifactRequest{
 		ArtifactID: id, Name: id, Kind: "log", BodyBase64: base64.StdEncoding.EncodeToString([]byte(body)),
 	})
 }
 
-// WO-423: whether an ID may read some bytes.
+// WO-423@v3: whether an ID may read some bytes.
 func (b *fileBus) read(as, body string) int {
 	manifest, err := b.files.Put(b.t.Context(), artifactstore.PutInput{Body: []byte(body)})
 	if err != nil {
@@ -113,27 +113,27 @@ func (b *fileBus) read(as, body string) int {
 	return code
 }
 
-// WO-423: changes the database behind the server.
+// WO-423@v3: changes the database behind the server.
 func (b *fileBus) execute(query string, args ...any) {
 	if _, err := b.db.ExecContext(b.t.Context(), query, args...); err != nil {
 		b.t.Error(err)
 	}
 }
 
-// WO-423: a body that changes something when the server first reads it.
+// WO-423@v3: a body that changes something when the server first reads it.
 type whileRead struct {
 	io.Reader
 	then func()
 	once sync.Once
 }
 
-// WO-423: runs the change, then reads on.
+// WO-423@v3: runs the change, then reads on.
 func (w *whileRead) Read(p []byte) (int, error) {
 	w.once.Do(w.then)
 	return w.Reader.Read(p)
 }
 
-// WO-423: the lease that let an upload in is the one it is recorded under.
+// WO-423@v3: the lease that let an upload in is the one it is recorded under.
 func TestTaskFilesAtTheBoundary(t *testing.T) {
 	const a, b = "w/a", "w/b"
 	blobs := func(bus *fileBus) int {

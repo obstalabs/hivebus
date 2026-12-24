@@ -10,6 +10,7 @@ import (
 )
 
 // claimedTasks gives each worker its own task in one thread and claims it.
+// WO-438: two claimed tasks, so one question can be asked beside another.
 func claimedTasks(t *testing.T, workers ...string) (*Store, model.Thread, map[string]model.Envelope, map[string]Lease) {
 	t.Helper()
 	st := openTestStore(t)
@@ -34,6 +35,7 @@ func claimedTasks(t *testing.T, workers ...string) (*Store, model.Thread, map[st
 	return st, thread, tasks, leases
 }
 
+// WO-438: builds a clarification request for a task.
 func question(task model.Envelope, worker, id, payload string, sent, deadline time.Time) model.Envelope {
 	return model.Envelope{
 		MessageID: id, ThreadID: task.ThreadID, From: worker, To: []string{task.From},

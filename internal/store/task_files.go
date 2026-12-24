@@ -15,7 +15,7 @@ import (
 // The boundary for files is the task. Operator and local callers need no lease; a worker adds files to the
 // task it holds, and reads that task's files, the operator's, and those the task request names.
 
-// WO-423: the lease a worker holds now, or nil.
+// WO-423@v3: the lease a worker holds now, or nil.
 func heldLeaseTx(ctx context.Context, tx *sql.Tx, workerID string, now time.Time) (*Lease, error) {
 	lease, err := findActiveLeaseByWorkerTx(ctx, tx, workerID)
 	if err != nil || lease == nil || !lease.LeasedUntil.After(now) {
@@ -24,7 +24,7 @@ func heldLeaseTx(ctx context.Context, tx *sql.Tx, workerID string, now time.Time
 	return lease, nil
 }
 
-// WO-423: the lease under which a worker may add to a thread. It has to be the one the upload was admitted
+// WO-423@v3: the lease under which a worker may add to a thread. It has to be the one the upload was admitted
 // under, if it was: a lease that ended or was replaced is refused.
 func uploadLeaseTx(ctx context.Context, tx *sql.Tx, caller Caller, threadID string, now time.Time) (*Lease, error) {
 	lease, err := heldLeaseTx(ctx, tx, caller.id, now)
@@ -40,7 +40,7 @@ func uploadLeaseTx(ctx context.Context, tx *sql.Tx, caller Caller, threadID stri
 // MayAddArtifact says whether the caller may add a file to a thread, and returns the caller bound to the
 // lease that allows it. For a worker without one it answers ErrThreadNotFound, the same as for a thread that
 // does not exist, and reads nothing of the thread.
-// WO-423: asked before the thread is read, and again before a byte is written.
+// WO-423@v3: asked before the thread is read, and again before a byte is written.
 func (s *Store) MayAddArtifact(ctx context.Context, caller Caller, threadID string, now time.Time) (Caller, error) {
 	if err := caller.require(); err != nil {
 		return Caller{}, err
@@ -68,7 +68,7 @@ func (s *Store) MayAddArtifact(ctx context.Context, caller Caller, threadID stri
 // MayReadArtifact says whether the caller may read a digest. A digest alone opens nothing: for a worker it
 // answers os.ErrNotExist, as for unknown bytes, unless its task makes the file readable.
 // It returns the content type of the record that admits the read, which is empty if that record names none.
-// WO-423: the read side of the task boundary.
+// WO-423@v3: the read side of the task boundary.
 // WO-435: the manifest beside the bytes is shared by every upload of them, so it says nothing to a reader.
 func (s *Store) MayReadArtifact(ctx context.Context, caller Caller, digest string, now time.Time) (string, error) {
 	if err := caller.require(); err != nil {
@@ -122,7 +122,7 @@ func (s *Store) MayReadArtifact(ctx context.Context, caller Caller, digest strin
 	return "", os.ErrNotExist
 }
 
-// WO-423: a digest is known if an upload, a file event or a thread's creation record names it.
+// WO-423@v3: a digest is known if an upload, a file event or a thread's creation record names it.
 // WO-435: the latest upload speaks for it, else the record it came with.
 func recordedTx(ctx context.Context, tx *sql.Tx, digest string) (string, error) {
 	var contentType string
@@ -158,7 +158,7 @@ type openFile struct {
 	contentType string
 }
 
-// WO-423: the digests attached when a thread was created, which is all that is known of files from before
+// WO-423@v3: the digests attached when a thread was created, which is all that is known of files from before
 // uploads were recorded, and the files the task request names. A name opens a recorded upload only, and only
 // one that stands before the request in the thread: an older file that was not attached at creation, and
 // whatever is later uploaded under a named ID, stay closed.
@@ -183,7 +183,7 @@ func openByThreadTx(ctx context.Context, tx *sql.Tx, threadID, taskMessageID str
 	return open, nil
 }
 
-// WO-423: from the thread's events, the digests attached at creation, and of the IDs the task request names
+// WO-423@v3: from the thread's events, the digests attached at creation, and of the IDs the task request names
 // those whose file the thread already held when the request was written.
 func creationFilesTx(
 	ctx context.Context, tx *sql.Tx, threadID, taskMessageID string,
@@ -252,7 +252,7 @@ func creationFilesTx(
 	return open, named, nil
 }
 
-// WO-423: records who added a file and under which task, in the transaction that records the file. An
+// WO-423@v3: records who added a file and under which task, in the transaction that records the file. An
 // operator's record names neither.
 func recordUploadTx(
 	ctx context.Context, tx *sql.Tx, caller Caller, threadID string, artifact model.Artifact, now time.Time,

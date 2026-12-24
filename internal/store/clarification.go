@@ -20,7 +20,7 @@ var (
 )
 
 // WO-26: a worker pauses its task with one pending question
-// WO-413: refuses a call that names no caller.
+// WO-413@v2: refuses a call that names no caller.
 func (s *Store) AppendClarificationRequest(
 	ctx context.Context,
 	caller Caller,
@@ -38,7 +38,7 @@ func (s *Store) AppendClarificationRequest(
 	if strings.TrimSpace(workerID) == "" {
 		return errors.New("worker_id is required")
 	}
-	// WO-416: a worker token names only itself.
+	// WO-416@v2: a worker token names only itself.
 	if !caller.actsFor(workerID) {
 		return ErrNotCallerParticipant
 	}
@@ -65,7 +65,7 @@ func (s *Store) AppendClarificationRequest(
 	if err != nil {
 		return err
 	}
-	// WO-416: another worker's lease answers like an unknown one, before its state.
+	// WO-416@v2: another worker's lease answers like an unknown one, before its state.
 	if lease.WorkerID != workerID {
 		return ErrLeaseNotFound
 	}
@@ -83,7 +83,7 @@ func (s *Store) AppendClarificationRequest(
 	if err != nil {
 		return err
 	}
-	// WO-422: before it is checked or stored.
+	// WO-422@v2: before it is checked or stored.
 	if err := caller.stampEnvelope(&request); err != nil {
 		return err
 	}

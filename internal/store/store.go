@@ -43,11 +43,11 @@ type ThreadSnapshot struct {
 	Envelopes         []model.Envelope         `json:"envelopes"`
 	PendingPromotions []PromotionPendingRecord `json:"pending_promotions,omitempty"` // WO-54: diagnostic promotion lane kept out of verified recovery state
 	LeaseReceipts     []LeaseReceipt           `json:"lease_receipts,omitempty"`
-	// WO-425: questions the server closed without an answer; their requests stay in Envelopes.
+	// WO-425@v4: questions the server closed without an answer; their requests stay in Envelopes.
 	ClosedClarifications []string `json:"closed_clarifications,omitempty"`
 }
 
-// WO-425: the envelopes the pending check reads: without the questions the server closed.
+// WO-425@v4: the envelopes the pending check reads: without the questions the server closed.
 func (s ThreadSnapshot) pendingCheckEnvelopes() []model.Envelope {
 	if len(s.ClosedClarifications) == 0 {
 		return s.Envelopes
@@ -344,7 +344,7 @@ func migrate(ctx context.Context, db execer) error {
 			WHERE idempotency_key IS NOT NULL AND idempotency_key <> ''`,
 		`CREATE INDEX IF NOT EXISTS thread_events_thread_sequence_idx
 			ON thread_events(thread_id, sequence)`,
-		// WO-425: what the store has been through; see upgrade.go.
+		// WO-425@v4: what the store has been through; see upgrade.go.
 		stateTableSchema,
 		`CREATE TABLE IF NOT EXISTS worker_leases (
 			lease_id TEXT PRIMARY KEY,
@@ -395,7 +395,7 @@ func migrate(ctx context.Context, db execer) error {
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		)`,
-		// WO-423: who added a file, and under which task; both empty for an operator.
+		// WO-423@v3: who added a file, and under which task; both empty for an operator.
 		`CREATE TABLE IF NOT EXISTS artifact_uploads (
 			sequence INTEGER PRIMARY KEY AUTOINCREMENT,
 			thread_id TEXT NOT NULL,

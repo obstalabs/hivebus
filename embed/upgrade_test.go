@@ -26,7 +26,7 @@ type oldBus struct {
 	db   *sql.DB
 }
 
-// WO-425: loads the v0.3.5 database; its leases and messages are pushed far ahead so that they stay live
+// WO-425@v4: loads the v0.3.5 database; its leases and messages are pushed far ahead so that they stay live
 func newOldBus(t *testing.T) *oldBus {
 	t.Helper()
 	root := shortSocketRoot(t)
@@ -50,6 +50,7 @@ func newOldBus(t *testing.T) *oldBus {
 	return bus
 }
 
+// WO-425@v4: writes a row the way the old version left it.
 func (bus *oldBus) execute(statement string, args ...any) {
 	bus.t.Helper()
 	if _, err := bus.db.ExecContext(context.Background(), statement, args...); err != nil {
@@ -57,6 +58,7 @@ func (bus *oldBus) execute(statement string, args ...any) {
 	}
 }
 
+// WO-425@v4: reads rows back as text.
 func queryText(t *testing.T, db *sql.DB, query string) string {
 	t.Helper()
 	rows, err := db.QueryContext(context.Background(), query)
@@ -79,6 +81,7 @@ func queryText(t *testing.T, db *sql.DB, query string) string {
 }
 
 // everything the upgrade may change, as text
+// WO-425@v4: lets a test show that a refused start changed nothing.
 func (bus *oldBus) state() string {
 	bus.t.Helper()
 	var all []string
@@ -95,6 +98,7 @@ func (bus *oldBus) state() string {
 }
 
 // serves the database once over a fresh socket and runs use while it is up
+// WO-425@v4: starts an embedded server on the old database.
 func (bus *oldBus) serve(cfg embed.LocalConfig, use func(do func(method, path, bearer, body string) int)) {
 	bus.t.Helper()
 	sock := filepath.Join(bus.root, "hb.sock")
@@ -136,9 +140,11 @@ func (bus *oldBus) serve(cfg embed.LocalConfig, use func(do func(method, path, b
 	})
 }
 
+// WO-425@v4: the config for a start with auth disabled.
 func (bus *oldBus) authOff() embed.LocalConfig { return newConfig(bus.t, bus.root) }
 
 // each name is a worker ID and its own token
+// WO-425@v4: the config for a start with worker tokens.
 func (bus *oldBus) authOn(workers ...string) embed.LocalConfig {
 	bus.t.Helper()
 	entries := []map[string]string{}
@@ -160,6 +166,7 @@ func (bus *oldBus) authOn(workers ...string) embed.LocalConfig {
 	return cfg
 }
 
+// WO-425@v4: finds the database copies an upgrade wrote.
 func (bus *oldBus) copies() []string {
 	bus.t.Helper()
 	found, err := filepath.Glob(filepath.Join(bus.root, "hivebus.db.before-*"))
@@ -169,7 +176,7 @@ func (bus *oldBus) copies() []string {
 	return found
 }
 
-// WO-425: nothing written before the upgrade carries authority after it, and a copy holds it as it was
+// WO-425@v4: nothing written before the upgrade carries authority after it, and a copy holds it as it was
 func TestUpgradeTakesOldAuthorityAway(t *testing.T) {
 	bus := newOldBus(t)
 	before := bus.state()
@@ -221,7 +228,7 @@ func TestUpgradeTakesOldAuthorityAway(t *testing.T) {
 	}
 }
 
-// WO-425: a task whose question was pending can be claimed again, and no old session returns by heartbeat
+// WO-425@v4: a task whose question was pending can be claimed again, and no old session returns by heartbeat
 func TestUpgradeFreesTasksAndSessions(t *testing.T) {
 	bus := newOldBus(t)
 	cfg := bus.authOn("worker-asking", "p-online")
@@ -260,7 +267,7 @@ func TestUpgradeFreesTasksAndSessions(t *testing.T) {
 	}
 }
 
-// WO-425: the new holder may ask its own question, which an unclosed old one would refuse
+// WO-425@v4: the new holder may ask its own question, which an unclosed old one would refuse
 func TestUpgradeLetsANewQuestionBeAsked(t *testing.T) {
 	bus := newOldBus(t)
 	thread := queryText(t, bus.db, `SELECT thread_id FROM worker_leases WHERE worker_id = 'worker-asking'`)
@@ -291,9 +298,10 @@ func TestUpgradeLetsANewQuestionBeAsked(t *testing.T) {
 
 type refusingLog struct{}
 
+// WO-425@v4: a log that cannot be written to.
 func (refusingLog) Write([]byte) (int, error) { return 0, errors.New("nowhere to write") }
 
-// WO-425: the copy's path is told before anything changes; if it cannot be told, nothing does
+// WO-425@v4: the copy's path is told before anything changes; if it cannot be told, nothing does
 func TestUpgradeSaysWhereTheCopyIsFirst(t *testing.T) {
 	bus := newOldBus(t)
 	before := bus.state()
@@ -317,7 +325,7 @@ func TestUpgradeSaysWhereTheCopyIsFirst(t *testing.T) {
 	}
 }
 
-// WO-425: a database that ran with auth disabled is reset again when auth comes on
+// WO-425@v4: a database that ran with auth disabled is reset again when auth comes on
 func TestUpgradeAgainWhenAuthComesOn(t *testing.T) {
 	bus := newOldBus(t)
 	bus.serve(bus.authOff(), nil)
@@ -356,7 +364,7 @@ func TestUpgradeAgainWhenAuthComesOn(t *testing.T) {
 	}
 }
 
-// WO-425: a new database has nothing to reset and gets no copy
+// WO-425@v4: a new database has nothing to reset and gets no copy
 func TestUpgradeWritesNoCopyForANewDatabase(t *testing.T) {
 	bus := &oldBus{t: t, root: shortSocketRoot(t)}
 	bus.serve(bus.authOn(), nil)
