@@ -443,6 +443,12 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	`); err != nil {
 		return err
 	}
+	// WO-434: added here, before anything is served, so that first callers never race each other to add it
+	if err := execIgnoreDuplicateColumn(ctx, db, `
+		ALTER TABLE agent_sessions ADD COLUMN answer_public_key TEXT NOT NULL DEFAULT ''
+	`); err != nil {
+		return err
+	}
 
 	return nil
 }
