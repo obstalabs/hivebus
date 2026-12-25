@@ -2,10 +2,13 @@
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-26
+
 ### Fixed
 
 - Two uploads of one artifact ID at the same moment could both be recorded and
   leave the thread unreadable. Only one is recorded now and the others get 409.
+  This holds only when every server using the same database runs 0.3.6.
   A thread already damaged this way is not repaired by the upgrade. A sender
   whose reply was lost should know that 409 on the retry can mean the first
   upload succeeded (hivebus/WO-455)
