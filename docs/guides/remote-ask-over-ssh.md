@@ -95,8 +95,12 @@ ssh -N -R 127.0.0.1:7097:127.0.0.1:7097 user@worker-vm
 ```
 
 Now `http://127.0.0.1:7097` on the **remote** is the operator's bus. Both binds are
-loopback-only; nothing listens on a public interface. (When `bulwark ssh` dispatches the
-worker it opens this same `-R` forward as part of dispatch; here we open it by hand.)
+loopback, so nothing listens on a public interface — but loopback is not private.
+**Anyone with an account on the remote machine, and any program running there, can reach
+this port**, and the bus runs without login, so they can use it as fully as you can:
+read inboxes and send under any name. Use only a remote machine that nobody else uses.
+(When `bulwark ssh` dispatches the worker it opens this same `-R` forward as part of
+dispatch; here we open it by hand.)
 
 > Keep the `ssh -R` session open in its own terminal for the duration. If it drops, asks fail
 > with a transport error (see [Failure modes](#failure-modes)) — distinct from `no_answer`.
@@ -245,8 +249,9 @@ and pin it explicitly with `--answer-public-key-file`.
   its own on this path — it would duplicate what SSH already provides on a channel the dispatch
   already opens. Confidentiality and the wire are SSH's job; message authenticity is the
   ed25519 signature's job.
-- **Loopback-only, both ends.** serve binds `127.0.0.1`; the `-R` forward binds `127.0.0.1` on
-  the remote. Nothing listens on a public interface; the tunnel is the only path in.
+- **Loopback on both ends, which is not private.** serve binds `127.0.0.1`; the `-R` forward
+  binds `127.0.0.1` on the remote. Nothing listens on a public interface, but every program on
+  the remote machine can reach the forwarded port (see [the tunnel](#2-the-tunnel)).
 - **The binding level is named, never inflated.** Cross-machine, the asker cannot stat the
   remote `.git` inode, so it reports `repo_id_only` — the honest remote tier — not a same-host
   guarantee it cannot make.

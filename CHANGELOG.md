@@ -129,6 +129,8 @@
   acknowledges only what it printed. The server refuses a message body over 64
   KiB and a name or ID over 256 bytes; `ask` and `answer` of earlier versions
   pass (hivebus/WO-492)
+- The SSH guide says who can reach the forwarded port on the remote machine, and
+  to use only one that nobody else uses (hivebus/WO-495)
 
 ## [0.3.6] - 2026-12-26
 
