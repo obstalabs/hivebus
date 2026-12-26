@@ -123,17 +123,22 @@ func TestBoardroomUsesOnlyALocalProxy(t *testing.T) {
 			t.Fatal(err)
 		}
 		client := newBoardroomClient(func(*http.Request) (*url.URL, error) { return parsed, nil })
-		got, err := client.Transport.(*http.Transport).Proxy(request)
+		got, err := baseTransport(client).Proxy(request)
 		if err != nil || (got != nil) != used {
 			t.Errorf("proxy %s: got %v, %v; want used = %v", proxy, got, err, used)
 		}
 	}
 }
 
+// baseTransport is the transport a client sends through, below the refusal of redirects.
+func baseTransport(client *http.Client) *http.Transport {
+	return client.Transport.(interface{ Unwrap() http.RoundTripper }).Unwrap().(*http.Transport)
+}
+
 // WO-153: the client itself refuses another machine, whatever called it
 func TestBoardroomClientCannotLeaveThisMachine(t *testing.T) {
 	client := newBoardroomClient(func(*http.Request) (*url.URL, error) { return url.Parse("http://127.0.0.1:3128") })
-	transport := client.Transport.(*http.Transport)
+	transport := baseTransport(client)
 	request, err := http.NewRequest(http.MethodGet, "http://bus.example.com/x", nil)
 	if err != nil {
 		t.Fatal(err)

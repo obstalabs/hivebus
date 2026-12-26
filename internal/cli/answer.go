@@ -41,7 +41,7 @@ const (
 var (
 	answerNow                      = func() time.Time { return time.Now().UTC() }
 	answerRandomReader             = io.Reader(cryptoRand.Reader)
-	answerHTTPClient   askHTTPDoer = http.DefaultClient
+	answerHTTPClient   askHTTPDoer = plainClient
 )
 
 // WO-95: the settings of one answerer run
@@ -937,7 +937,7 @@ func (deps answerRuntimeDeps) httpClient() askHTTPDoer {
 		return deps.client
 	}
 
-	return http.DefaultClient
+	return plainClient // WO-482@v1
 }
 
 // WO-95: defaults to secure randomness
@@ -1080,7 +1080,7 @@ func (transport answerHTTPTransport) httpClient() askHTTPDoer {
 		return transport.client
 	}
 
-	return http.DefaultClient
+	return plainClient // WO-482@v1
 }
 
 // WO-95: a success code with a rejected status is still a failure

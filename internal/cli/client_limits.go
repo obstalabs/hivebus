@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/obstalabs/hivebus/internal/outbound"
 )
 
 // WO-445@v1: every call the client makes to a bus ends. One call, connecting, sending and reading its reply together,
@@ -16,6 +18,10 @@ var (
 	clientCallFloor          = 2 * time.Second
 	clientReplyLimit   int64 = 64 << 20
 )
+
+// WO-482@v1: the client of every command but say, inbox and listen, which have their own dialer; none follows a
+// redirect.
+var plainClient = outbound.Client(nil)
 
 // WO-445@v1: the context of one call; remaining is what is left of the command's --timeout, and a command without
 // one passes clientRequestLimit

@@ -81,7 +81,7 @@ func runWatch(
 	token string,
 	lastEventID string,
 ) error {
-	return runWatchWithClient(ctx, out, &http.Client{}, addr, threadID, token, lastEventID)
+	return runWatchWithClient(ctx, out, plainClient, addr, threadID, token, lastEventID)
 }
 
 // WO-113: watching takes its HTTP client as an argument, so tests can inject
@@ -99,7 +99,7 @@ func runWatchWithClient(
 		ctx = context.Background()
 	}
 	if client == nil {
-		client = &http.Client{} // WO-113: keep tests scoped without a mutable package-global client hook.
+		client = plainClient // WO-482@v1
 	}
 	if strings.TrimSpace(threadID) == "" {
 		return errors.New("thread id is required")

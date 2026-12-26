@@ -58,7 +58,7 @@ const (
 var (
 	askNow                      = func() time.Time { return time.Now().UTC() }
 	askRandomReader             = io.Reader(cryptoRand.Reader)
-	askHTTPClient   askHTTPDoer = http.DefaultClient
+	askHTTPClient   askHTTPDoer = plainClient
 	askSleep                    = time.Sleep
 
 	askDeferredFollowups = []string{"broadcast-query", "offband-query", "answer-caching"}
@@ -1643,7 +1643,7 @@ func (transport askLiveTransport) httpClient() askHTTPDoer {
 		return transport.client
 	}
 
-	return http.DefaultClient
+	return plainClient // WO-482@v1
 }
 
 // WO-94: defaults to the package clock

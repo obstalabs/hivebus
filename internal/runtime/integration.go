@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/obstalabs/hivebus/internal/outbound"
 	"github.com/obstalabs/hivebus/internal/work"
 )
 
@@ -82,12 +83,12 @@ func NewWorkledgerHTTPBridge(baseURL string, apiKey string) (*WorkledgerHTTPBrid
 		return nil, errors.New("workledger api key is required")
 	}
 
+	client := outbound.Client(nil) // WO-482@v1: the api key never follows a redirect
+	client.Timeout = 10 * time.Second
 	return &WorkledgerHTTPBridge{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		apiKey:  apiKey,
-		client: &http.Client{
-			Timeout: 10 * time.Second,
-		},
+		client:  client,
 	}, nil
 }
 

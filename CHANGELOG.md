@@ -105,6 +105,11 @@
   forward or login. A server in a container that listens on 0.0.0.0 and is
   published to the host's 127.0.0.1 sees the container network's address: turn
   login on there (hivebus/WO-477)
+- No client follows a redirect: `say`, `inbox`, `listen`, `ask`, `answer`,
+  `watch` and the workledger bridge give an error that
+  names where the server pointed, and send nothing there; a running `answer`
+  logs it and keeps trying. If your server is reached through a redirect,
+  from http to https for example, give the final address (hivebus/WO-482)
 
 ## [0.3.6] - 2026-12-26
 

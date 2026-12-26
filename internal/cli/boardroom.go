@@ -18,6 +18,7 @@ import (
 
 	"github.com/obstalabs/hivebus/internal/loopback"
 	"github.com/obstalabs/hivebus/internal/model"
+	"github.com/obstalabs/hivebus/internal/outbound"
 	"github.com/spf13/cobra"
 )
 
@@ -604,10 +605,7 @@ func newBoardroomClient(proxyFor func(*http.Request) (*url.URL, error)) *http.Cl
 	}
 	dialer := &net.Dialer{Timeout: boardroomDialLimit, KeepAlive: boardroomDialLimit, Control: refuseOtherMachines}
 	transport.DialContext = dialer.DialContext
-	return &http.Client{
-		Transport:     transport,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	return outbound.Client(transport) // WO-482@v1
 }
 
 // WO-153: the last stop, on the resolved address: no connection is opened to another machine.
