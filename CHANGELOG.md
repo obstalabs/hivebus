@@ -8,6 +8,9 @@
   processes on one machine. They accept only a bus address on this machine,
   follow no redirect and use a proxy only if the proxy runs
   here (hivebus/WO-153)
+- With `--ack`, a failed acknowledgement no longer hides the messages that were
+  read: they are printed with the error and the command exits
+  non-zero (hivebus/WO-440)
 
 ### Changed
 

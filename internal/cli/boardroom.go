@@ -102,6 +102,7 @@ type boardroomInboxOutput struct {
 	Session   boardroomAgentSession    `json:"session"`
 	Messages  []boardroomMessageRecord `json:"messages"`
 	Delivered []string                 `json:"delivered,omitempty"`
+	Error     string                   `json:"error,omitempty"` // WO-440: an acknowledgement that failed.
 }
 
 // WO-153: what listen prints for a message, timeout or bus failure
@@ -291,15 +292,23 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 		return err
 	}
 	response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
-	if err != nil {
+	if err != nil && len(response.Messages) == 0 {
 		return err
 	}
-	return writeJSON(out, boardroomInboxOutput{
+	// WO-440: what was read is printed even when an acknowledgement failed, and the command still fails.
+	output := boardroomInboxOutput{
 		Status:    "ok",
 		Session:   response.Session,
 		Messages:  response.Messages,
 		Delivered: delivered,
-	})
+	}
+	if err != nil {
+		output.Error = err.Error()
+	}
+	if writeErr := writeJSON(out, output); writeErr != nil {
+		return writeErr
+	}
+	return err
 }
 
 // WO-153: message, timeout and bus failure are reported distinctly
@@ -310,17 +319,25 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 	deadline := boardroomNow().Add(options.timeout)
 	for {
 		response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
-		if err != nil {
+		if err != nil && len(response.Messages) == 0 {
 			_ = writeJSON(out, boardroomListenOutput{Status: "bus_down", Error: err.Error()})
 			return err
 		}
 		if len(response.Messages) > 0 {
-			return writeJSON(out, boardroomListenOutput{
+			// WO-440: an acknowledgement that failed must not cost the messages already read.
+			output := boardroomListenOutput{
 				Status:    "message",
 				Session:   response.Session,
 				Messages:  response.Messages,
 				Delivered: delivered,
-			})
+			}
+			if err != nil {
+				output.Error = err.Error()
+			}
+			if writeErr := writeJSON(out, output); writeErr != nil {
+				return writeErr
+			}
+			return err
 		}
 		if !boardroomNow().Before(deadline) || options.timeout <= 0 || options.pollInterval <= 0 {
 			return writeJSON(out, boardroomListenOutput{Status: "timeout", Session: response.Session})
@@ -354,7 +371,7 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 			continue
 		}
 		if err := boardroomDeliver(ctx, options, messageID); err != nil {
-			return boardroomInboxResponse{}, delivered, err
+			return response, delivered, err // WO-440: the messages go back with the error.
 		}
 		delivered = append(delivered, messageID)
 	}

@@ -58,7 +58,8 @@ hivebus inbox --server http://127.0.0.1:7097 --insecure \
 
 `listen` reports `message`, `timeout`, or `bus_down` distinctly. `inbox --ack` and
 `listen --ack` mark returned messages delivered so repeated reads do not show the same
-item again.
+item again. If one acknowledgement fails, both still print what they read, set `error`
+and exit non-zero; a message that is not in `delivered` will be shown again.
 
 ## Authenticated Runtime
 
