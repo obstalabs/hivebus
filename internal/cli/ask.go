@@ -100,6 +100,7 @@ type askExchange struct {
 	RemoteCheck       string         `json:"remote_check,omitempty"`       // WO-123: remote-fingerprint check outcome (match | unavailable).
 	Query             model.Envelope `json:"query"`
 	Answer            model.Envelope `json:"answer"`
+	AnswerRedacted    bool           `json:"answer_redacted,omitempty"` // WO-489@v1: the printed answer is not the signed one: user parts are removed.
 	QueryPublicKey    string         `json:"query_public_key"`
 	AnswerPublicKey   string         `json:"answer_public_key"`
 	DeferredFollowups []string       `json:"deferred_followups"`
@@ -985,8 +986,10 @@ func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) 
 // same-machine asker gets a remote anchor without an explicit flag (WO-123). A repo with
 // no origin (or no local clone) returns an error, surfaced upstream as unavailable.
 // WO-123: reads the local origin URL to compare against
+// WO-489@v1: the setting as written, which is what `answer` reports. `git remote get-url` applies the asker's rewrite
+// rules, which refused honest answers and could put a password of the asker's into the error (also hivebus/WO-259).
 func addressedRepoOrigin(ctx context.Context, repoPath string) (string, error) {
-	origin, err := runGitCommand(ctx, repoPath, "remote", "get-url", "origin")
+	origin, err := runGitCommand(ctx, repoPath, "config", "--get", "remote.origin.url")
 	if err != nil {
 		return "", err
 	}
@@ -1505,9 +1508,62 @@ func askRandomToken(random io.Reader) (string, error) {
 
 // WO-84: output is machine readable
 func writeAskJSON(writer io.Writer, exchange askExchange) error {
+	// WO-489@v1: every exchange is printed here, so this is where an address loses its user part
+	payload, changed, err := shownPayload(exchange.Answer.Payload)
+	if err != nil {
+		return fmt.Errorf("print answer: %w", err)
+	}
+	exchange.Answer.Payload, exchange.AnswerRedacted = payload, changed
+
 	encoder := json.NewEncoder(writer)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(exchange)
+}
+
+// WO-489@v1: an answerer of an earlier version reports the remote as configured, user part included. The copy that is
+// printed has it removed; every other value stays as it was, and a payload with nothing to remove stays untouched.
+func shownPayload(payload json.RawMessage) (json.RawMessage, bool, error) {
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	if start, err := decoder.Token(); err != nil || start != json.Delim('{') {
+		return payload, false, nil
+	}
+	shown := bytes.NewBufferString("{")
+	changed := false
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			return nil, false, err
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return nil, false, err
+		}
+		name, _ := key.(string)
+		var remote string
+		if strings.EqualFold(name, "remote") && json.Unmarshal(value, &remote) == nil {
+			if cleaned := withoutUserPart(remote); cleaned != strings.TrimSpace(remote) {
+				if value, err = json.Marshal(cleaned); err != nil {
+					return nil, false, err
+				}
+				changed = true
+			}
+		}
+		encodedName, err := json.Marshal(name)
+		if err != nil {
+			return nil, false, err
+		}
+		if shown.Len() > 1 {
+			shown.WriteByte(',')
+		}
+		shown.Write(encodedName)
+		shown.WriteByte(':')
+		shown.Write(value)
+	}
+	if !changed {
+		return payload, false, nil
+	}
+	shown.WriteByte('}')
+	return shown.Bytes(), true, nil
 }
 
 // WO-84: trims the flag values

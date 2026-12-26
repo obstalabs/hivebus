@@ -37,6 +37,20 @@ func waitForURL(t *testing.T, url string) {
 
 // WO-478@v2: a real server, answerer and asker: the secret in the remote address reaches none of them
 func TestAnswerNeverSendsTheUserPartOfARemote(t *testing.T) {
+	askAndAnswer(t, "https://someone:"+remoteSecret+"@example.invalid/org/repo.git", "", "example.invalid/org/repo.git")
+}
+
+// WO-489@v1: with a rewrite rule that carries the secret, the honest answer is accepted, since both sides read the
+// setting as written, and the secret appears nowhere (also hivebus/WO-259)
+func TestAskAcceptsAnHonestAnswerUnderARewriteRule(t *testing.T) {
+	rule := "[url \"https://someone:" + remoteSecret + "@example.invalid/\"]\n\tinsteadOf = gh:\n"
+	askAndAnswer(t, "gh:org/repo.git", rule, `"gh:org/repo.git"`)
+}
+
+// askAndAnswer runs a server, an answerer and an asker for a repository with that origin and those user settings,
+// and checks that the answer is trusted, shows the remote as given and lets the secret out nowhere.
+func askAndAnswer(t *testing.T, origin, userSettings, shown string) {
+	t.Helper()
 	dir := t.TempDir()
 	repo := filepath.Join(dir, "repo")
 	if err := os.Mkdir(repo, 0o755); err != nil {
@@ -46,7 +60,11 @@ func TestAnswerNeverSendsTheUserPartOfARemote(t *testing.T) {
 	runGitTestCommand(t, repo, "config", "user.email", "test@example.com")
 	runGitTestCommand(t, repo, "config", "user.name", "Test User")
 	runGitTestCommand(t, repo, "commit", "-q", "--allow-empty", "-m", "initial")
-	runGitTestCommand(t, repo, "remote", "add", "origin", "https://someone:"+remoteSecret+"@example.invalid/org/repo.git")
+	runGitTestCommand(t, repo, "remote", "add", "origin", origin)
+	// the processes below take HOME from dir, so these are the user settings they read
+	if err := os.WriteFile(filepath.Join(dir, ".gitconfig"), []byte(userSettings), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	binary := filepath.Join(dir, "hivebus")
 	if out, err := exec.Command("go", "build", "-o", binary, "../../cmd/hivebus").CombinedOutput(); err != nil {
@@ -59,7 +77,7 @@ func TestAnswerNeverSendsTheUserPartOfARemote(t *testing.T) {
 	address := free.Addr().String()
 	_ = free.Close()
 	server := "http://" + address
-	env := []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1"}
+	env := []string{"HOME=" + dir, "PATH=" + os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1"}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -93,7 +111,7 @@ func TestAnswerNeverSendsTheUserPartOfARemote(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ask: %v\n%s", err, printed)
 	}
-	for _, want := range []string{`"response_status": "answered"`, `"remote_check": "match"`, "example.invalid/org/repo.git"} {
+	for _, want := range []string{`"response_status": "answered"`, `"remote_check": "match"`, shown} {
 		if !bytes.Contains(printed, []byte(want)) {
 			t.Fatalf("ask output lacks %s:\n%s", want, printed)
 		}
