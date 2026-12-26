@@ -89,6 +89,10 @@ hivebus listen --server http://127.0.0.1:7081 --insecure \
 `--ack` gives you each message once. On `timeout`, run the command again to keep
 waiting. Keep `--timeout` below the time limit of your shell tool.
 
+One read prints at most 24 KiB (a single larger message comes alone). When more waits,
+the output says `"more_waiting": true`: run the command again. Without `--ack` you would
+get the same messages again.
+
 A message looks like this:
 
 ```json

@@ -15,11 +15,21 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/obstalabs/hivebus/internal/loopback"
 	"github.com/obstalabs/hivebus/internal/model"
 	"github.com/obstalabs/hivebus/internal/outbound"
 	"github.com/spf13/cobra"
+)
+
+// WO-492@v1: one read prints at most boardroomMaxReadBytes, which an agent's shell tool shows whole; a message that
+// is larger alone is printed by itself. boardroomErrorRoom of it is kept for an error after the read, and an error's
+// text is cut to boardroomMaxErrorText bytes (six times that once escaped, at most).
+const (
+	boardroomMaxReadBytes = 24 << 10
+	boardroomErrorRoom    = 2 << 10
+	boardroomMaxErrorText = 300
 )
 
 // WO-153: size, lifetime and polling limits for the message commands
@@ -93,27 +103,30 @@ type boardroomSendResponse struct {
 
 // WO-153: the server's inbox reply
 type boardroomInboxResponse struct {
-	Status   string                   `json:"status"`
-	Session  boardroomAgentSession    `json:"session"`
-	Messages []boardroomMessageRecord `json:"messages"`
+	Status      string                   `json:"status"`
+	Session     boardroomAgentSession    `json:"session"`
+	Messages    []boardroomMessageRecord `json:"messages"`
+	MoreWaiting bool                     `json:"more_waiting"` // WO-492@v1
 }
 
 // WO-153: what inbox prints
 type boardroomInboxOutput struct {
-	Status    string                   `json:"status"`
-	Session   boardroomAgentSession    `json:"session"`
-	Messages  []boardroomMessageRecord `json:"messages"`
-	Delivered []string                 `json:"delivered,omitempty"`
-	Error     string                   `json:"error,omitempty"` // WO-440: an acknowledgement that failed.
+	Status      string                   `json:"status"`
+	Session     boardroomAgentSession    `json:"session"`
+	Messages    []boardroomMessageRecord `json:"messages"`
+	Delivered   []string                 `json:"delivered,omitempty"`
+	MoreWaiting bool                     `json:"more_waiting,omitempty"` // WO-492@v1
+	Error       string                   `json:"error,omitempty"`        // WO-440: an acknowledgement that failed.
 }
 
 // WO-153: what listen prints for a message, timeout or bus failure
 type boardroomListenOutput struct {
-	Status    string                   `json:"status"`
-	Session   boardroomAgentSession    `json:"session,omitempty"`
-	Messages  []boardroomMessageRecord `json:"messages,omitempty"`
-	Delivered []string                 `json:"delivered,omitempty"` // WO-172: mirror inbox --ack receipt reporting.
-	Error     string                   `json:"error,omitempty"`
+	Status      string                   `json:"status"`
+	Session     boardroomAgentSession    `json:"session,omitempty"`
+	Messages    []boardroomMessageRecord `json:"messages,omitempty"`
+	Delivered   []string                 `json:"delivered,omitempty"`    // WO-172: mirror inbox --ack receipt reporting.
+	MoreWaiting bool                     `json:"more_waiting,omitempty"` // WO-492@v1
+	Error       string                   `json:"error,omitempty"`
 }
 
 // WO-153: the session fields the commands read
@@ -308,13 +321,14 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 	}
 	// WO-440: what was read is printed even when an acknowledgement failed, and the command still fails.
 	output := boardroomInboxOutput{
-		Status:    "ok",
-		Session:   response.Session,
-		Messages:  response.Messages,
-		Delivered: delivered,
+		Status:      "ok",
+		Session:     response.Session,
+		Messages:    response.Messages,
+		Delivered:   delivered,
+		MoreWaiting: response.MoreWaiting,
 	}
 	if err != nil {
-		output.Error = err.Error()
+		output.Error = shortened(err.Error())
 	}
 	if writeErr := writeJSON(out, output); writeErr != nil {
 		return writeErr
@@ -332,19 +346,20 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 	for {
 		response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
 		if err != nil && len(response.Messages) == 0 {
-			_ = writeJSON(out, boardroomListenOutput{Status: "bus_down", Error: err.Error()})
+			_ = writeJSON(out, boardroomListenOutput{Status: "bus_down", Error: shortened(err.Error())})
 			return err
 		}
 		if len(response.Messages) > 0 {
 			// WO-440: an acknowledgement that failed must not cost the messages already read.
 			output := boardroomListenOutput{
-				Status:    "message",
-				Session:   response.Session,
-				Messages:  response.Messages,
-				Delivered: delivered,
+				Status:      "message",
+				Session:     response.Session,
+				Messages:    response.Messages,
+				Delivered:   delivered,
+				MoreWaiting: response.MoreWaiting,
 			}
 			if err != nil {
-				output.Error = err.Error()
+				output.Error = shortened(err.Error())
 			}
 			if writeErr := writeJSON(out, output); writeErr != nil {
 				return writeErr
@@ -373,6 +388,10 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 	if response.Status == "" {
 		response.Status = "ok"
 	}
+	// WO-492@v1: what is left out is not acknowledged, so a later read brings it
+	if err := keepWhatPrints(&response, options.ack); err != nil {
+		return boardroomInboxResponse{}, nil, err
+	}
 	if !options.ack || len(response.Messages) == 0 {
 		return response, nil, nil
 	}
@@ -388,6 +407,41 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 		delivered = append(delivered, messageID)
 	}
 	return response, delivered, nil
+}
+
+// WO-492@v1: keeps the oldest messages that print within one read's limit, at least one, and says that more waits
+func keepWhatPrints(response *boardroomInboxResponse, ack bool) error {
+	for count := 2; count <= len(response.Messages); count++ {
+		// listen's output is the longer of the two shapes; delivered ids are only printed with --ack
+		sample := boardroomListenOutput{Status: "message", Session: response.Session,
+			Messages: response.Messages[:count], MoreWaiting: true}
+		if ack {
+			for _, record := range sample.Messages {
+				sample.Delivered = append(sample.Delivered, record.Message.MessageID)
+			}
+		}
+		printed, err := encodeJSON(sample)
+		if err != nil {
+			return err
+		}
+		if len(printed) > boardroomMaxReadBytes-boardroomErrorRoom {
+			response.Messages, response.MoreWaiting = response.Messages[:count-1], true
+			return nil
+		}
+	}
+	return nil
+}
+
+// WO-492@v1: the start of an error's text, cut between characters
+func shortened(text string) string {
+	if len(text) <= boardroomMaxErrorText {
+		return text
+	}
+	end := boardroomMaxErrorText
+	for end > 0 && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	return text[:end] + " [cut]"
 }
 
 // WO-153: registers the participant's session
@@ -469,7 +523,8 @@ func boardroomRequest(
 		return err
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("boardroom %s %s failed: status %d: %s", method, path, response.StatusCode, strings.TrimSpace(string(responseBody)))
+		return fmt.Errorf("boardroom %s %s failed: status %d: %s", method, path, response.StatusCode,
+			shortened(strings.TrimSpace(string(responseBody)))) // WO-492@v1: a server's words are cut
 	}
 	if responsePayload != nil && strings.TrimSpace(string(responseBody)) != "" {
 		if err := json.Unmarshal(responseBody, responsePayload); err != nil {

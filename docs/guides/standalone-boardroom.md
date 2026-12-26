@@ -61,6 +61,11 @@ hivebus inbox --server http://127.0.0.1:7097 --insecure \
 item again. If one acknowledgement fails, both still print what they read, set `error`
 and exit non-zero; a message that is not in `delivered` will be shown again.
 
+One read prints at most 24 KiB; a single message larger than that is printed by itself.
+When more waits, the output says `"more_waiting": true`, and reading again with `--ack`
+brings the next ones. The server refuses a message body over 64 KiB, and a name or ID
+over 256 bytes.
+
 ## Who sent it
 
 `say` messages are not signed. A sender names itself, so every message that `inbox`

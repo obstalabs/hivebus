@@ -14,6 +14,9 @@ import (
 // WO-20: one inbox read returns a bounded batch
 const defaultInboxLimit = 32
 
+// WO-492@v1: that batch, for a caller that asks for one more to learn whether more is waiting
+const InboxBatch = defaultInboxLimit
+
 // WO-20: callers tell a missing session or message apart from a finished one
 var (
 	ErrAgentSessionNotFound   = errors.New("agent session not found")
@@ -218,6 +221,16 @@ func (s *Store) RegisterAgentSession(
 	if s == nil || s.db == nil {
 		return AgentSession{}, errors.New("store is not initialized")
 	}
+	// WO-492@v1: these are stored and printed with messages; the key too, whose line breaks decoding skips
+	if err := withinLimit(MaxIDBytes,
+		sizedField{"agent_id", payload.AgentID}, sizedField{"installation_id", payload.InstallationID},
+		sizedField{"session_id", payload.SessionID}, sizedField{"participant_id", payload.ParticipantID},
+		sizedField{"host_alias", payload.HostAlias},
+		sizedField{"replaces_session_id", payload.ReplacesSessionID},
+		sizedField{"answer_public_key", payload.AnswerPublicKey},
+	); err != nil {
+		return AgentSession{}, err
+	}
 	if err := payload.Validate(eventType); err != nil {
 		return AgentSession{}, err
 	}
@@ -371,6 +384,18 @@ func (s *Store) QueueAgentMessage(
 	}
 	if strings.TrimSpace(input.Body) == "" {
 		return AgentMessageRecord{}, errors.New("body is required")
+	}
+	// WO-492@v1: what one message may hold, checked where it is stored
+	if err := withinLimit(MaxIDBytes,
+		sizedField{"sender_session_id", input.SenderSessionID},
+		sizedField{"sender_participant_id", input.SenderParticipantID},
+		sizedField{"target_participant_id", input.TargetParticipantID},
+		sizedField{"channel_id", input.ChannelID},
+	); err != nil {
+		return AgentMessageRecord{}, err
+	}
+	if err := withinLimit(MaxMessageBodyBytes, sizedField{"body", input.Body}); err != nil {
+		return AgentMessageRecord{}, err
 	}
 	if ctx == nil {
 		ctx = context.Background()

@@ -121,6 +121,11 @@
 - Every message `inbox` and `listen` print says `"sender_verified": false`: a
   sender's name is what it calls itself, with login on too. The guides say so, and
   that a message is never permission (hivebus/WO-491)
+- One read of the inbox prints at most 24 KiB (a single larger message comes
+  alone), says `"more_waiting": true` when more waits, and with `--ack`
+  acknowledges only what it printed. The server refuses a message body over 64
+  KiB and a name or ID over 256 bytes; `ask` and `answer` of earlier versions
+  pass (hivebus/WO-492)
 
 ## [0.3.6] - 2026-12-26
 

@@ -45,9 +45,10 @@ type upsertChannelResponse struct {
 
 // WO-20: a session's pending messages
 type inboxResponse struct {
-	Status   string                     `json:"status"`
-	Session  store.AgentSession         `json:"session"`
-	Messages []store.AgentMessageRecord `json:"messages"`
+	Status      string                     `json:"status"`
+	Session     store.AgentSession         `json:"session"`
+	Messages    []store.AgentMessageRecord `json:"messages"`
+	MoreWaiting bool                       `json:"more_waiting,omitempty"` // WO-492@v1: beyond this batch
 }
 
 // WO-20: names the session acknowledging the message
@@ -77,6 +78,8 @@ func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Reque
 		currentTime(),
 	)
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-492@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -104,6 +107,8 @@ func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Requ
 		currentTime(),
 	)
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-492@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -139,6 +144,8 @@ func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) 
 		TTL:                 ttl,
 	}, currentTime())
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-492@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case errors.Is(err, store.ErrChannelNotFound):
 		writeError(w, http.StatusNotFound, err)
 	case err != nil && isInputError(err):
@@ -203,8 +210,12 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 // WO-20: shows waiting messages without consuming them
 func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 	sessionID := strings.TrimSpace(r.PathValue("sessionID"))
-	limit := 0
-	session, messages, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), limit)
+	// WO-492@v1: one more than a batch tells whether more is waiting
+	session, messages, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), store.InboxBatch+1)
+	more := len(messages) > store.InboxBatch
+	if more {
+		messages = messages[:store.InboxBatch]
+	}
 	switch {
 	case errors.Is(err, store.ErrAgentSessionNotFound):
 		writeError(w, http.StatusNotFound, err)
@@ -214,9 +225,10 @@ func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 	default:
 		writeJSON(w, http.StatusOK, inboxResponse{
-			Status:   "ok",
-			Session:  session,
-			Messages: messages,
+			Status:      "ok",
+			Session:     session,
+			Messages:    messages,
+			MoreWaiting: more,
 		})
 	}
 }
