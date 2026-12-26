@@ -26,7 +26,7 @@ Start a local runtime. This example disables auth because the listener is loopba
 and intended for single-user local development:
 
 ```bash
-hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db /tmp/hivebus-boardroom.db
+hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/boardroom.db
 ```
 
 Register a participant and wait for messages:
@@ -41,7 +41,7 @@ hivebus listen --server http://127.0.0.1:7097 --insecure \
 Send a message from another process:
 
 ```bash
-echo "please read /tmp/handshake.md and ack" | hivebus say \
+echo "please read $HOME/handshake.md and ack" | hivebus say \
   --server http://127.0.0.1:7097 --insecure \
   --from architect/hivebus \
   --session-id architect-1 \

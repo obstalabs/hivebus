@@ -46,6 +46,13 @@ func newServeCommand() *cobra.Command {
 				}
 			}
 
+			// WO-487@v1: before anything is opened
+			for _, note := range keepPrivate(dbPath, artifactsDir) {
+				if _, err := fmt.Fprintln(cmd.ErrOrStderr(), note); err != nil {
+					return err
+				}
+			}
+
 			return runServe(
 				cmd.Context(),
 				cmd.OutOrStdout(),

@@ -114,6 +114,10 @@
   line with control and invisible characters escaped, `answer` writes one log
   line per message and quotes values that hold spaces or marks, and printed JSON
   escapes those characters too. Decoded values are unchanged (hivebus/WO-485)
+- What `serve` creates, database, its side files and artifacts, is for your user
+  alone. Files of yours that others could read are made private at start; ones
+  others may write are left, with a warning. The guides keep the database in your
+  home folder, not in `/tmp` (hivebus/WO-487)
 
 ## [0.3.6] - 2026-12-26
 

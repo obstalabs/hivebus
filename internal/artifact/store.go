@@ -55,7 +55,8 @@ func Open(root string) (*Store, error) {
 	if strings.TrimSpace(root) == "" {
 		return nil, errors.New("artifact root is required")
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	// WO-487@v1: what is kept here is the user's alone
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, fmt.Errorf("create artifact root: %w", err)
 	}
 
@@ -82,7 +83,7 @@ func (s *Store) Put(ctx context.Context, input PutInput) (Manifest, error) {
 		manifest.ContentType = model.DefaultContentType(input.Body)
 	}
 
-	if err := os.MkdirAll(s.root, 0o755); err != nil {
+	if err := os.MkdirAll(s.root, 0o700); err != nil { // WO-487@v1
 		return Manifest{}, fmt.Errorf("create artifact root: %w", err)
 	}
 	// WO-488@v1: nothing is written through a link below the root
@@ -90,7 +91,7 @@ func (s *Store) Put(ctx context.Context, input PutInput) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("create digest dir: %w", err)
 	}
 
-	if err := writeIfMissing(ctx, s.dataPath(sha), input.Body, 0o644); err != nil {
+	if err := writeIfMissing(ctx, s.dataPath(sha), input.Body, 0o600); err != nil { // WO-487@v1
 		return Manifest{}, err
 	}
 
@@ -98,7 +99,7 @@ func (s *Store) Put(ctx context.Context, input PutInput) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, fmt.Errorf("marshal manifest: %w", err)
 	}
-	if err := writeIfMissing(ctx, s.manifestPath(sha), manifestBytes, 0o644); err != nil {
+	if err := writeIfMissing(ctx, s.manifestPath(sha), manifestBytes, 0o600); err != nil { // WO-487@v1
 		return Manifest{}, err
 	}
 
@@ -164,7 +165,7 @@ func (s *Store) Get(ctx context.Context, digest string) (Manifest, []byte, error
 func (s *Store) folders(digest string, create bool) error {
 	for _, folder := range []string{filepath.Dir(s.digestDir(digest)), s.digestDir(digest)} {
 		if create {
-			if err := os.Mkdir(folder, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+			if err := os.Mkdir(folder, 0o700); err != nil && !errors.Is(err, os.ErrExist) { // WO-487@v1
 				return err
 			}
 		}

@@ -143,14 +143,14 @@ another participant say into that inbox:
 
 ```bash
 # terminal 1 -- local bus
-hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db /tmp/hivebus-boardroom.db
+hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/boardroom.db
 
 # terminal 2 -- Codex or any other process registers and listens
 hivebus listen --server http://127.0.0.1:7097 --insecure \
   --session-id codex-1 --participant codex/hivebus --ack
 
 # terminal 3 -- another participant sends a plain boardroom message
-echo "please read /tmp/handshake.md and ack" | hivebus say \
+echo "please read $HOME/handshake.md and ack" | hivebus say \
   --server http://127.0.0.1:7097 --insecure \
   --from architect/hivebus --session-id architect-1 --to codex/hivebus
 ```
@@ -190,14 +190,14 @@ hivebus version --json
 Run the v0 HTTP runtime with a SQLite append-only event log:
 
 ```bash
-./bin/hivebus serve --listen 127.0.0.1:7081 --db /tmp/hivebus.db
+./bin/hivebus serve --listen 127.0.0.1:7081 --db ~/.hivebus/bus.db
 ```
 
 Run the runtime with self-validating Ed25519 API keys:
 
 ```bash
 HIVEBUS_API_VERIFY_KEY=<base64-ed25519-public-key> \
-  ./bin/hivebus serve --listen 127.0.0.1:7081 --db /tmp/hivebus.db
+  ./bin/hivebus serve --listen 127.0.0.1:7081 --db ~/.hivebus/bus.db
 ```
 
 Release builds can embed the same public verify key at build time:
