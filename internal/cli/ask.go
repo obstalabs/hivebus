@@ -1538,9 +1538,7 @@ func writeAskJSON(writer io.Writer, exchange askExchange) error {
 	}
 	exchange.Answer.Payload, exchange.AnswerRedacted = payload, changed
 
-	encoder := json.NewEncoder(writer)
-	encoder.SetIndent("", "  ")
-	return encoder.Encode(exchange)
+	return writeJSON(writer, exchange) // WO-485@v1
 }
 
 // WO-489@v1: an answerer of an earlier version reports the remote as configured, user part included. The copy that is

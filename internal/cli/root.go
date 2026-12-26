@@ -38,6 +38,7 @@ work-order derivation as typed JSON threads instead of ad hoc text blobs.`,
 	cmd.AddCommand(newListenCommand()) // WO-153: bounded boardroom inbox polling.
 	cmd.AddCommand(newGuideCommand())  // WO-476: how an agent uses the three commands above.
 
+	showErrors(cmd) // WO-485@v1: last, so no command is missed
 	return cmd
 }
 

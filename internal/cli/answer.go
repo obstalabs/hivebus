@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/obstalabs/hivebus/internal/model"
+	"github.com/obstalabs/hivebus/internal/safetext"
 	"github.com/spf13/cobra"
 )
 
@@ -570,7 +571,7 @@ func (runner *answerRunner) buildAnswer(
 		if err != nil {
 			refused = true
 			// WO-481@v1: whoever runs `answer` sees why; the asker gets the fixed reason only.
-			runner.logf("answerer cannot describe the repository query_id=%q: %v", query.MessageID, err)
+			runner.logf("answerer cannot describe the repository query_id=%s: %v", query.MessageID, err)
 			payload, err = marshalBoundedAnswerPayload(unsupportedAnswerPayload{
 				UnsupportedQueryClass: answerRepoStatusUnavailable,
 				QuestionType:          queryPayload.QuestionType,
@@ -701,7 +702,13 @@ func (runner *answerRunner) logf(format string, args ...any) {
 	if runner.logs == nil {
 		return
 	}
-	_, _ = fmt.Fprintf(runner.logs, format+"\n", args...)
+	// WO-485@v1: one call is one line, and every text value is quoted unless it is plain
+	for i, arg := range args {
+		if value, ok := arg.(string); ok {
+			args[i] = logValue(value)
+		}
+	}
+	_, _ = fmt.Fprintln(runner.logs, safetext.Line(fmt.Sprintf(format, args...)))
 }
 
 // WO-95: packs observed facts into the answer

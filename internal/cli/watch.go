@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/obstalabs/hivebus/internal/model"
+	"github.com/obstalabs/hivebus/internal/safetext"
 	"github.com/obstalabs/hivebus/internal/store"
 	"github.com/spf13/cobra"
 )
@@ -220,7 +221,7 @@ func consumeSSE(out io.Writer, body io.Reader, watchedThreadID string) error {
 		if err != nil {
 			return err
 		}
-		if _, err := out.Write(encoded); err != nil {
+		if _, err := out.Write(safetext.JSON(encoded)); err != nil { // WO-485@v1
 			return err
 		}
 		if _, err := io.WriteString(out, "\n"); err != nil {

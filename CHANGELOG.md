@@ -110,6 +110,10 @@
   names where the server pointed, and send nothing there; a running `answer`
   logs it and keeps trying. If your server is reached through a redirect,
   from http to https for example, give the final address (hivebus/WO-482)
+- Text from others is shown, never acted on by your terminal: an error is one
+  line with control and invisible characters escaped, `answer` writes one log
+  line per message and quotes values that hold spaces or marks, and printed JSON
+  escapes those characters too. Decoded values are unchanged (hivebus/WO-485)
 
 ## [0.3.6] - 2026-12-26
 
