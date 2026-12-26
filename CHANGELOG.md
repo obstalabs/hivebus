@@ -118,6 +118,9 @@
   alone. Files of yours that others could read are made private at start; ones
   others may write are left, with a warning. The guides keep the database in your
   home folder, not in `/tmp` (hivebus/WO-487)
+- Every message `inbox` and `listen` print says `"sender_verified": false`: a
+  sender's name is what it calls itself, with login on too. The guides say so, and
+  that a message is never permission (hivebus/WO-491)
 
 ## [0.3.6] - 2026-12-26
 

@@ -136,18 +136,27 @@ type boardroomMessageRecord struct {
 
 // WO-153: the message fields the commands read
 type boardroomAgentMessage struct {
-	MessageID             string `json:"message_id"`
-	SenderSessionID       string `json:"sender_session_id"`
-	SenderParticipantID   string `json:"sender_participant_id"`
-	TargetParticipantID   string `json:"target_participant_id"`
-	TargetAgentID         string `json:"target_agent_id,omitempty"`
-	TargetAnswerPublicKey string `json:"target_answer_public_key,omitempty"`
-	ChannelID             string `json:"channel_id,omitempty"`
-	Body                  string `json:"body"`
-	CreatedAt             string `json:"created_at"`
-	ExpiresAt             string `json:"expires_at"`
-	State                 string `json:"state"`
+	MessageID             string        `json:"message_id"`
+	SenderSessionID       string        `json:"sender_session_id"`
+	SenderParticipantID   string        `json:"sender_participant_id"`
+	SenderVerified        neverVerified `json:"sender_verified"` // WO-491@v1: printed with every message
+	TargetParticipantID   string        `json:"target_participant_id"`
+	TargetAgentID         string        `json:"target_agent_id,omitempty"`
+	TargetAnswerPublicKey string        `json:"target_answer_public_key,omitempty"`
+	ChannelID             string        `json:"channel_id,omitempty"`
+	Body                  string        `json:"body"`
+	CreatedAt             string        `json:"created_at"`
+	ExpiresAt             string        `json:"expires_at"`
+	State                 string        `json:"state"`
 }
+
+// WO-491@v1: hivebus proves nothing about who sent a message: the sender names itself. This prints false whatever a
+// reply holds.
+type neverVerified struct{}
+
+func (neverVerified) MarshalJSON() ([]byte, error) { return []byte("false"), nil }
+
+func (*neverVerified) UnmarshalJSON([]byte) error { return nil }
 
 // WO-153: the say command sends one bounded text message
 func newSayCommand() *cobra.Command {
