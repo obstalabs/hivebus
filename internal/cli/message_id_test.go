@@ -23,6 +23,7 @@ import (
 
 var longNeuroRouterID = "hbm-" + strings.Repeat("s", 65) + "-" + strings.Repeat("t", 65) + "-20261227T010203.000000001"
 
+// WO-483@v1: a real bus over a temporary database
 func realBus(t *testing.T) *httptest.Server {
 	t.Helper()
 	st, err := store.Open(t.TempDir() + "/bus.db")
@@ -39,6 +40,7 @@ func realBus(t *testing.T) *httptest.Server {
 	return server
 }
 
+// WO-483@v1: sends one message with the given ID
 func sendWithID(t *testing.T, server *httptest.Server, id string) {
 	t.Helper()
 	raw, err := json.Marshal(map[string]any{
@@ -61,6 +63,7 @@ func sendWithID(t *testing.T, server *httptest.Server, id string) {
 	}
 }
 
+// WO-483@v1: the delivery state the bus keeps for a message
 func deliveryState(t *testing.T, server *httptest.Server, id string) string {
 	t.Helper()
 	response, err := http.Get(server.URL + "/v0/agents/messages/" + id)
@@ -79,6 +82,7 @@ func deliveryState(t *testing.T, server *httptest.Server, id string) string {
 	return record.Message.State
 }
 
+// WO-483@v1: listen acknowledges the longest neuro router ID
 func TestListenAcknowledgesTheLongestNeuroRouterID(t *testing.T) {
 	server := realBus(t)
 	sendWithID(t, server, longNeuroRouterID)
@@ -105,6 +109,7 @@ func TestListenAcknowledgesTheLongestNeuroRouterID(t *testing.T) {
 	}
 }
 
+// WO-483@v1: answer reads and acknowledges the longest neuro router ID
 func TestAnswerReadsAndAcknowledgesTheLongestNeuroRouterID(t *testing.T) {
 	server := realBus(t)
 	runner := &answerRunner{
@@ -134,6 +139,7 @@ type deliveryFails struct {
 	delivered []string
 }
 
+// WO-483@v1: two messages, the first of which cannot be acknowledged
 func (d *deliveryFails) FetchInbox(context.Context, string) ([]answerAgentMessageRecord, error) {
 	return []answerAgentMessageRecord{
 		{Message: answerAgentMessage{MessageID: "first", Body: "not a query"}},
@@ -141,10 +147,12 @@ func (d *deliveryFails) FetchInbox(context.Context, string) ([]answerAgentMessag
 	}, nil
 }
 
+// WO-481@v1: heartbeats succeed
 func (d *deliveryFails) HeartbeatSession(context.Context, model.AgentSessionPayload) error {
 	return nil
 }
 
+// WO-483@v1: acknowledging the first message fails
 func (d *deliveryFails) DeliverMessage(_ context.Context, messageID string, _ string) error {
 	if messageID == "first" {
 		return errors.New("cannot acknowledge")
@@ -153,6 +161,7 @@ func (d *deliveryFails) DeliverMessage(_ context.Context, messageID string, _ st
 	return nil
 }
 
+// WO-483@v1: answer goes on when one delivery fails
 func TestAnswerGoesOnWhenOneDeliveryFails(t *testing.T) {
 	transport := &deliveryFails{}
 	runner := &answerRunner{transport: transport, logs: io.Discard, answered: map[string]struct{}{}}

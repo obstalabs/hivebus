@@ -15,6 +15,7 @@ const (
 )
 
 // ErrTooLarge marks a body, name or ID over its limit.
+// WO-492@v1: the server answers 413 for this
 var ErrTooLarge = errors.New("too large")
 
 type sizedField struct{ name, value string }

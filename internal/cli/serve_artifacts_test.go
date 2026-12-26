@@ -26,19 +26,21 @@ type lockedBuffer struct {
 	text strings.Builder
 }
 
+// WO-488@v1: the server writes here while the test reads
 func (b *lockedBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.text.Write(p)
 }
 
+// WO-488@v1: what was written so far
 func (b *lockedBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.text.String()
 }
 
-// serveHere runs `serve` in this test on a free port; get asks it for an artifact.
+// WO-488@v1: serveHere runs `serve` in this test on a free port; get asks it for an artifact.
 func serveHere(t *testing.T, loginOn bool, args ...string) (get func(digest string) (int, string), notes *lockedBuffer) {
 	t.Helper()
 	for _, name := range []string{
@@ -100,6 +102,7 @@ func serveHere(t *testing.T, loginOn bool, args ...string) (get func(digest stri
 	}, notes
 }
 
+// WO-488@v1: puts one artifact into a store in that folder
 func putArtifact(t *testing.T, folder, body string) string {
 	t.Helper()
 	store, err := artifact.Open(folder)
@@ -113,7 +116,7 @@ func putArtifact(t *testing.T, folder, body string) string {
 	return manifest.SHA256
 }
 
-// plant puts a folder into the current directory whose artifact links to a file elsewhere.
+// WO-488@v1: plant puts a folder into the current directory whose artifact links to a file elsewhere.
 func plant(t *testing.T) (digest string, secretText string) {
 	t.Helper()
 	outside := filepath.Join(t.TempDir(), "private.txt")
@@ -135,6 +138,7 @@ func plant(t *testing.T) (digest string, secretText string) {
 	return digest, secretText
 }
 
+// WO-488@v1: serve hands out no file a link points to
 func TestServeHandsOutNoFileALinkPointsTo(t *testing.T) {
 	for _, loginOn := range []bool{false, true} {
 		t.Chdir(t.TempDir())
@@ -154,6 +158,7 @@ func TestServeHandsOutNoFileALinkPointsTo(t *testing.T) {
 	}
 }
 
+// WO-488@v1: serve keeps artifacts beside its database
 func TestServeKeepsArtifactsBesideItsDatabase(t *testing.T) {
 	t.Chdir(t.TempDir())
 	here, err := os.Getwd()
@@ -181,7 +186,7 @@ func TestServeKeepsArtifactsBesideItsDatabase(t *testing.T) {
 	}
 }
 
-// The usual defaults and an explicit --artifacts-dir say nothing about an old folder.
+// WO-488@v1: The usual defaults and an explicit --artifacts-dir say nothing about an old folder.
 func TestServeSaysNothingWhereNothingMoved(t *testing.T) {
 	for name, args := range map[string][]string{
 		"defaults":           nil,

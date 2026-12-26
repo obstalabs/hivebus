@@ -167,8 +167,10 @@ type boardroomAgentMessage struct {
 // reply holds.
 type neverVerified struct{}
 
+// WO-491@v1: every printed message says its sender was not verified
 func (neverVerified) MarshalJSON() ([]byte, error) { return []byte("false"), nil }
 
+// WO-491@v1: nothing a server sends can claim a sender was verified
 func (*neverVerified) UnmarshalJSON([]byte) error { return nil }
 
 // WO-153: the say command sends one bounded text message

@@ -16,6 +16,7 @@ import (
 // WO-483@v1: a stored ID that a reader could not send back is never accepted, and one that is already there does not
 // stand in the way of anything else.
 
+// WO-483@v1: a store over a temporary database
 func openMessageIDStore(t *testing.T) *Store {
 	t.Helper()
 	st, err := Open(t.TempDir() + "/bus.db")
@@ -26,6 +27,7 @@ func openMessageIDStore(t *testing.T) *Store {
 	return st
 }
 
+// WO-483@v1: queues one message with this ID
 func queueWithID(st *Store, id string, now time.Time) error {
 	_, err := st.QueueAgentMessage(context.Background(), AgentMessageInput{
 		MessageID:           id,
@@ -38,6 +40,7 @@ func queueWithID(st *Store, id string, now time.Time) error {
 	return err
 }
 
+// WO-483@v1: registers the session that reads
 func registerReader(t *testing.T, st *Store, now time.Time) {
 	t.Helper()
 	_, err := st.RegisterAgentSession(context.Background(), model.AgentSessionPayload{
@@ -54,6 +57,7 @@ func registerReader(t *testing.T, st *Store, now time.Time) {
 	}
 }
 
+// WO-483@v1: queue agent message refuses an ID no client can acknowledge
 func TestQueueAgentMessageRefusesAnIDNoClientCanAcknowledge(t *testing.T) {
 	st := openMessageIDStore(t)
 	now := time.Now().UTC()
@@ -71,7 +75,7 @@ func TestQueueAgentMessageRefusesAnIDNoClientCanAcknowledge(t *testing.T) {
 	}
 }
 
-// A database written by an earlier version can hold such IDs already.
+// WO-483@v1: A database written by an earlier version can hold such IDs already.
 func TestPeekAgentInboxLeavesOutAnIDNoClientCanAcknowledge(t *testing.T) {
 	st := openMessageIDStore(t)
 	now := time.Now().UTC()
@@ -113,6 +117,7 @@ func TestPeekAgentInboxLeavesOutAnIDNoClientCanAcknowledge(t *testing.T) {
 	}
 }
 
+// WO-483@v1: a message as an earlier version may have stored it, past today's checks
 func insertStoredMessage(t *testing.T, st *Store, id string, at time.Time) {
 	t.Helper()
 	if _, err := st.db.Exec(`

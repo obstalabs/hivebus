@@ -130,7 +130,7 @@ func TestBoardroomUsesOnlyALocalProxy(t *testing.T) {
 	}
 }
 
-// baseTransport is the transport a client sends through, below the refusal of redirects.
+// WO-482@v1: baseTransport is the transport a client sends through, below the refusal of redirects.
 func baseTransport(client *http.Client) *http.Transport {
 	return client.Transport.(interface{ Unwrap() http.RoundTripper }).Unwrap().(*http.Transport)
 }

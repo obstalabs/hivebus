@@ -17,14 +17,14 @@ import (
 // WO-487@v1: what `serve` creates is for its user alone. A database an earlier version left readable is made private,
 // one others may write is only reported, and a shared folder keeps its mode.
 
-// usualUmask sets the usual umask for one test, so that modes come from what serve asks for.
+// WO-487@v1: usualUmask sets the usual umask for one test, so that modes come from what serve asks for.
 func usualUmask(t *testing.T) {
 	t.Helper()
 	was := syscall.Umask(0o022)
 	t.Cleanup(func() { syscall.Umask(was) })
 }
 
-// openToOthers lists the entries below root that give group or others any access.
+// WO-487@v1: openToOthers lists the entries below root that give group or others any access.
 func openToOthers(t *testing.T, root string) []string {
 	t.Helper()
 	var open []string
@@ -47,7 +47,7 @@ func openToOthers(t *testing.T, root string) []string {
 	return open
 }
 
-// modeOf is the permission bits of one path.
+// WO-487@v1: modeOf is the permission bits of one path.
 func modeOf(t *testing.T, path string) fs.FileMode {
 	t.Helper()
 	info, err := os.Stat(path)
@@ -57,6 +57,7 @@ func modeOf(t *testing.T, path string) fs.FileMode {
 	return info.Mode().Perm()
 }
 
+// WO-487@v1: serve creates only private files
 func TestServeCreatesOnlyPrivateFiles(t *testing.T) {
 	usualUmask(t)
 	shared := t.TempDir()
@@ -85,6 +86,7 @@ func TestServeCreatesOnlyPrivateFiles(t *testing.T) {
 	}
 }
 
+// WO-487@v1: serve tightens what an earlier version left open
 func TestServeTightensWhatAnEarlierVersionLeftOpen(t *testing.T) {
 	usualUmask(t)
 	for name, test := range map[string]struct {

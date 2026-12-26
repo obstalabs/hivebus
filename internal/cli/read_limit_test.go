@@ -19,7 +19,7 @@ import (
 // readLimit is the stated number of bytes.
 const readLimit = 24 << 10
 
-// reader joins the bus as agent/reader with a writer beside it, and returns how to read and send there.
+// WO-492@v1: reader joins the bus as agent/reader with a writer beside it, and returns how to read and send there.
 func reader(t *testing.T) (url string, read func(args ...string) (string, readOutput), send func(body string)) {
 	t.Helper()
 	url, login := talkingBus(t, false)
@@ -59,6 +59,7 @@ func reader(t *testing.T) (url string, read func(args ...string) (string, readOu
 	return url, read, send
 }
 
+// WO-492@v1: what a read prints, as far as these tests look
 type readOutput struct {
 	Messages []struct {
 		Message struct {
@@ -69,6 +70,7 @@ type readOutput struct {
 	MoreWaiting bool     `json:"more_waiting"`
 }
 
+// WO-492@v1: the IDs a read printed, in order
 func (o readOutput) ids() []string {
 	var ids []string
 	for _, record := range o.Messages {
@@ -77,6 +79,7 @@ func (o readOutput) ids() []string {
 	return ids
 }
 
+// WO-492@v1: one read prints at most the stated bytes
 func TestOneReadPrintsAtMostTheStatedBytes(t *testing.T) {
 	for name, test := range map[string]struct {
 		command []string
@@ -123,6 +126,7 @@ func TestOneReadPrintsAtMostTheStatedBytes(t *testing.T) {
 	}
 }
 
+// WO-492@v1: a message larger than the read limit comes alone
 func TestAMessageLargerThanTheReadLimitComesAlone(t *testing.T) {
 	_, read, send := reader(t)
 	send(strings.Repeat("a", 40<<10))
@@ -137,7 +141,7 @@ func TestAMessageLargerThanTheReadLimitComesAlone(t *testing.T) {
 	}
 }
 
-// What a server puts into an error must not push a read over its limit.
+// WO-492@v1: What a server puts into an error must not push a read over its limit.
 func TestAServersErrorTextStaysWithinTheReadLimit(t *testing.T) {
 	long := strings.Repeat("\x01", 1<<20)
 	failing := func(path string) *httptest.Server {

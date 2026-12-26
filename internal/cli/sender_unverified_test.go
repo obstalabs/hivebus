@@ -21,7 +21,7 @@ import (
 // WO-491@v1: every message `inbox` and `listen` print says that its sender is not verified, with login on and off,
 // and nothing the server or a sender says changes that.
 
-// talkingBus serves a real runtime; login is the tokens the commands then need, or --insecure.
+// WO-491@v1: talkingBus serves a real runtime; login is the tokens the commands then need, or --insecure.
 func talkingBus(t *testing.T, loginOn bool) (url string, login []string) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "bus.db"))
@@ -52,7 +52,7 @@ func talkingBus(t *testing.T, loginOn bool) (url string, login []string) {
 	return server.URL, login
 }
 
-// run runs one command and returns what it printed.
+// WO-491@v1: run runs one command and returns what it printed.
 func run(t *testing.T, args ...string) string {
 	t.Helper()
 	root := NewRootCommand()
@@ -66,7 +66,7 @@ func run(t *testing.T, args ...string) string {
 	return out.String()
 }
 
-// verdicts is what each printed message says about its sender.
+// WO-491@v1: verdicts is what each printed message says about its sender.
 func verdicts(t *testing.T, printed string) []string {
 	t.Helper()
 	var output struct {
@@ -84,6 +84,7 @@ func verdicts(t *testing.T, printed string) []string {
 	return said
 }
 
+// WO-491@v1: every message read says the sender is unverified
 func TestEveryMessageReadSaysTheSenderIsUnverified(t *testing.T) {
 	for name, loginOn := range map[string]bool{"login off": false, "login on": true} {
 		t.Run(name, func(t *testing.T) {
@@ -111,6 +112,7 @@ func TestEveryMessageReadSaysTheSenderIsUnverified(t *testing.T) {
 	}
 }
 
+// WO-491@v1: a server cannot call a sender verified
 func TestAServerCannotCallASenderVerified(t *testing.T) {
 	claiming := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/inbox") {

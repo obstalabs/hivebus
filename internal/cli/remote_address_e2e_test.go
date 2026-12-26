@@ -47,7 +47,7 @@ func TestAskAcceptsAnHonestAnswerUnderARewriteRule(t *testing.T) {
 	askAndAnswer(t, "gh:org/repo.git", rule, `"gh:org/repo.git"`)
 }
 
-// askAndAnswer runs a server, an answerer and an asker for a repository with that origin and those user settings,
+// WO-489@v1: askAndAnswer runs a server, an answerer and an asker for a repository with that origin and those user settings,
 // and checks that the answer is trusted, shows the remote as given and lets the secret out nowhere.
 func askAndAnswer(t *testing.T, origin, userSettings, shown string) {
 	t.Helper()

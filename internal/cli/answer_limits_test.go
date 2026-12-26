@@ -26,38 +26,45 @@ type loopServer struct {
 	answers         []answerSendAgentMessageRequest
 }
 
+// WO-481@v1: records a call made after the lease ran out
 func (s *loopServer) seen(call string) {
 	if s.now.After(s.leaseUntil) {
 		s.lapses = append(s.lapses, fmt.Sprintf("%s %v after the lease ran out", call, s.now.Sub(s.leaseUntil)))
 	}
 }
 
+// WO-481@v1: keeps the lease time the client asked for
 func (s *loopServer) lease(payload model.AgentSessionPayload) error {
 	until, err := time.Parse(time.RFC3339, payload.LeaseExpiresAt)
 	s.leaseUntil = until
 	return err
 }
 
+// WO-481@v1: the fake bus notes the lease at registration
 func (s *loopServer) RegisterSession(_ context.Context, payload model.AgentSessionPayload) error {
 	return s.lease(payload)
 }
 
+// WO-481@v1: and at each heartbeat
 func (s *loopServer) HeartbeatSession(_ context.Context, payload model.AgentSessionPayload) error {
 	s.seen("heartbeat")
 	return s.lease(payload)
 }
 
+// WO-481@v1: the fake bus hands out the queued queries
 func (s *loopServer) FetchInbox(context.Context, string) ([]answerAgentMessageRecord, error) {
 	s.seen("inbox")
 	return s.inbox, nil
 }
 
+// WO-481@v1: the fake bus keeps each answer
 func (s *loopServer) SendAnswer(_ context.Context, request answerSendAgentMessageRequest) error {
 	s.seen("answer")
 	s.answers = append(s.answers, request)
 	return nil
 }
 
+// WO-481@v1: the fake bus notes each delivery
 func (s *loopServer) DeliverMessage(context.Context, string, string) error {
 	s.seen("delivery")
 	return nil
@@ -65,10 +72,12 @@ func (s *loopServer) DeliverMessage(context.Context, string, string) error {
 
 type resolverFunc func(context.Context, repoStatusRequest) (repoStatusFacts, error)
 
+// WO-481@v1: a resolver made from a function
 func (f resolverFunc) ResolveRepoStatus(ctx context.Context, request repoStatusRequest) (repoStatusFacts, error) {
 	return f(ctx, request)
 }
 
+// WO-481@v1: an answer runner over the fake bus
 func loopRunner(t *testing.T, server *loopServer, resolver repoStatusResolver, logs *bytes.Buffer) *answerRunner {
 	t.Helper()
 	publicKey, privateKey, err := ed25519.GenerateKey(rand.Reader)
@@ -91,6 +100,7 @@ func loopRunner(t *testing.T, server *loopServer, resolver repoStatusResolver, l
 	return runner
 }
 
+// WO-481@v1: a signed query waiting in the inbox
 func queuedQuery(t *testing.T, id string) answerAgentMessageRecord {
 	t.Helper()
 	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
@@ -109,6 +119,7 @@ func queuedQuery(t *testing.T, id string) answerAgentMessageRecord {
 	return answerAgentMessageRecord{Message: answerAgentMessage{MessageID: id, Body: string(body)}}
 }
 
+// WO-481@v1: answer keeps its lease through slow repositories
 func TestAnswerKeepsItsLeaseThroughSlowRepositories(t *testing.T) {
 	if answerRepositoryTimeLimit+defaultAnswerHeartbeatInterval >= defaultAnswerLeaseDuration {
 		t.Fatalf("an answer may take %v and a heartbeat come %v before it; the lease is %v",
@@ -132,6 +143,7 @@ func TestAnswerKeepsItsLeaseThroughSlowRepositories(t *testing.T) {
 	}
 }
 
+// WO-481@v1: answer refuses a repository that takes too long
 func TestAnswerRefusesARepositoryThatTakesTooLong(t *testing.T) {
 	const limit = 50 * time.Millisecond
 	calls := 0

@@ -16,6 +16,7 @@ import (
 // WO-483@v1: NeuroRouter composes its longest IDs from two 65-character names and a time: 161 characters.
 var longestNeuroRouterID = "hbm-" + strings.Repeat("s", 65) + "-" + strings.Repeat("t", 65) + "-20261227T010203.000000001"
 
+// WO-483@v1: a real runtime over a temporary database
 func messageIDServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	st, err := store.Open(t.TempDir() + "/bus.db")
@@ -32,6 +33,7 @@ func messageIDServer(t *testing.T) *httptest.Server {
 	return server
 }
 
+// WO-483@v1: posts a JSON body and returns the status and reply
 func postJSONTo(t *testing.T, server *httptest.Server, path string, body any) (int, string) {
 	t.Helper()
 	raw, err := json.Marshal(body)
@@ -48,6 +50,7 @@ func postJSONTo(t *testing.T, server *httptest.Server, path string, body any) (i
 	return response.StatusCode, out.String()
 }
 
+// WO-483@v1: a send request for a message with this ID
 func sendBody(id string) map[string]any {
 	return map[string]any{
 		"message_id":            id,
@@ -58,6 +61,7 @@ func sendBody(id string) map[string]any {
 	}
 }
 
+// WO-483@v1: send refuses an ID no client can acknowledge
 func TestSendRefusesAnIDNoClientCanAcknowledge(t *testing.T) {
 	server := messageIDServer(t)
 
@@ -69,6 +73,7 @@ func TestSendRefusesAnIDNoClientCanAcknowledge(t *testing.T) {
 	}
 }
 
+// WO-483@v1: the longest neuro router ID can be sent read and acknowledged
 func TestTheLongestNeuroRouterIDCanBeSentReadAndAcknowledged(t *testing.T) {
 	if len(longestNeuroRouterID) != 161 {
 		t.Fatalf("the fixture is %d long, want 161", len(longestNeuroRouterID))

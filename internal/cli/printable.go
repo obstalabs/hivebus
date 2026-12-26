@@ -20,11 +20,13 @@ type shownError struct {
 }
 
 // Error shows the whole error on one line.
+// WO-485@v1: an error's text cannot act on the terminal
 func (shown shownError) Error() string {
 	return safetext.Line(shown.err.Error())
 }
 
 // Unwrap keeps errors.Is and errors.As working.
+// WO-485@v1: errors.Is and errors.As still reach the cause
 func (shown shownError) Unwrap() error {
 	return shown.err
 }
@@ -46,6 +48,7 @@ func showErrors(command *cobra.Command) {
 
 // PrintError writes the error the program ends with. Cobra's own messages span lines, which stay; anything else that
 // is hidden, in an argument they echo, is escaped.
+// WO-485@v1: the last thing printed is as safe as the rest
 func PrintError(w io.Writer, err error) {
 	lines := strings.Split(err.Error(), "\n")
 	for i, line := range lines {

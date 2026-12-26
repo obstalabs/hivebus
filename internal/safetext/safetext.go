@@ -18,12 +18,14 @@ func hidden(r rune) bool {
 
 // Line returns s as one line with nothing hidden: each hidden character, line breaks and tabs included, becomes an
 // escape, and a byte that is not UTF-8 is written as \xHH. Other text is unchanged.
+// WO-485@v1: text from another party stays on one visible line
 func Line(s string) string {
 	return escape(s, false)
 }
 
 // JSON escapes, in encoded JSON, the hidden characters encoding/json writes as they are. The decoded values do not
 // change. Line breaks and tabs stay: they are the indentation, and encoded strings never hold them.
+// WO-485@v1: hidden characters are escaped without changing any value
 func JSON(data []byte) []byte {
 	return []byte(escape(string(data), true))
 }

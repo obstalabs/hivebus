@@ -18,6 +18,7 @@ import (
 
 // WO-492@v1: the server takes a message body and each name and ID up to a stated size, and says which was over.
 
+// WO-492@v1: posts a JSON body and returns the status and reply
 func postJSON(t *testing.T, url string, payload map[string]any) (int, string) {
 	t.Helper()
 	data, err := json.Marshal(payload)
@@ -36,12 +37,14 @@ func postJSON(t *testing.T, url string, payload map[string]any) (int, string) {
 	return response.StatusCode, string(reply)
 }
 
+// WO-492@v1: a copy of a request with one field changed
 func with(base map[string]any, field string, value any) map[string]any {
 	changed := maps.Clone(base)
 	changed[field] = value
 	return changed
 }
 
+// WO-492@v1: oversized bodies and IDs are refused
 func TestOversizedBodiesAndIDsAreRefused(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "bus.db"))
 	if err != nil {

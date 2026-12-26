@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// Every redirect status is refused and the target gets nothing; other replies pass as they are.
+// WO-482@v1: Every redirect status is refused and the target gets nothing; other replies pass as they are.
 func TestClientRefusesEveryRedirect(t *testing.T) {
 	var reached atomic.Int32
 	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
@@ -51,7 +51,7 @@ func TestClientRefusesEveryRedirect(t *testing.T) {
 	_ = response.Body.Close()
 }
 
-// send makes one request with a marker as its key.
+// WO-482@v1: send makes one request with a marker as its key.
 func send(t *testing.T, client *http.Client, method, url, marker string) (*http.Response, error) {
 	t.Helper()
 	request, err := http.NewRequestWithContext(context.Background(), method, url, nil)
@@ -62,7 +62,7 @@ func send(t *testing.T, client *http.Client, method, url, marker string) (*http.
 	return client.Do(request)
 }
 
-// No code outside this package makes its own HTTP client, or uses the default one: each would follow redirects.
+// WO-482@v1: No code outside this package makes its own HTTP client, or uses the default one: each would follow redirects.
 func TestNoClientIsMadeElsewhere(t *testing.T) {
 	files := token.NewFileSet()
 	checked := 0
@@ -100,7 +100,7 @@ func TestNoClientIsMadeElsewhere(t *testing.T) {
 	}
 }
 
-// ownClient says how a piece of code gets an HTTP client of its own, or "" when it does not.
+// WO-482@v1: ownClient says how a piece of code gets an HTTP client of its own, or "" when it does not.
 func ownClient(node ast.Node) string {
 	switch node := node.(type) {
 	case *ast.CompositeLit:
@@ -125,7 +125,7 @@ func ownClient(node ast.Node) string {
 	return ""
 }
 
-// isHTTP reports whether an expression is the given name of net/http.
+// WO-482@v1: isHTTP reports whether an expression is the given name of net/http.
 func isHTTP(expression ast.Expr, name string) bool {
 	selector, ok := expression.(*ast.SelectorExpr)
 	if !ok || selector.Sel.Name != name {

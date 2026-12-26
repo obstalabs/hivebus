@@ -15,7 +15,7 @@ import (
 // WO-445@v1: no client call without a limit: a silent server holds up no command past it, a reply has a largest size,
 // and `watch` limits only connecting and the headers.
 
-// clientLimits lowers the client's limits for one test.
+// WO-445@v1: clientLimits lowers the client's limits for one test.
 func clientLimits(t *testing.T, request, floor time.Duration, reply int64) {
 	t.Helper()
 	wasRequest, wasFloor, wasReply := clientRequestLimit, clientCallFloor, clientReplyLimit
@@ -23,7 +23,7 @@ func clientLimits(t *testing.T, request, floor time.Duration, reply int64) {
 	t.Cleanup(func() { clientRequestLimit, clientCallFloor, clientReplyLimit = wasRequest, wasFloor, wasReply })
 }
 
-// stallingServer answers requests whose path ends in one of answered with body, and never answers the others.
+// WO-445@v1: stallingServer answers requests whose path ends in one of answered with body, and never answers the others.
 func stallingServer(t *testing.T, body string, answered ...string) string {
 	t.Helper()
 	release := make(chan struct{})
@@ -44,7 +44,7 @@ func stallingServer(t *testing.T, body string, answered ...string) string {
 	return server.URL
 }
 
-// endsWithin runs a command and reports its error; it fails the test if the command runs longer than bound.
+// WO-445@v1: endsWithin runs a command and reports its error; it fails the test if the command runs longer than bound.
 func endsWithin(t *testing.T, ctx context.Context, bound time.Duration, command *cobra.Command, args ...string) error {
 	t.Helper()
 	command.SetArgs(args)
@@ -62,10 +62,12 @@ func endsWithin(t *testing.T, ctx context.Context, bound time.Duration, command 
 	}
 }
 
+// WO-445@v1: the flags that point a command at the test server
 func talkArgs(url string, more ...string) []string {
 	return append([]string{"--server", url, "--insecure", "--session-id", "s"}, more...)
 }
 
+// WO-445@v1: no command waits past its limit on a silent server
 func TestNoCommandWaitsPastItsLimitOnASilentServer(t *testing.T) {
 	clientLimits(t, 300*time.Millisecond, 100*time.Millisecond, clientReplyLimit)
 	silent := stallingServer(t, "{}")
@@ -118,7 +120,7 @@ func TestNoCommandWaitsPastItsLimitOnASilentServer(t *testing.T) {
 	}
 }
 
-// With --timeout 0 the calls still have time to be made.
+// WO-445@v1: With --timeout 0 the calls still have time to be made.
 func TestAZeroTimeoutStillMakesItsCalls(t *testing.T) {
 	server := stallingServer(t, `{"status":"ok","messages":[]}`, "/register", "/inbox")
 	err := endsWithin(t, context.Background(), 5*time.Second, newListenCommand(),
@@ -128,7 +130,7 @@ func TestAZeroTimeoutStillMakesItsCalls(t *testing.T) {
 	}
 }
 
-// A short --timeout holds, whatever the request limit is.
+// WO-445@v1: A short --timeout holds, whatever the request limit is.
 func TestTimeoutHoldsOnASilentServer(t *testing.T) {
 	clientLimits(t, time.Minute, 100*time.Millisecond, clientReplyLimit)
 	silent := stallingServer(t, "{}")
@@ -139,7 +141,7 @@ func TestTimeoutHoldsOnASilentServer(t *testing.T) {
 		talkArgs(silent, "--to", "b", "--from", "a", "--type", "note", "--timeout", "1s")...)
 }
 
-// Ending the command ends the call it waits on.
+// WO-445@v1: Ending the command ends the call it waits on.
 func TestCommandContextEndsAWaitingCall(t *testing.T) {
 	clientLimits(t, time.Minute, time.Minute, clientReplyLimit)
 	silent := stallingServer(t, "{}")
@@ -159,6 +161,7 @@ func TestCommandContextEndsAWaitingCall(t *testing.T) {
 	}
 }
 
+// WO-445@v1: replies have a largest size
 func TestRepliesHaveALargestSize(t *testing.T) {
 	clientLimits(t, time.Minute, time.Second, 1024)
 	large := stallingServer(t, `{"status":"ok","padding":"`+strings.Repeat("x", 2048)+`"}`,
@@ -176,7 +179,7 @@ func TestRepliesHaveALargestSize(t *testing.T) {
 	}
 }
 
-// One event of the watch stream has a largest size too, however many lines it has, empty ones included.
+// WO-445@v1: One event of the watch stream has a largest size too, however many lines it has, empty ones included.
 func TestWatchRefusesAnEndlessEvent(t *testing.T) {
 	clientLimits(t, time.Minute, time.Second, 1024)
 	for name, line := range map[string]string{"long lines": "data: " + strings.Repeat("x", 100), "empty lines": "data:",
@@ -195,7 +198,7 @@ func TestWatchRefusesAnEndlessEvent(t *testing.T) {
 	}
 }
 
-// The watch stream may be quiet for longer than the limit; only connecting and the headers are limited.
+// WO-445@v1: The watch stream may be quiet for longer than the limit; only connecting and the headers are limited.
 func TestWatchStreamOutlivesTheLimit(t *testing.T) {
 	clientLimits(t, 300*time.Millisecond, 100*time.Millisecond, clientReplyLimit)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

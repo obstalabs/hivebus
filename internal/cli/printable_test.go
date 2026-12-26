@@ -21,7 +21,7 @@ import (
 // C1 control, a direction mark, zero-width and tag characters, a variation selector, a filler and a line break.
 const otherText = "x\x1b[2J\u009b31m\u202e\u200b\U000E0061\U000E0101\u3164\ny"
 
-// shownWhole reports whether printing s puts nothing hidden on the terminal, apart from its own line breaks and tabs
+// WO-485@v1: shownWhole reports whether printing s puts nothing hidden on the terminal, apart from its own line breaks and tabs
 // when lines is set.
 func shownWhole(s string, lines bool) bool {
 	if lines {
@@ -30,6 +30,7 @@ func shownWhole(s string, lines bool) bool {
 	return safetext.Line(s) == s
 }
 
+// WO-485@v1: command errors show what the server sent
 func TestCommandErrorsShowWhatTheServerSent(t *testing.T) {
 	refuse := func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/watch") && r.URL.Query().Get("stream") == "" {
@@ -80,7 +81,7 @@ func TestCommandErrorsShowWhatTheServerSent(t *testing.T) {
 	}
 }
 
-// Cobra's own messages keep their lines; an argument echoed in one does not act on the terminal.
+// WO-485@v1: Cobra's own messages keep their lines; an argument echoed in one does not act on the terminal.
 func TestPrintErrorKeepsOurLines(t *testing.T) {
 	command := NewRootCommand()
 	command.SetArgs([]string{"sya"})
@@ -100,6 +101,7 @@ func TestPrintErrorKeepsOurLines(t *testing.T) {
 	}
 }
 
+// WO-485@v1: JSON output shows hidden characters
 func TestJSONOutputShowsHiddenCharacters(t *testing.T) {
 	st, err := store.Open(t.TempDir() + "/hivebus.db")
 	if err != nil {
@@ -151,7 +153,7 @@ func TestJSONOutputShowsHiddenCharacters(t *testing.T) {
 	}
 }
 
-// watch prints events as JSON lines, and ask prints the exchange: both escape what others wrote.
+// WO-485@v1: watch prints events as JSON lines, and ask prints the exchange: both escape what others wrote.
 func TestWatchAndAskOutputShowHiddenCharacters(t *testing.T) {
 	stream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		data, _ := json.Marshal(map[string]any{"sequence": 1, "thread_id": otherText, "event_kind": "note"})
@@ -184,7 +186,7 @@ func TestWatchAndAskOutputShowHiddenCharacters(t *testing.T) {
 	}
 }
 
-// One message gives at most one line of the answerer's log, and a value with spaces or marks is quoted.
+// WO-485@v1: One message gives at most one line of the answerer's log, and a value with spaces or marks is quoted.
 func TestAnswerLogIsOneLinePerMessage(t *testing.T) {
 	var logs bytes.Buffer
 	runner := &answerRunner{

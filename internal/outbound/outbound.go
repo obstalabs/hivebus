@@ -15,6 +15,7 @@ type noRedirects struct {
 }
 
 // Client returns a client over base, or over the default transport when base is nil, that refuses every redirect.
+// WO-482@v1: the one way to get a client, so none follows a redirect
 func Client(base http.RoundTripper) *http.Client {
 	if base == nil {
 		base = http.DefaultTransport
@@ -23,6 +24,7 @@ func Client(base http.RoundTripper) *http.Client {
 }
 
 // Unwrap returns the transport the requests go through.
+// WO-482@v1: the transport below the refusal stays reachable
 func (transport noRedirects) Unwrap() http.RoundTripper {
 	return transport.base
 }

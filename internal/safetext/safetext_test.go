@@ -10,6 +10,7 @@ import (
 // selector, Hangul filler, line separator.
 const hostile = "\x1b\u009b\u202e\u200b\U000E0061\U000E0101\u3164\u034f\u2028"
 
+// WO-485@v1: line shows every hidden character
 func TestLineShowsEveryHiddenCharacter(t *testing.T) {
 	cases := map[string]string{
 		"plain text: zoë, 日本, ✓": "plain text: zoë, 日本, ✓",
@@ -32,7 +33,7 @@ func TestLineShowsEveryHiddenCharacter(t *testing.T) {
 	}
 }
 
-// JSON keeps the decoded value and leaves nothing hidden in the bytes; indentation stays.
+// WO-485@v1: JSON keeps the decoded value and leaves nothing hidden in the bytes; indentation stays.
 func TestJSONKeepsTheValue(t *testing.T) {
 	value := map[string]string{"body": "x" + hostile + "y\n\tz", "plain": "zoë ✓"}
 	encoded, err := json.MarshalIndent(value, "", "  ")
@@ -63,7 +64,7 @@ func TestJSONKeepsTheValue(t *testing.T) {
 	}
 }
 
-// Every format, control and invisible character is hidden; printable text is not.
+// WO-485@v1: Every format, control and invisible character is hidden; printable text is not.
 func TestHiddenCoversTheTables(t *testing.T) {
 	for _, table := range []*unicode.RangeTable{unicode.Cc, unicode.Cf, unicode.Variation_Selector,
 		unicode.Other_Default_Ignorable_Code_Point} {

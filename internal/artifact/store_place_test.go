@@ -11,6 +11,7 @@ import (
 // WO-488@v1: an artifact is read only from ordinary files in ordinary folders below the root, and only if its bytes
 // match the digest asked for; nothing is written through a link. The root itself may be a link the operator made.
 
+// WO-488@v1: a store holding one artifact
 func stored(t *testing.T, root string, body string) (*Store, string) {
 	t.Helper()
 	store, err := Open(root)
@@ -27,6 +28,7 @@ func stored(t *testing.T, root string, body string) (*Store, string) {
 	return store, manifest.SHA256
 }
 
+// WO-488@v1: the read must fail and return no bytes
 func refused(t *testing.T, what string, store *Store, digest string) {
 	t.Helper()
 	if _, body, err := store.Get(context.Background(), digest); err == nil {
@@ -34,6 +36,7 @@ func refused(t *testing.T, what string, store *Store, digest string) {
 	}
 }
 
+// WO-488@v1: a link, or a skip where the system has none
 func linkTo(t *testing.T, target, name string) {
 	t.Helper()
 	if err := os.Symlink(target, name); err != nil {
@@ -41,7 +44,7 @@ func linkTo(t *testing.T, target, name string) {
 	}
 }
 
-// moved puts the item at path outside the store and leaves a link to it, so the content still matches.
+// WO-488@v1: moved puts the item at path outside the store and leaves a link to it, so the content still matches.
 func moved(t *testing.T, path string) {
 	t.Helper()
 	outside := filepath.Join(t.TempDir(), "moved")
@@ -51,6 +54,7 @@ func moved(t *testing.T, path string) {
 	linkTo(t, outside, path)
 }
 
+// WO-488@v1: store reads through no link below its root
 func TestStoreReadsThroughNoLinkBelowItsRoot(t *testing.T) {
 	for name, place := range map[string]func(*Store, string) string{
 		"the prefix folder": func(s *Store, d string) string { return filepath.Dir(s.digestDir(d)) },
@@ -84,6 +88,7 @@ func TestStoreReadsThroughNoLinkBelowItsRoot(t *testing.T) {
 	stored(t, link, "three")
 }
 
+// WO-488@v1: store returns only what matches the digest
 func TestStoreReturnsOnlyWhatMatchesTheDigest(t *testing.T) {
 	store, digest := stored(t, filepath.Join(t.TempDir(), "artifacts"), "as stored")
 	// the same length, so only the comparison of the bytes can tell
@@ -93,6 +98,7 @@ func TestStoreReturnsOnlyWhatMatchesTheDigest(t *testing.T) {
 	refused(t, "altered body", store, digest)
 }
 
+// WO-488@v1: store returns no manifest that does not describe the bytes
 func TestStoreReturnsNoManifestThatDoesNotDescribeTheBytes(t *testing.T) {
 	for name, manifest := range map[string]string{
 		"an empty manifest": `{}`,
@@ -108,6 +114,7 @@ func TestStoreReturnsNoManifestThatDoesNotDescribeTheBytes(t *testing.T) {
 	}
 }
 
+// WO-488@v1: store reads only bounded ordinary files
 func TestStoreReadsOnlyBoundedOrdinaryFiles(t *testing.T) {
 	body, manifest := maxBodyBytes, maxManifestBytes
 	t.Cleanup(func() { maxBodyBytes, maxManifestBytes = body, manifest })
@@ -142,6 +149,7 @@ func TestStoreReadsOnlyBoundedOrdinaryFiles(t *testing.T) {
 	refused(t, "a folder as the body", store, digest)
 }
 
+// WO-488@v1: store writes through no link
 func TestStoreWritesThroughNoLink(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "artifacts")
 	store, err := Open(root)

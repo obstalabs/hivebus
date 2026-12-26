@@ -100,7 +100,8 @@ func runWatchWithClient(
 		ctx = context.Background()
 	}
 	if client == nil {
-		client = plainClient // WO-482@v1
+		// WO-482@v1: the shared client refuses every redirect
+		client = plainClient // WO-113: keep tests scoped without a mutable package-global client hook.
 	}
 	if strings.TrimSpace(threadID) == "" {
 		return errors.New("thread id is required")

@@ -9,6 +9,7 @@ import (
 
 // WO-490@v1: `ask` with nowhere to send is an error, and an offline sample never reads as a delivered answer.
 
+// WO-490@v1: runs ask once and returns what it printed
 func askOnce(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	root := NewRootCommand()
@@ -21,6 +22,7 @@ func askOnce(t *testing.T, args ...string) (string, error) {
 	return out.String(), err
 }
 
+// WO-490@v1: ask with nowhere to send is an error
 func TestAskWithNowhereToSendIsAnError(t *testing.T) {
 	printed, err := askOnce(t)
 	if err == nil || !strings.Contains(err.Error(), "--server") || !strings.Contains(err.Error(), "--offline") {
@@ -31,6 +33,7 @@ func TestAskWithNowhereToSendIsAnError(t *testing.T) {
 	}
 }
 
+// WO-490@v1: an offline sample says it is one
 func TestAnOfflineSampleSaysItIsOne(t *testing.T) {
 	printed, err := askOnce(t, "--offline")
 	if err != nil {

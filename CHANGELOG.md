@@ -39,6 +39,8 @@
 - `ask` without `--server` is now an error; it used to print a made-up answer as
   delivered. With `--offline` it prints a sample marked `"sample": true` and
   `"delivered": false` (hivebus/WO-490)
+- Name the work order behind each new function in comments; no
+  code changes (hivebus/WO-476)
 
 ### Fixed
 

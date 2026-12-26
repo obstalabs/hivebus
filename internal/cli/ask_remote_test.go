@@ -15,7 +15,7 @@ import (
 // WO-489@v1: `ask` compares the remote as it is written, which is what `answer` reports, and prints no user part of
 // any remote address.
 
-// A rewrite rule changes what git would connect to, not what is written; `answer` reports what is written.
+// WO-489@v1: A rewrite rule changes what git would connect to, not what is written; `answer` reports what is written.
 func TestAskReadsTheRemoteAsAnswerDoes(t *testing.T) {
 	dir := t.TempDir()
 	repo := filepath.Join(dir, "repo")
@@ -48,6 +48,7 @@ func TestAskReadsTheRemoteAsAnswerDoes(t *testing.T) {
 	}
 }
 
+// WO-489@v1: what ask prints for an answer with this payload
 func printedExchange(t *testing.T, payload string) string {
 	t.Helper()
 	var out bytes.Buffer
@@ -58,7 +59,7 @@ func printedExchange(t *testing.T, payload string) string {
 	return out.String()
 }
 
-// An answerer of an earlier version reports the address as configured; `ask` prints it without the user part.
+// WO-489@v1: An answerer of an earlier version reports the address as configured; `ask` prints it without the user part.
 func TestAskPrintsNoUserPartOfTheAnswersRemote(t *testing.T) {
 	for _, key := range []string{"remote", "Remote"} {
 		printed := printedExchange(t, `{"`+key+`":"https://someone:`+remoteSecret+
@@ -76,7 +77,7 @@ func TestAskPrintsNoUserPartOfTheAnswersRemote(t *testing.T) {
 	}
 }
 
-// Nothing else about the output changes.
+// WO-489@v1: Nothing else about the output changes.
 func TestAskPrintsOtherAnswersAsTheyAre(t *testing.T) {
 	for _, payload := range []string{
 		`{"remote":"https://example.invalid/org/repo.git","branch":"main"}`,
