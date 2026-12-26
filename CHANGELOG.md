@@ -33,6 +33,11 @@
   `artifacts` is refused before anything is stored. Until now it answered 400
   and still stored the thread, which could not be read. A thread that is already
   damaged is not repaired by the upgrade (hivebus/WO-464)
+- A message ID must be 1 to 200 letters, digits, `.`, `_`, `:` or `-`, and not
+  `.` or `..`; anything else is refused when sent, because a reader could not
+  acknowledge it. Such messages already stored are left out of inboxes, with one
+  line each on the server's error output, and expire. `answer` goes on to the
+  next message when one fails (hivebus/WO-483)
 
 ### Security
 

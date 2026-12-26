@@ -429,13 +429,17 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var failures []error // WO-483@v1: one message that fails does not keep the others waiting
 	for _, record := range records {
+		if ctx.Err() != nil {
+			break
+		}
 		if err := runner.handleMessage(ctx, record); err != nil {
-			return err
+			failures = append(failures, err)
 		}
 	}
 
-	return nil
+	return errors.Join(failures...)
 }
 
 // WO-95: refuses messages that are not verified queries, and answers the rest

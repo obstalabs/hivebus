@@ -355,6 +355,11 @@ func (s *Store) QueueAgentMessage(
 	if strings.TrimSpace(input.MessageID) == "" {
 		return AgentMessageRecord{}, errors.New("message_id is required")
 	}
+	// WO-483@v1: what could not be acknowledged is refused where it would be stored.
+	if !model.ValidMessageID(input.MessageID) {
+		return AgentMessageRecord{}, fmt.Errorf(
+			"invalid message_id: use 1 to %d of A-Z a-z 0-9 . _ : - (a lone . or .. is refused)", model.MaxMessageIDLength)
+	}
 	if strings.TrimSpace(input.SenderSessionID) == "" {
 		return AgentMessageRecord{}, errors.New("sender_session_id is required")
 	}
@@ -550,7 +555,7 @@ func (s *Store) PeekAgentInbox(
 	}
 
 	rows, err := tx.QueryContext(ctx, `
-		SELECT message_id
+		SELECT rowid, message_id
 		FROM agent_messages
 		WHERE target_participant_id = ? AND state = ?
 		ORDER BY created_at ASC
@@ -563,10 +568,16 @@ func (s *Store) PeekAgentInbox(
 	}()
 
 	records := make([]AgentMessageRecord, 0, limit)
+	var skipped []int64 // WO-483@v1: said after the transaction
 	for rows.Next() {
+		var row int64
 		var messageID string
-		if err := rows.Scan(&messageID); err != nil {
+		if err := rows.Scan(&row, &messageID); err != nil {
 			return AgentSession{}, nil, fmt.Errorf("scan queued inbox message: %w", err)
+		}
+		if !model.ValidMessageID(messageID) {
+			skipped = append(skipped, row)
+			continue
 		}
 		record, err := loadAgentMessageRecordTx(ctx, tx, messageID)
 		if err != nil {
@@ -586,6 +597,9 @@ func (s *Store) PeekAgentInbox(
 
 	if err := tx.Commit(); err != nil {
 		return AgentSession{}, nil, fmt.Errorf("commit inbox transaction: %w", err)
+	}
+	for _, row := range skipped { // WO-483@v1: one line for each, the first time it is met
+		s.sayNameless(row)
 	}
 
 	return session, records, nil
