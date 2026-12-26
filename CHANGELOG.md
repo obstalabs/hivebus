@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- `hivebus say`, `inbox` and `listen` send and read plain text messages between
+  processes on one machine. They accept only a bus address on this machine,
+  follow no redirect and use a proxy only if the proxy runs
+  here (hivebus/WO-153)
+
+### Changed
+
+- `localhost`, `localhost.`, the 127.0.0.0/8 addresses and `::1` count as this
+  machine, by one rule wherever hivebus asks that question (hivebus/WO-153)
+
 ## [0.3.6] - 2026-12-26
 
 ### Fixed

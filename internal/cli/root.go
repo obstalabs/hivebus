@@ -33,6 +33,9 @@ work-order derivation as typed JSON threads instead of ad hoc text blobs.`,
 	cmd.AddCommand(newAnswerCommand()) // WO-95: conservative registered answerer loop.
 	cmd.AddCommand(newServeCommand())
 	cmd.AddCommand(newWatchCommand())
+	cmd.AddCommand(newSayCommand())    // WO-153: standalone generic boardroom send.
+	cmd.AddCommand(newInboxCommand())  // WO-153: standalone generic boardroom inbox.
+	cmd.AddCommand(newListenCommand()) // WO-153: bounded boardroom inbox polling.
 
 	return cmd
 }

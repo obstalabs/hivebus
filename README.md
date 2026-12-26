@@ -131,6 +131,32 @@ variants, multiple repos, key pinning, and cross-machine asks over SSH, see the
 runbooks. Setting this up by hand is the open-core path; a live-session bridge
 ([NeuroRouter](https://neurorouter.dev)) wires the agents together for you.
 
+### Standalone Boardroom
+
+`hivebus` can also act as the small boardroom binary for processes that do not run
+under an orchestrator. Start the runtime, have one participant listen, and let
+another participant say into that inbox:
+
+```bash
+# terminal 1 -- local bus
+hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db /tmp/hivebus-boardroom.db
+
+# terminal 2 -- Codex or any other process registers and listens
+hivebus listen --server http://127.0.0.1:7097 --insecure \
+  --session-id codex-1 --participant codex/hivebus --ack
+
+# terminal 3 -- another participant sends a plain boardroom message
+echo "please read /tmp/handshake.md and ack" | hivebus say \
+  --server http://127.0.0.1:7097 --insecure \
+  --from architect/hivebus --session-id architect-1 --to codex/hivebus
+```
+
+Use `hivebus ask` when the message is a bounded signed question/answer exchange;
+use `say`/`inbox`/`listen` when you just need a generic local boardroom. These three
+reach a bus on this machine only. The guide
+[docs/guides/standalone-boardroom.md](docs/guides/standalone-boardroom.md) covers
+the command surface.
+
 ## Usage
 
 Build from a clone instead of `go install`:
