@@ -24,7 +24,7 @@ func TestAskCommandBuildsSignedReadOnlyRoundTrip(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
 	cmd := newAskCommand()
-	cmd.SetArgs([]string{"--to", "workledger/agent", "--from", "architect/agent", "--type", "canonical_repo"})
+	cmd.SetArgs([]string{"--offline", "--to", "workledger/agent", "--from", "architect/agent", "--type", "canonical_repo"})
 	cmd.SetIn(strings.NewReader("which workledger checkout is canonical and what's HEAD?\n"))
 
 	var output bytes.Buffer
@@ -55,14 +55,13 @@ func TestAskCommandBuildsSignedReadOnlyRoundTrip(t *testing.T) {
 	if exchange.Answer.Type != model.MessageTypeAnswer {
 		t.Fatalf("answer type = %q, want %q", exchange.Answer.Type, model.MessageTypeAnswer)
 	}
-	if !exchange.Delivered {
-		t.Fatal("delivered = false, want true")
+	// WO-490@v1: an offline sample says it is one: nothing was delivered or answered
+	if !exchange.Sample || exchange.Delivered || exchange.Answers != 0 {
+		t.Fatalf("sample = %v delivered = %v answers = %d, want a sample that was not delivered", exchange.Sample,
+			exchange.Delivered, exchange.Answers)
 	}
-	if exchange.Answers != 1 {
-		t.Fatalf("answers = %d, want 1", exchange.Answers)
-	}
-	if exchange.ResponseStatus != askResponseStatusAnswered {
-		t.Fatalf("response_status = %q, want %q", exchange.ResponseStatus, askResponseStatusAnswered)
+	if exchange.ResponseStatus != askResponseStatusSample {
+		t.Fatalf("response_status = %q, want %q", exchange.ResponseStatus, askResponseStatusSample)
 	}
 	if exchange.Answer.ReplyTo != exchange.Query.MessageID {
 		t.Fatalf("answer reply_to = %q, want %q", exchange.Answer.ReplyTo, exchange.Query.MessageID)

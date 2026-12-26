@@ -9,12 +9,18 @@ loading the target repo or re-deriving state.
 The first slice is targeted, inband, and direct:
 
 ```sh
-echo "which workledger checkout is canonical and what's HEAD?" | hivebus ask --to workledger/agent --type canonical_repo
+echo "what is the status of your checkout?" | hivebus ask \
+  --server http://127.0.0.1:7081 --insecure --session-id asker-1 \
+  --to workledger/agent --type repo_status --repo /path/to/checkout
 ```
 
-The command emits a signed query envelope and a signed answer envelope. The query
-uses `type=query`, the answer uses `type=answer`, both reuse the signed-envelope
-substrate, and the answer points back to the query with `reply_to`.
+The command prints a signed query envelope and, when the agent answers, a signed
+answer envelope. The query uses `type=query`, the answer uses `type=answer`, both
+reuse the signed-envelope substrate, and the answer points back to the query with
+`reply_to`.
+
+With `--offline` instead of `--server`, nothing is sent: the command prints a sample
+of the two envelopes, marked `"sample": true` and `"delivered": false`.
 
 ## Read-Only Contract
 

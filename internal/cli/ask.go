@@ -41,6 +41,7 @@ const (
 	askResponseStatusAnswered   = "answered"   // WO-109: a verified response is present.
 	askResponseStatusNoAnswer   = "no_answer"  // WO-109: delivery succeeded but no neuron answered.
 	askResponseStatusUnverified = "unverified" // WO-109: delivery succeeded but response provenance failed.
+	askResponseStatusSample     = "sample"     // WO-490@v1: an --offline sample: nothing was sent.
 
 	// WO-123: name the observation-context binding level that actually ran, so a
 	// weaker verify is never a silent downgrade. Mirror, not oracle.
@@ -90,6 +91,7 @@ type askOptions struct {
 // WO-84: askExchange is the local fixture transport for the first ask->answer slice.
 // WO-109: live asks also use it to separate delivery success from response success.
 type askExchange struct {
+	Sample            bool           `json:"sample,omitempty"`             // WO-490@v1: an --offline sample, not an exchange.
 	Delivered         bool           `json:"delivered"`                    // WO-109: delivery is hivebus state, separate from response success.
 	Recipient         string         `json:"recipient"`                    // WO-109: report the addressed recipient set even when no answer is trusted.
 	QueryMessageID    string         `json:"query_message_id"`             // WO-109: correlate delivered-no-answer reports without needing an answer.
@@ -204,11 +206,19 @@ func newAskCommand() *cobra.Command {
 			"  delivery failed: non-zero error; the query did not reach the addressed recipient set",
 			"  delivered answered: exit 0 with delivered=true and answers=1",
 			"  delivered no-answer or unverified answer: exit 0 with delivered=true and answers=0",
+			"",
+			"--server names the bus to ask over. --offline sends nothing and prints a sample exchange,",
+			"marked sample=true and delivered=false.",
 		}, "\n"),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			normalizedOptions := options
 			normalizedOptions.normalize()
+			// WO-490@v1: with nowhere to send there is no answer to print
+			if normalizedOptions.serverURL == "" && !normalizedOptions.offline {
+				return errors.New("ask needs --server <url> of a running bus; --offline prints a sample exchange " +
+					"that is not sent")
+			}
 			if err := normalizedOptions.loadAnswerKeyFile(); err != nil {
 				return err
 			}
@@ -260,7 +270,7 @@ func newAskCommand() *cobra.Command {
 	cmd.Flags().StringVar(&options.repoPath, "repo", "", "addressed repository path for repo_status answers") // WO-119: bind repo_status verification to an addressed worktree.
 	cmd.Flags().StringVar(&options.expectRemote, "expect-remote", "", "expected remote URL the answer must report (WO-123: cross-machine anchor)")
 	cmd.Flags().StringVar(&options.serverURL, "server", "", "hivebus server URL for live delivery")            // WO-94: opt into server-backed ask.
-	cmd.Flags().BoolVar(&options.offline, "offline", false, "use the in-process fixture answer")               // WO-94: preserve fixture path.
+	cmd.Flags().BoolVar(&options.offline, "offline", false, "send nothing; print a sample exchange")           // WO-94: preserve fixture path.
 	cmd.Flags().DurationVar(&options.timeout, "timeout", defaultAskLiveTimeout, "live answer timeout")         // WO-94: bounded live wait.
 	cmd.Flags().DurationVar(&options.pollInterval, "poll-interval", defaultAskPollInterval, "answer poll gap") // WO-94: deterministic poll cadence.
 	cmd.Flags().StringVar(&options.operatorToken, "operator-token", "", "operator auth token for live ask")    // WO-94: RoleOperator bearer token.
@@ -336,12 +346,12 @@ func buildAskExchange(options askOptions, question string, sentAt time.Time, ran
 		return askExchange{}, err
 	}
 
+	// WO-490@v1: the sample shows the shape of an exchange; it was not delivered and nobody answered
 	return askExchange{
-		Delivered:         true,
+		Sample:            true,
 		Recipient:         options.to,
 		QueryMessageID:    query.MessageID,
-		Answers:           1,
-		ResponseStatus:    askResponseStatusAnswered,
+		ResponseStatus:    askResponseStatusSample,
 		Query:             query,
 		Answer:            answer,
 		QueryPublicKey:    base64.StdEncoding.EncodeToString(queryPublicKey),
@@ -1507,16 +1517,18 @@ func askServerEndpoint(rawBaseURL string, endpointPath string) (string, error) {
 }
 
 // WO-84: the sample answer text used offline
+// WO-490@v1: it says it is a sample, so that it cannot be read as the addressed agent's answer
 func answerFromWarmContext(question string, responder string, questionType string) string {
 	if strings.Contains(strings.ToLower(question), "which workledger checkout is canonical") {
 		return fmt.Sprintf(
-			"canonical checkout answer from %s (%s): warm context responds directly; no repository scan required",
+			"sample canonical checkout answer, not from %s (%s): nothing was sent",
 			responder,
 			questionType,
 		)
 	}
 
-	return fmt.Sprintf("answer from %s (%s): %s", responder, questionType, question)
+	return fmt.Sprintf("sample answer, not from %s (%s): nothing was sent. The question was: %s",
+		responder, questionType, question)
 }
 
 // WO-84: random tokens for ids and nonces

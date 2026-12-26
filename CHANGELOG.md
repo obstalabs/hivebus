@@ -36,6 +36,9 @@
   the file it points to have different folders. If `--db` named a database elsewhere and an older folder is in the current directory, `serve`
   says so at start; move its contents, or name it with
   `--artifacts-dir` (hivebus/WO-488)
+- `ask` without `--server` is now an error; it used to print a made-up answer as
+  delivered. With `--offline` it prints a sample marked `"sample": true` and
+  `"delivered": false` (hivebus/WO-490)
 
 ### Fixed
 
