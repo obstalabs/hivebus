@@ -36,6 +36,7 @@ work-order derivation as typed JSON threads instead of ad hoc text blobs.`,
 	cmd.AddCommand(newSayCommand())    // WO-153: standalone generic boardroom send.
 	cmd.AddCommand(newInboxCommand())  // WO-153: standalone generic boardroom inbox.
 	cmd.AddCommand(newListenCommand()) // WO-153: bounded boardroom inbox polling.
+	cmd.AddCommand(newGuideCommand())  // WO-476: how an agent uses the three commands above.
 
 	return cmd
 }

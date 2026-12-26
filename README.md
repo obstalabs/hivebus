@@ -155,7 +155,8 @@ Use `hivebus ask` when the message is a bounded signed question/answer exchange;
 use `say`/`inbox`/`listen` when you just need a generic local boardroom. These three
 reach a bus on this machine only. The guide
 [docs/guides/standalone-boardroom.md](docs/guides/standalone-boardroom.md) covers
-the command surface.
+the command surface. Agents have their own guide: [docs/SKILL.md](docs/SKILL.md),
+which `hivebus guide` prints.
 
 ## Usage
 

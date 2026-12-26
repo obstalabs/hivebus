@@ -11,6 +11,9 @@
 - With `--ack`, a failed acknowledgement no longer hides the messages that were
   read: they are printed with the error and the command exits
   non-zero (hivebus/WO-440)
+- `docs/SKILL.md` teaches an agent to use `say`, `inbox` and `listen`, including
+  what its user must allow for Claude Code, Codex and agy. `hivebus guide`
+  prints it, and a test runs every command in it (hivebus/WO-476)
 
 ### Changed
 
