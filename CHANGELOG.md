@@ -20,6 +20,20 @@
 - `localhost`, `localhost.`, the 127.0.0.0/8 addresses and `::1` count as this
   machine, by one rule wherever hivebus asks that question (hivebus/WO-153)
 
+### Fixed
+
+- A poll passes over a task record that cannot be decoded or does not validate,
+  that is stored under an ID other than its own, or whose message ID begins or
+  ends with white space. Such a record used to fail the poll or be offered again
+  and again, holding up the tasks behind it. For up to 1,000 such records the
+  server writes one line each to its error output, after a poll that succeeds,
+  with the record number and the reason, then one line saying there are
+  more (hivebus/WO-464)
+- An intake request that lists one artifact ID both in `thread.evidence` and in
+  `artifacts` is refused before anything is stored. Until now it answered 400
+  and still stored the thread, which could not be read. A thread that is already
+  damaged is not repaired by the upgrade (hivebus/WO-464)
+
 ### Security
 
 - Remote addresses that `answer` reports and `ask` quotes no longer carry their

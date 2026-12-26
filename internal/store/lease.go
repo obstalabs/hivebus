@@ -147,13 +147,16 @@ func (s *Store) PollTask(
 	if err != nil {
 		return PollResult{}, err
 	}
-	task, err := findAvailableTaskTx(ctx, tx, workerID, effectiveCapabilities(capabilities, trusted))
+	// WO-464@v2: a record that cannot be offered is passed over and kept for its line, not allowed to stop the poll
+	passed := passedRecords{limit: s.reported.limit}
+	task, err := findAvailableTaskTx(ctx, tx, workerID, effectiveCapabilities(capabilities, trusted), passed.add)
 	if err != nil {
 		return PollResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return PollResult{}, fmt.Errorf("commit poll: %w", err)
 	}
+	s.reportPassedOver(passed.records) // WO-464@v2: written once the transaction is over
 	if task == nil {
 		return PollResult{Status: PollResultIdle}, nil
 	}
@@ -616,15 +619,17 @@ func findActiveLeaseByWorkerTx(ctx context.Context, tx *sql.Tx, workerID string)
 }
 
 // WO-23: picks the next unclaimed task this worker may take
+// WO-464@v2: a record it cannot offer goes to passOver instead of failing the poll or being offered again and again
 func findAvailableTaskTx(
 	ctx context.Context,
 	tx *sql.Tx,
 	workerID string,
 	capabilities []string,
+	passOver func(sequence int64, why passReason),
 ) (*WorkerTask, error) {
 	rows, err := tx.QueryContext(
 		ctx,
-		`SELECT message_id, thread_id, payload_json
+		`SELECT sequence, thread_id, message_id, typeof(message_id), payload_json
 		 FROM thread_events
 		 WHERE event_kind = ?
 		 ORDER BY sequence ASC`,
@@ -638,22 +643,35 @@ func findAvailableTaskTx(
 	}()
 
 	for rows.Next() {
-		var messageID string
+		var sequence int64
 		var threadID string
+		var storedID sql.NullString
+		var storedType string
 		var payload []byte
-		if err := rows.Scan(&messageID, &threadID, &payload); err != nil {
+		if err := rows.Scan(&sequence, &threadID, &storedID, &storedType, &payload); err != nil {
 			return nil, fmt.Errorf("scan candidate task: %w", err)
 		}
 
 		var envelope model.Envelope
 		if err := json.Unmarshal(payload, &envelope); err != nil {
-			return nil, fmt.Errorf("unmarshal candidate task: %w", err)
+			passOver(sequence, cannotBeOffered) // WO-464@v2: one bad record is reported, not fatal
+			continue
 		}
 		if envelope.Type != model.MessageTypeTaskRequest {
 			continue
 		}
 		if err := envelope.ValidateTaskRequest(); err != nil {
-			return nil, err
+			passOver(sequence, cannotBeOffered) // WO-464@v2: the same for a task that does not validate
+			continue
+		}
+		// WO-464@v2: a claim looks the stored ID up as text, so it finds neither another ID nor one stored as bytes
+		if storedType != "text" || storedID.String != envelope.MessageID {
+			passOver(sequence, cannotBeOffered)
+			continue
+		}
+		if envelope.MessageID != strings.TrimSpace(envelope.MessageID) {
+			passOver(sequence, paddedTaskID) // WO-464@v2: a claim compares a trimmed reply_to with it
+			continue
 		}
 		if !matchesWorker(envelope, workerID, capabilities) {
 			continue

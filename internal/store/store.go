@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,6 +35,11 @@ var (
 // WO-22: the append-only SQLite event log behind every thread
 type Store struct {
 	db *sql.DB
+
+	// WO-464@v2: the records polls passed over and have written a line for
+	reported *reportedRecords
+	// WO-464@v2: writes one line to the server's error output
+	logf func(format string, args ...any)
 }
 
 // WO-22: a thread as replayed from its events
@@ -70,7 +76,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 
-	return &Store{db: db}, nil
+	return &Store{db: db, reported: newReportedRecords(), logf: log.Printf}, nil
 }
 
 // WO-22: releases the database handle
