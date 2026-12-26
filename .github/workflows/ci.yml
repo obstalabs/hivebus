@@ -104,14 +104,31 @@ jobs:
           # WO-180: author name/email alone is user-controlled, so the owner
           # exemption only applies to same-repository PRs opened by the owner.
           # Agents must not rewrite commits to manufacture legal certification.
+          # WO-467: a commit list that is missing, unreadable or empty fails the
+          # check. It is read before the loop, which would hide a failure.
+          if [ -z "${BASE_SHA:-}" ] || [ -z "${HEAD_SHA:-}" ]; then
+            echo "::error::the base or head commit of the pull request is not set"
+            exit 1
+          fi
+          if ! commits="$(git rev-list "$BASE_SHA..$HEAD_SHA")"; then
+            echo "::error::cannot list the commits of the pull request"
+            exit 1
+          fi
+          if [ -z "$commits" ]; then
+            echo "::error::found no commits to check in the pull request"
+            exit 1
+          fi
           missing=0
-          for sha in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+          for sha in $commits; do
             author="$(git show -s --format='%an <%ae>' "$sha")"
             if [ "${TRUSTED_OWNER_PR:-false}" = "true" ] && [ "$author" = "$OWNER_AUTHOR" ]; then
               echo "Owner-authored commit $sha by $author accepted under trusted same-repository DCO policy."
               continue
             fi
-            if ! git show -s --format='%B' "$sha" | grep -qiE "^Signed-off-by: .+ <.+@.+>"; then
+            # WO-467: only a trailer counts, as git's own parser reads the final
+            # trailer block; a matching line elsewhere in the message does not.
+            signoffs="$(git show -s --format='%(trailers:key=Signed-off-by,valueonly,unfold)' "$sha")"
+            if ! grep -qE '^.+ <.+@.+>' <<<"$signoffs"; then
               echo "::error::commit $sha by $author is missing a Signed-off-by trailer (use git commit -s)"
               missing=1
             fi
