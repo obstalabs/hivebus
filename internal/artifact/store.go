@@ -1,6 +1,7 @@
 package artifact
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -8,11 +9,27 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/obstalabs/hivebus/internal/model"
+)
+
+// WO-488@v1: limits on what is read back. Uploads are not limited here (hivebus/WO-449); the body limit is the largest
+// artifact size any edition declares, and a manifest is a few hundred bytes. Variables so tests can lower them.
+var (
+	maxBodyBytes     int64 = 1 << 30
+	maxManifestBytes int64 = 1 << 20
+)
+
+// WO-488@v1: what the store will not use; none of these is the caller's mistake
+var (
+	errNotOrdinary = errors.New("artifact store holds a link or a special file where an ordinary one belongs")
+	errTooLarge    = errors.New("stored artifact is larger than the store reads")
+	errMismatch    = errors.New("stored artifact does not match its digest")
 )
 
 // WO-24: keeps artifact bytes on disk, addressed by digest
@@ -65,8 +82,11 @@ func (s *Store) Put(ctx context.Context, input PutInput) (Manifest, error) {
 		manifest.ContentType = model.DefaultContentType(input.Body)
 	}
 
-	dir := s.digestDir(sha)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(s.root, 0o755); err != nil {
+		return Manifest{}, fmt.Errorf("create artifact root: %w", err)
+	}
+	// WO-488@v1: nothing is written through a link below the root
+	if err := s.folders(sha, true); err != nil {
 		return Manifest{}, fmt.Errorf("create digest dir: %w", err)
 	}
 
@@ -100,7 +120,15 @@ func (s *Store) Get(ctx context.Context, digest string) (Manifest, []byte, error
 		return Manifest{}, nil, errors.New("artifact digest must be a 64-character lowercase hex digest")
 	}
 
-	manifestBytes, err := os.ReadFile(s.manifestPath(digest))
+	// WO-488@v1: the artifact is read from ordinary files in ordinary folders below the root
+	if err := s.folders(digest, false); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return Manifest{}, nil, os.ErrNotExist
+		}
+		return Manifest{}, nil, fmt.Errorf("read artifact folder: %w", err)
+	}
+
+	manifestBytes, err := readOrdinary(s.manifestPath(digest), maxManifestBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return Manifest{}, nil, os.ErrNotExist
@@ -113,7 +141,8 @@ func (s *Store) Get(ctx context.Context, digest string) (Manifest, []byte, error
 		return Manifest{}, nil, fmt.Errorf("parse manifest: %w", err)
 	}
 
-	body, err := os.ReadFile(s.dataPath(digest))
+	// WO-488@v1: the same care for the bytes, with their own limit
+	body, err := readOrdinary(s.dataPath(digest), maxBodyBytes)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return Manifest{}, nil, os.ErrNotExist
@@ -121,7 +150,84 @@ func (s *Store) Get(ctx context.Context, digest string) (Manifest, []byte, error
 		return Manifest{}, nil, fmt.Errorf("read artifact body: %w", err)
 	}
 
+	// WO-488@v1: the bytes go out only if they are what was asked for, and the manifest only if it describes them
+	// (this also closes hivebus/WO-249)
+	sum := sha256.Sum256(body)
+	if hex.EncodeToString(sum[:]) != digest || manifest.SHA256 != digest || manifest.SizeBytes != int64(len(body)) {
+		return Manifest{}, nil, errMismatch
+	}
+
 	return manifest, body, nil
+}
+
+// WO-488@v1: below the root only ordinary folders are followed; the root itself may be a link the operator made
+func (s *Store) folders(digest string, create bool) error {
+	for _, folder := range []string{filepath.Dir(s.digestDir(digest)), s.digestDir(digest)} {
+		if create {
+			if err := os.Mkdir(folder, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+				return err
+			}
+		}
+		info, err := os.Lstat(folder)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return errNotOrdinary
+		}
+	}
+	return nil
+}
+
+// WO-488@v1: reports whether an ordinary file is at path; anything else there is refused
+func ordinaryFile(path string) (bool, error) {
+	info, err := os.Lstat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, err
+	case !info.Mode().IsRegular():
+		return false, errNotOrdinary
+	}
+	return true, nil
+}
+
+// WO-488@v1: reads an ordinary file of at most limit bytes
+func readOrdinary(path string, limit int64) ([]byte, error) {
+	found, err := ordinaryFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, os.ErrNotExist
+	}
+	// O_NONBLOCK: a pipe put there since the check holds nothing up
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = file.Close() }()
+
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errNotOrdinary
+	}
+	if info.Size() > limit {
+		return nil, errTooLarge
+	}
+	// room for one read past the end, so a large body is not copied while the buffer grows
+	data := bytes.NewBuffer(make([]byte, 0, info.Size()+bytes.MinRead))
+	if _, err := data.ReadFrom(io.LimitReader(file, limit+1)); err != nil {
+		return nil, err
+	}
+	if int64(data.Len()) > limit {
+		return nil, errTooLarge
+	}
+	return data.Bytes(), nil
 }
 
 // WO-24: threads refer to artifacts by digest, not by path
@@ -159,10 +265,11 @@ func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileM
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if _, err := os.Stat(path); err == nil {
-		return nil
-	} else if !errors.Is(err, os.ErrNotExist) {
+	// WO-488@v1: what is already there counts only if it is an ordinary file
+	if found, err := ordinaryFile(path); err != nil {
 		return fmt.Errorf("stat artifact path: %w", err)
+	} else if found {
+		return nil
 	}
 
 	temp, err := writeTemp(path, data, mode)
@@ -174,7 +281,8 @@ func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileM
 		cleanupErr := removeTemp(temp)
 		if cleanupErr == nil {
 			// Another writer of the same digest may have published first.
-			if _, statErr := os.Stat(path); statErr == nil {
+			// WO-488@v1: only an ordinary file counts
+			if found, statErr := ordinaryFile(path); statErr == nil && found {
 				return nil
 			}
 		}

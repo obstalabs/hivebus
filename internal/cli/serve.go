@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -35,8 +36,14 @@ func newServeCommand() *cobra.Command {
 			if dbPath == "" {
 				dbPath = filepath.Join(".", ".hivebus", "events.db")
 			}
+			// WO-488@v1: artifacts sit next to the database, not in whatever folder `serve` was started in
 			if artifactsDir == "" {
-				artifactsDir = filepath.Join(".", ".hivebus", "artifacts")
+				artifactsDir = filepath.Join(filepath.Dir(dbPath), "artifacts")
+				if note := leftBehind(artifactsDir); note != "" {
+					if _, err := fmt.Fprintln(cmd.ErrOrStderr(), note); err != nil {
+						return err
+					}
+				}
 			}
 
 			return runServe(
@@ -53,11 +60,32 @@ func newServeCommand() *cobra.Command {
 
 	cmd.Flags().StringVar(&listenAddr, "listen", "127.0.0.1:7081", "Listen address for the HTTP runtime")
 	cmd.Flags().StringVar(&dbPath, "db", "", "Path to the SQLite event log")
-	cmd.Flags().StringVar(&artifactsDir, "artifacts-dir", "", "Path to the local artifact store")
+	// WO-488@v1: the help text names the default
+	cmd.Flags().StringVar(&artifactsDir, "artifacts-dir", "", "Path to the local artifact store (default: the folder artifacts next to the database)")
 	cmd.Flags().StringVar(&tokensFile, "tokens-file", "", "Path to a JSON file containing hashed operator and worker tokens for local auth fallback")
 	cmd.Flags().BoolVar(&authDisabled, "auth-disabled", false, "Disable runtime auth explicitly for local development")
 
 	return cmd
+}
+
+// WO-488@v1: says where artifacts stayed for a user whose folder was in the current directory. It is not read from
+// there unless --artifacts-dir names it.
+func leftBehind(folder string) string {
+	old := filepath.Join(".", ".hivebus", "artifacts")
+	oldInfo, err := os.Stat(old)
+	if err != nil || !oldInfo.IsDir() {
+		return ""
+	}
+	if newInfo, err := os.Stat(folder); err == nil && os.SameFile(oldInfo, newInfo) {
+		return ""
+	}
+	oldPath, oldErr := filepath.Abs(old)
+	newPath, newErr := filepath.Abs(folder)
+	if oldErr != nil || newErr != nil || oldPath == newPath {
+		return ""
+	}
+	return fmt.Sprintf("note: artifacts are kept next to the database, in %q. The folder %q is not read; "+
+		"to keep using it, pass --artifacts-dir.", newPath, oldPath)
 }
 
 // WO-22: runs the HTTP server over the event store

@@ -30,6 +30,12 @@
   `--timeout` (hivebus/WO-481)
 - The time an answer lives counts from when it is sent, and the next heartbeat
   from when the last one was asked for (hivebus/WO-481)
+- Without `--artifacts-dir`, `serve` keeps artifacts in the folder `artifacts`
+  next to the database, no longer in `.hivebus/artifacts` of the directory it is
+  started in. With the default database both are the same folder. The folder is next to the path as you give it, so a link to a database and
+  the file it points to have different folders. If `--db` named a database elsewhere and an older folder is in the current directory, `serve`
+  says so at start; move its contents, or name it with
+  `--artifacts-dir` (hivebus/WO-488)
 
 ### Fixed
 
@@ -73,6 +79,10 @@
   set in the repository only; set the same filter in your global git
   configuration to be answered. This is known from their documentation and has
   not been tried (hivebus/WO-481)
+- `serve` returns an artifact only when its bytes match the digest asked for, and
+  reads and writes it only as ordinary files in ordinary folders inside the
+  artifact folder; the folder you name may itself be a link. A file over 1 GiB is
+  not returned (hivebus/WO-488, hivebus/WO-249)
 - Remote addresses that `answer` reports and `ask` quotes no longer carry their
   user part or query, so `git@host:org/repo` now reads `host:org/repo`, and a
   password or token kept in an address is not sent on (hivebus/WO-478)

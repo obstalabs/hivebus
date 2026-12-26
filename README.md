@@ -99,7 +99,7 @@ Or grab a prebuilt binary for macOS/Linux (amd64/arm64) from the
 Then run the loop in three terminals. The bus binds loopback; nothing leaves your machine.
 
 ```bash
-# terminal 1 -- the bus
+# terminal 1 -- the bus (artifacts are kept next to the database)
 hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db
 
 # terminal 2 -- a warm agent that answers repo_status for this repo
