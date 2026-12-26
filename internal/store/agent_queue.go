@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,6 +104,10 @@ func (s *Store) UpsertChannel(
 		return model.Channel{}, errors.New("store is not initialized")
 	}
 	if err := channel.Validate(); err != nil {
+		return model.Channel{}, err
+	}
+	// WO-516@v1: names follow one rule where they are stored
+	if err := namesKeepRule(channelNames(channel)...); err != nil {
 		return model.Channel{}, err
 	}
 	if ctx == nil {
@@ -232,6 +237,14 @@ func (s *Store) RegisterAgentSession(
 		return AgentSession{}, err
 	}
 	if err := payload.Validate(eventType); err != nil {
+		return AgentSession{}, err
+	}
+	// WO-516@v1: agents copy these into commands
+	if err := namesKeepRule(
+		sizedField{"agent_id", payload.AgentID}, sizedField{"session_id", payload.SessionID},
+		sizedField{"participant_id", payload.ParticipantID},
+		sizedField{"replaces_session_id", payload.ReplacesSessionID},
+	); err != nil {
 		return AgentSession{}, err
 	}
 	if ctx == nil {
@@ -386,12 +399,16 @@ func (s *Store) QueueAgentMessage(
 		return AgentMessageRecord{}, errors.New("body is required")
 	}
 	// WO-492@v1: what one message may hold, checked where it is stored
-	if err := withinLimit(MaxIDBytes,
-		sizedField{"sender_session_id", input.SenderSessionID},
-		sizedField{"sender_participant_id", input.SenderParticipantID},
-		sizedField{"target_participant_id", input.TargetParticipantID},
-		sizedField{"channel_id", input.ChannelID},
-	); err != nil {
+	names := []sizedField{ // WO-516@v1: bounded in size, then held to the name rule
+		{"sender_session_id", input.SenderSessionID},
+		{"sender_participant_id", input.SenderParticipantID},
+		{"target_participant_id", input.TargetParticipantID},
+		{"channel_id", input.ChannelID},
+	}
+	if err := withinLimit(MaxIDBytes, names...); err != nil {
+		return AgentMessageRecord{}, err
+	}
+	if err := namesKeepRule(names...); err != nil { // WO-516@v1
 		return AgentMessageRecord{}, err
 	}
 	if err := withinLimit(MaxMessageBodyBytes, sizedField{"body", input.Body}); err != nil {
@@ -579,8 +596,10 @@ func (s *Store) PeekAgentInbox(
 		return AgentSession{}, nil, ErrAgentSessionNotFound
 	}
 
+	// WO-516@v1: the names are read with the ID, so a message that will be left out takes none of the inbox's room
 	rows, err := tx.QueryContext(ctx, `
-		SELECT rowid, message_id
+		SELECT rowid, message_id, sender_session_id, sender_participant_id, target_participant_id, target_agent_id,
+			channel_id
 		FROM agent_messages
 		WHERE target_participant_id = ? AND state = ?
 		ORDER BY created_at ASC
@@ -593,15 +612,22 @@ func (s *Store) PeekAgentInbox(
 	}()
 
 	records := make([]AgentMessageRecord, 0, limit)
-	var skipped []int64 // WO-483@v1: said after the transaction
+	var skipped []int64  // WO-483@v1: said after the transaction
+	var misnamed []int64 // WO-516@v1: the same, for names outside the rule
 	for rows.Next() {
 		var row int64
 		var messageID string
-		if err := rows.Scan(&row, &messageID); err != nil {
+		var names [5]string // WO-516@v1
+		if err := rows.Scan(&row, &messageID, &names[0], &names[1], &names[2], &names[3], &names[4]); err != nil {
 			return AgentSession{}, nil, fmt.Errorf("scan queued inbox message: %w", err)
 		}
 		if !model.ValidMessageID(messageID) {
 			skipped = append(skipped, row)
+			continue
+		}
+		// WO-516@v1: an earlier version stored names an agent could not type safely into a command
+		if slices.ContainsFunc(names[:], func(name string) bool { return name != "" && !model.ValidName(name) }) {
+			misnamed = append(misnamed, row)
 			continue
 		}
 		record, err := loadAgentMessageRecordTx(ctx, tx, messageID)
@@ -625,6 +651,9 @@ func (s *Store) PeekAgentInbox(
 	}
 	for _, row := range skipped { // WO-483@v1: one line for each, the first time it is met
 		s.sayNameless(row)
+	}
+	for _, row := range misnamed { // WO-516@v1
+		s.sayMisnamed(row)
 	}
 
 	return session, records, nil

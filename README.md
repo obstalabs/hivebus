@@ -147,12 +147,12 @@ hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/boardroom.
 
 # terminal 2 -- Codex or any other process registers and listens
 hivebus listen --server http://127.0.0.1:7097 --insecure \
-  --session-id codex-1 --participant codex/hivebus --ack
+  --session-id 'codex-1' --participant 'codex/hivebus' --ack
 
 # terminal 3 -- another participant sends a plain boardroom message
-echo "please read $HOME/handshake.md and ack" | hivebus say \
-  --server http://127.0.0.1:7097 --insecure \
-  --from architect/hivebus --session-id architect-1 --to codex/hivebus
+hivebus say --server http://127.0.0.1:7097 --insecure \
+  --from 'architect/hivebus' --session-id 'architect-1' --to 'codex/hivebus' \
+  'please read handshake.md in your home folder and ack'
 ```
 
 Use `hivebus ask` when the message is a bounded signed question/answer exchange;

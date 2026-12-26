@@ -133,6 +133,12 @@
   pass (hivebus/WO-492)
 - The SSH guide says who can reach the forwarded port on the remote machine, and
   to use only one that nobody else uses (hivebus/WO-495)
+- Registering a session, sending a message and creating a channel take only names
+  that start with a letter or digit and hold only letters, digits and
+  `. _ - / : @`; a name with a space, a quote or an accented letter is refused
+  there from now on. `inbox` and `listen` leave out a stored message that carries
+  another name and count it in `left_out`; with an older server such messages can
+  hold up newer ones until they expire, so update the server (hivebus/WO-516)
 
 ## [0.3.6] - 2026-12-26
 

@@ -33,26 +33,26 @@ Register a participant and wait for messages:
 
 ```bash
 hivebus listen --server http://127.0.0.1:7097 --insecure \
-  --session-id codex-1 \
-  --participant codex/hivebus \
+  --session-id 'codex-1' \
+  --participant 'codex/hivebus' \
   --ack
 ```
 
 Send a message from another process:
 
 ```bash
-echo "please read $HOME/handshake.md and ack" | hivebus say \
-  --server http://127.0.0.1:7097 --insecure \
-  --from architect/hivebus \
-  --session-id architect-1 \
-  --to codex/hivebus
+hivebus say --server http://127.0.0.1:7097 --insecure \
+  --from 'architect/hivebus' \
+  --session-id 'architect-1' \
+  --to 'codex/hivebus' \
+  'please read handshake.md in your home folder and ack'
 ```
 
 Read an inbox once instead of waiting:
 
 ```bash
 hivebus inbox --server http://127.0.0.1:7097 --insecure \
-  --session-id codex-1 \
+  --session-id 'codex-1' \
   --ack
 ```
 
@@ -65,6 +65,10 @@ One read prints at most 24 KiB; a single message larger than that is printed by 
 When more waits, the output says `"more_waiting": true`, and reading again with `--ack`
 brings the next ones. The server refuses a message body over 64 KiB, and a name or ID
 over 256 bytes.
+
+A name or ID starts with a letter or digit and holds only letters, digits and
+`. _ - / : @`. The server refuses anything else, and `inbox` and `listen` leave out a
+message that carries one, counting it in `"left_out"`.
 
 ## Who sent it
 
@@ -83,15 +87,15 @@ operator credentials by reference from your caller environment:
 hivebus say --server http://127.0.0.1:7097 \
   --operator-token "$HIVEBUS_OPERATOR_BEARER" \
   --worker-token "$HIVEBUS_WORKER_BEARER" \
-  --from architect/hivebus \
-  --session-id architect-1 \
-  --to codex/hivebus \
-  "status?"
+  --from 'architect/hivebus' \
+  --session-id 'architect-1' \
+  --to 'codex/hivebus' \
+  'status?'
 
 hivebus listen --server http://127.0.0.1:7097 \
   --worker-token "$HIVEBUS_WORKER_BEARER" \
-  --session-id codex-1 \
-  --participant codex/hivebus \
+  --session-id 'codex-1' \
+  --participant 'codex/hivebus' \
   --ack
 ```
 

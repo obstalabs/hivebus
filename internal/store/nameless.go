@@ -25,6 +25,16 @@ type namelessRecord struct {
 
 // WO-483@v1: writes the line for a record the first time it is met
 func (s *Store) sayNameless(row int64) {
+	s.sayLeftOut(row, "has an ID no client can acknowledge") // WO-516@v1
+}
+
+// WO-516@v1: the line for a record whose names break the name rule, with nothing a sender chose
+func (s *Store) sayMisnamed(row int64) {
+	s.sayLeftOut(row, "carries a name outside the rule")
+}
+
+// WO-516@v1: one line for each record left out of inboxes, whatever the reason
+func (s *Store) sayLeftOut(row int64, why string) {
 	nameless.Lock()
 	defer nameless.Unlock()
 
@@ -33,5 +43,5 @@ func (s *Store) sayNameless(row int64) {
 		return
 	}
 	nameless.said[key] = true
-	log.Printf("hivebus: message record %d has an ID no client can acknowledge; inboxes leave it out", row)
+	log.Printf("hivebus: message record %d %s; inboxes leave it out", row, why)
 }

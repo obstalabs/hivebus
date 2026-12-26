@@ -107,6 +107,7 @@ type boardroomInboxResponse struct {
 	Session     boardroomAgentSession    `json:"session"`
 	Messages    []boardroomMessageRecord `json:"messages"`
 	MoreWaiting bool                     `json:"more_waiting"` // WO-492@v1
+	LeftOut     int                      `json:"-"`            // WO-516@v1: counted here, never taken from a server
 }
 
 // WO-153: what inbox prints
@@ -116,6 +117,7 @@ type boardroomInboxOutput struct {
 	Messages    []boardroomMessageRecord `json:"messages"`
 	Delivered   []string                 `json:"delivered,omitempty"`
 	MoreWaiting bool                     `json:"more_waiting,omitempty"` // WO-492@v1
+	LeftOut     int                      `json:"left_out,omitempty"`     // WO-516@v1: names outside the rule
 	Error       string                   `json:"error,omitempty"`        // WO-440: an acknowledgement that failed.
 }
 
@@ -126,6 +128,7 @@ type boardroomListenOutput struct {
 	Messages    []boardroomMessageRecord `json:"messages,omitempty"`
 	Delivered   []string                 `json:"delivered,omitempty"`    // WO-172: mirror inbox --ack receipt reporting.
 	MoreWaiting bool                     `json:"more_waiting,omitempty"` // WO-492@v1
+	LeftOut     int                      `json:"left_out,omitempty"`     // WO-516@v1: names outside the rule
 	Error       string                   `json:"error,omitempty"`
 }
 
@@ -302,13 +305,18 @@ func runBoardroomSay(ctx context.Context, out io.Writer, options boardroomOption
 	if err := boardroomRequest(ctx, options, http.MethodPost, "/v0/agents/messages/send", options.operatorToken, request, &response); err != nil {
 		return err
 	}
+	// WO-516@v1: an older server can return a name the target registered outside the rule; it is not printed
+	targetAgentID := response.Message.TargetAgentID
+	if !model.ValidName(targetAgentID) {
+		targetAgentID = ""
+	}
 	return writeJSON(out, boardroomSendOutput{
 		Status:              firstNonEmpty(response.Status, "queued"),
 		MessageID:           firstNonEmpty(response.Message.MessageID, messageID),
 		SenderSessionID:     firstNonEmpty(response.Message.SenderSessionID, options.sessionID),
 		SenderParticipantID: firstNonEmpty(response.Message.SenderParticipantID, options.from),
 		TargetParticipantID: firstNonEmpty(response.Message.TargetParticipantID, options.to),
-		TargetAgentID:       response.Message.TargetAgentID,
+		TargetAgentID:       targetAgentID, // WO-516@v1
 	})
 }
 
@@ -318,7 +326,8 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 		return err
 	}
 	response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
-	if err != nil && len(response.Messages) == 0 {
+	var held heldUpError // WO-516@v1
+	if err != nil && len(response.Messages) == 0 && !errors.As(err, &held) {
 		return err
 	}
 	// WO-440: what was read is printed even when an acknowledgement failed, and the command still fails.
@@ -328,6 +337,10 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 		Messages:    response.Messages,
 		Delivered:   delivered,
 		MoreWaiting: response.MoreWaiting,
+		LeftOut:     response.LeftOut, // WO-516@v1
+	}
+	if errors.As(err, &held) { // WO-516@v1
+		output.Status = "blocked"
 	}
 	if err != nil {
 		output.Error = shortened(err.Error())
@@ -347,6 +360,12 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 	options.deadline = deadline // WO-445@v1: a silent bus must not hold listen past its --timeout
 	for {
 		response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
+		var held heldUpError // WO-516@v1: an older server that shows nothing is said at once, not waited on
+		if errors.As(err, &held) {
+			_ = writeJSON(out, boardroomListenOutput{Status: "blocked", Session: response.Session, LeftOut: held.leftOut,
+				Error: shortened(err.Error())})
+			return err
+		}
 		if err != nil && len(response.Messages) == 0 {
 			_ = writeJSON(out, boardroomListenOutput{Status: "bus_down", Error: shortened(err.Error())})
 			return err
@@ -359,6 +378,7 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 				Messages:    response.Messages,
 				Delivered:   delivered,
 				MoreWaiting: response.MoreWaiting,
+				LeftOut:     response.LeftOut, // WO-516@v1
 			}
 			if err != nil {
 				output.Error = shortened(err.Error())
@@ -369,7 +389,8 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 			return err
 		}
 		if !boardroomNow().Before(deadline) || options.timeout <= 0 || options.pollInterval <= 0 {
-			return writeJSON(out, boardroomListenOutput{Status: "timeout", Session: response.Session})
+			return writeJSON(out, boardroomListenOutput{Status: "timeout", Session: response.Session,
+				LeftOut: response.LeftOut}) // WO-516@v1
 		}
 		boardroomSleep(options.pollInterval)
 	}
@@ -389,6 +410,12 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 	}
 	if response.Status == "" {
 		response.Status = "ok"
+	}
+	// WO-516@v1: before anything is measured or acknowledged, so that only what can be printed counts
+	full := len(response.Messages) >= olderServerRead
+	leaveOutMisnamed(&response)
+	if full && response.LeftOut > 0 && len(response.Messages) == 0 {
+		return response, nil, heldUpError{leftOut: response.LeftOut}
 	}
 	// WO-492@v1: what is left out is not acknowledged, so a later read brings it
 	if err := keepWhatPrints(&response, options.ack); err != nil {
@@ -416,7 +443,7 @@ func keepWhatPrints(response *boardroomInboxResponse, ack bool) error {
 	for count := 2; count <= len(response.Messages); count++ {
 		// listen's output is the longer of the two shapes; delivered ids are only printed with --ack
 		sample := boardroomListenOutput{Status: "message", Session: response.Session,
-			Messages: response.Messages[:count], MoreWaiting: true}
+			Messages: response.Messages[:count], MoreWaiting: true, LeftOut: response.LeftOut} // WO-516@v1
 		if ack {
 			for _, record := range sample.Messages {
 				sample.Delivered = append(sample.Delivered, record.Message.MessageID)
@@ -588,6 +615,10 @@ func (options boardroomOptions) validateSay() error {
 		return errors.New("from is required")
 	case options.to == "":
 		return errors.New("to is required")
+	case !model.ValidName(options.from): // WO-516@v1
+		return nameRefusal("from")
+	case !model.ValidName(options.to): // WO-516@v1
+		return nameRefusal("to")
 	case options.ttl < 0:
 		return errors.New("ttl must be non-negative")
 	case !options.insecure && options.operatorToken == "":
@@ -630,6 +661,10 @@ func (options boardroomOptions) validateCommon() error {
 	switch {
 	case options.sessionID == "":
 		return errors.New("session-id is required")
+	case !model.ValidName(options.sessionID): // WO-516@v1: the server refuses it; an older one would take it
+		return nameRefusal("session-id")
+	case options.participantID != "" && !model.ValidName(options.participantID): // WO-516@v1
+		return nameRefusal("participant")
 	case options.leaseDuration <= 0:
 		return errors.New("lease-duration must be positive")
 	case !options.insecure && options.workerToken == "":

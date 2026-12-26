@@ -1621,6 +1621,8 @@ func (options askOptions) validate() error {
 		return errors.New("from is required")
 	case options.to == "":
 		return errors.New("to is required")
+	case !model.ValidName(options.to): // WO-516@v1: the name is written into a line of the pin file
+		return nameRefusal("to")
 	case options.questionType == "":
 		return errors.New("type is required")
 	case isRepoStatusQuestionType(options.questionType) && options.repoPath == "":

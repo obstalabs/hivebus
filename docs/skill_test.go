@@ -151,14 +151,17 @@ func TestEveryCommandInTheGuideRuns(t *testing.T) {
 	}
 
 	join := blockWith(t, blocks["sh"], "hivebus listen", "--participant")
-	say := blockWith(t, blocks["sh"], "hivebus say")
+	say := blockWith(t, blocks["sh"], "hivebus say", "Answer with the number")
+	heredoc := blockWith(t, blocks["sh"], "hivebus say", "<<") // WO-516@v1
 	wait := blockWith(t, blocks["sh"], "hivebus listen", "--ack")
 	inbox := blockWith(t, blocks["sh"], "hivebus inbox")
 	version := blockWith(t, blocks["sh"], "hivebus version")
-	if len(blocks["sh"]) != 6 {
-		t.Fatalf("the guide has %d command blocks; this test runs 6 kinds", len(blocks["sh"]))
+	if len(blocks["sh"]) != 7 { // WO-516@v1: the heredoc example is run too
+		t.Fatalf("the guide has %d command blocks; this test runs 7 kinds", len(blocks["sh"]))
 	}
-	me, peer := flagValue(t, join, "--participant"), flagValue(t, say, "--to")
+	// WO-516@v1: the guide quotes its names, and the peer is named without the quotes
+	me := strings.Trim(flagValue(t, join, "--participant"), "'")
+	peer := strings.Trim(flagValue(t, say, "--to"), "'")
 	peerJoins := "hivebus listen --server http://" + guideAddress + " --insecure --session-id peer-session" +
 		" --participant " + peer + " --timeout 0s --ack"
 	peerSays := func(text string) {
@@ -201,4 +204,5 @@ func TestEveryCommandInTheGuideRuns(t *testing.T) {
 			t.Errorf("not valid JSON:\n%s", block)
 		}
 	}
+	checkGuideHeredoc(t, run, dir, heredoc, peer) // WO-516@v1
 }
