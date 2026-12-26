@@ -39,6 +39,8 @@
   A thread already damaged this way is not repaired by the upgrade. A sender
   whose reply was lost should know that 409 on the retry can mean the first
   upload succeeded (hivebus/WO-455)
+- First registrations that arrive together are no longer refused with
+  `duplicate column name` (hivebus/WO-434)
 
 ## [0.3.5] - 2026-12-23
 
