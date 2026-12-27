@@ -118,8 +118,9 @@
 - `ask` compares the remote address as written in git configuration, as
   `answer` reports it, so rewrite rules of yours no longer refuse an honest
   answer or show up in its errors. A remote address that `ask` prints carries no
-  user part; `answer_redacted` says when the printed answer was changed, which
-  then no longer matches its signature (hivebus/WO-489, hivebus/WO-259)
+  user part; `answer_redacted` says when the printed answer was changed, for a
+  user part or for hidden characters printed as escapes, which then no longer
+  matches its signature (hivebus/WO-489, hivebus/WO-259)
 - Remote addresses that `answer` reports and `ask` quotes no longer carry their
   user part or query, so `git@host:org/repo` now reads `host:org/repo`, and a
   password or token kept in an address is not sent on. An `@` in a path is part

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/obstalabs/hivebus/internal/model"
+	"github.com/obstalabs/hivebus/internal/safetext"
 	"github.com/spf13/cobra"
 )
 
@@ -102,7 +103,7 @@ type askExchange struct {
 	RemoteCheck       string         `json:"remote_check,omitempty"`       // WO-123: remote-fingerprint check outcome (match | unavailable).
 	Query             model.Envelope `json:"query"`
 	Answer            model.Envelope `json:"answer"`
-	AnswerRedacted    bool           `json:"answer_redacted,omitempty"` // WO-489@v1: the printed answer is not the signed one: user parts are removed.
+	AnswerRedacted    bool           `json:"answer_redacted,omitempty"` // WO-489@v2: the printed answer is not the signed one: user parts removed, or hidden characters escaped.
 	QueryPublicKey    string         `json:"query_public_key"`
 	AnswerPublicKey   string         `json:"answer_public_key"`
 	DeferredFollowups []string       `json:"deferred_followups"`
@@ -918,14 +919,15 @@ func validateLiveAskRepoStatusObservation(
 
 	// WO-123: remote-fingerprint anchor. Hard-reject a mismatch whenever an expectation
 	// is explicit or locally derivable; only an absent expectation is named unavailable.
-	remoteCheck, err := verifyRepoStatusRemote(addressedRepoID, expectRemote, payload.Remote)
+	// WO-518@v1: reading the addressed repository is held to a time limit
+	// WO-481@v2: one limit over the remote and the identity together
+	ctx, cancel := context.WithTimeout(context.Background(), askRepositoryTimeLimit)
+	defer cancel()
+	remoteCheck, err := verifyRepoStatusRemoteWithin(ctx, addressedRepoID, expectRemote, payload.Remote)
 	if err != nil {
 		return observationVerification{}, err
 	}
 
-	// WO-518@v1: reading the addressed repository is held to a time limit
-	ctx, cancel := context.WithTimeout(context.Background(), askRepositoryTimeLimit)
-	defer cancel()
 	expectedGitDir, expectedDev, expectedIno, resolved := addressedRepoGitIdentity(ctx, addressedRepoID)
 	if ctx.Err() != nil {
 		return observationVerification{}, errAddressedRepositorySlow
@@ -957,12 +959,16 @@ func validateLiveAskRepoStatusObservation(
 // error; an absent expectation is reported as unavailable, never silently matched.
 // WO-123: compares the signed remote with the expected one, after normalizing
 func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), askRepositoryTimeLimit)
+	defer cancel()
+	return verifyRepoStatusRemoteWithin(ctx, addressedRepoID, expectRemote, signedRemote)
+}
+
+// WO-481@v2: the same check within a limit the caller already runs
+func verifyRepoStatusRemoteWithin(ctx context.Context, addressedRepoID, expectRemote, signedRemote string) (string, error) {
 	expected := strings.TrimSpace(expectRemote)
 	explicit := expected != ""
 	if !explicit {
-		// WO-518@v1
-		ctx, cancel := context.WithTimeout(context.Background(), askRepositoryTimeLimit)
-		defer cancel()
 		origin, err := addressedRepoOrigin(ctx, addressedRepoID)
 		if ctx.Err() != nil {
 			return "", errAddressedRepositorySlow
@@ -1521,7 +1527,13 @@ func writeAskJSON(writer io.Writer, exchange askExchange) error {
 	if err != nil {
 		return fmt.Errorf("print answer: %w", err)
 	}
-	exchange.Answer.Payload, exchange.AnswerRedacted = payload, changed
+	exchange.Answer.Payload = payload
+	// WO-489@v2: printing escapes hidden characters, which changes the bytes of the signed answer too
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("print answer: %w", err)
+	}
+	exchange.AnswerRedacted = changed || !bytes.Equal(safetext.JSON(encoded), encoded)
 
 	return writeJSON(writer, exchange) // WO-485@v1
 }
