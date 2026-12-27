@@ -402,7 +402,10 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 			return writeJSON(out, boardroomListenOutput{Status: "timeout", Session: response.Session,
 				LeftOut: response.LeftOut}) // WO-516@v1
 		}
-		boardroomSleep(options.pollInterval)
+		// WO-538@v1
+		if err := pause(ctx, boardroomSleep, options.pollInterval, deadline.Sub(boardroomNow())); err != nil {
+			return err
+		}
 	}
 }
 

@@ -132,6 +132,8 @@
 - What an earlier version stored about a recipient's session no longer hides a
   message sent now or makes the reply too large to read, and `left_out` counts
   only messages the session may read (hivebus/WO-530)
+- `listen` and `ask` sleep no longer than what is left of `--timeout`, and
+  ending the command ends the sleep (hivebus/WO-538)
 - With login off, the server now refuses requests that a browser marks as coming
   from a page, any page, requests that
   name another host, and connections that do not come from this machine, before

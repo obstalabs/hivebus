@@ -742,7 +742,10 @@ func (transport askLiveTransport) awaitAnswer(
 			}
 			return askAnswerWaitResult{}, nil
 		}
-		transport.sleeper()(options.pollInterval)
+		// WO-538@v1
+		if err := pause(transport.ctx, transport.sleeper(), options.pollInterval, deadline.Sub(now())); err != nil {
+			return askAnswerWaitResult{}, err
+		}
 	}
 }
 
