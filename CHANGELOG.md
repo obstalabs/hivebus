@@ -127,6 +127,8 @@
   reported as `(unreadable address)` and matches none, as is an `http`, `https`,
   `ssh`, `file` or `git` address that holds `?` or `#` (hivebus/WO-478,
   hivebus/WO-520)
+- A read that is blocked by messages with unusable names says `more_waiting`
+  too (hivebus/WO-492)
 - What an earlier version stored about a recipient's session no longer hides a
   message sent now or makes the reply too large to read, and `left_out` counts
   only messages the session may read (hivebus/WO-530)

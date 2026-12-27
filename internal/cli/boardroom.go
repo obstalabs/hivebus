@@ -386,7 +386,8 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 		var taken takenSessionError // WO-519@v1: so is a session under another name
 		if errors.As(err, &held) || errors.As(err, &taken) {
 			_ = writeJSON(out, boardroomListenOutput{Status: "blocked", Session: response.Session, LeftOut: held.leftOut,
-				Error: shortened(err.Error())})
+				MoreWaiting: response.MoreWaiting, // WO-492@v2
+				Error:       shortened(err.Error())})
 			return err
 		}
 		if err != nil && len(response.Messages) == 0 {
@@ -431,6 +432,7 @@ func boardroomFetchAndMaybeAck(ctx context.Context, out io.Writer, options board
 	leaveOutMisnamed(&response)
 	emptyLongWords(&response) // WO-516@v2
 	if full && response.LeftOut > 0 && len(response.Messages) == 0 {
+		response.MoreWaiting = true // WO-492@v2: a blocked read has more behind it too
 		return response, heldUpError{leftOut: response.LeftOut}
 	}
 	response.LeftOut += max(response.ServerLeftOut, 0) // WO-530@v1

@@ -83,6 +83,8 @@ type talkPrinted struct {
 	Delivered []string `json:"delivered"`
 	LeftOut   int      `json:"left_out"`
 	Error     string   `json:"error"`
+
+	MoreWaiting bool `json:"more_waiting"`
 }
 
 // WO-516@v1: runs one talk command and returns what it printed, raw and read
@@ -165,7 +167,7 @@ func TestTalkSaysWhenAnOlderServerHoldsUpTheInbox(t *testing.T) {
 		}
 		started := time.Now()
 		raw, printed, err := runTalk(t, command(), args...)
-		if err == nil || printed.Status != "blocked" || printed.LeftOut != 32 ||
+		if err == nil || printed.Status != "blocked" || printed.LeftOut != 32 || !printed.MoreWaiting ||
 			!strings.Contains(printed.Error, "update") {
 			t.Errorf("%s: err %v, printed %s, want an error that says to update the server", name, err, raw)
 		}
