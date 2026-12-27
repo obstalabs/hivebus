@@ -20,6 +20,12 @@
 - `localhost`, `localhost.`, the 127.0.0.0/8 addresses and `::1` count as this
   machine, by one rule wherever hivebus asks that question (hivebus/WO-153)
 
+### Security
+
+- Remote addresses that `answer` reports and `ask` quotes no longer carry their
+  user part or query, so `git@host:org/repo` now reads `host:org/repo`, and a
+  password or token kept in an address is not sent on (hivebus/WO-478)
+
 ## [0.3.6] - 2026-12-26
 
 ### Fixed

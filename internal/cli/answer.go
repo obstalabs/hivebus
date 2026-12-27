@@ -1096,6 +1096,7 @@ func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, req
 	if err != nil {
 		remote = ""
 	}
+	remote = withoutUserPart(remote) // WO-478@v2: nothing downstream sees a password kept in the address.
 	status, err := runGit(ctx, repoPath, "status", "--porcelain")
 	if err != nil {
 		return repoStatusFacts{}, err

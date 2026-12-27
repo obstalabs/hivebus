@@ -950,14 +950,17 @@ func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) 
 	if expected == "" {
 		return askRemoteCheckUnavailable, nil
 	}
-	if normalizeRemoteURL(expected) == normalizeRemoteURL(signedRemote) {
+	// WO-478@v2: both sides are compared, and quoted, without their user parts; an address with nothing left
+	// matches nothing.
+	signed, expected := withoutUserPart(signedRemote), withoutUserPart(expected)
+	if signed != "" && normalizeRemoteURL(expected) == normalizeRemoteURL(signed) {
 		return askRemoteCheckMatch, nil
 	}
 	if explicit {
-		return "", fmt.Errorf("answer observed wrong remote: signed remote %q does not match --expect-remote %q", signedRemote, expected)
+		return "", fmt.Errorf("answer observed wrong remote: signed remote %q does not match --expect-remote %q", signed, expected)
 	}
 
-	return "", fmt.Errorf("answer observed wrong remote: signed remote %q does not match addressed repo origin %q", signedRemote, expected)
+	return "", fmt.Errorf("answer observed wrong remote: signed remote %q does not match addressed repo origin %q", signed, expected)
 }
 
 // addressedRepoOrigin derives the addressed repo's origin URL from a local clone, so a

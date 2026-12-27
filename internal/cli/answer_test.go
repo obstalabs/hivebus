@@ -367,8 +367,9 @@ func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	if facts.RepoID != canonicalPath {
 		t.Fatalf("repo_id = %q, want %q", facts.RepoID, canonicalPath)
 	}
-	if facts.Remote != "git@example.com:obstalabs/hivebus.git" {
-		t.Fatalf("remote = %q, want origin URL", facts.Remote)
+	// WO-478@v2: the origin URL, without its user part.
+	if facts.Remote != "example.com:obstalabs/hivebus.git" {
+		t.Fatalf("remote = %q, want origin URL without its user part", facts.Remote)
 	}
 	if facts.Branch != "main" {
 		t.Fatalf("branch = %q, want main", facts.Branch)
