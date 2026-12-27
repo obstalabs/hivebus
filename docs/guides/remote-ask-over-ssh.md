@@ -94,8 +94,10 @@ Open the reverse tunnel so the remote can reach that loopback port as its own `l
 ssh -N -R 127.0.0.1:7097:127.0.0.1:7097 user@worker-vm
 ```
 
-Now `http://127.0.0.1:7097` on the **remote** is the operator's bus. Both binds are
-loopback, so nothing listens on a public interface — but loopback is not private.
+Now `http://127.0.0.1:7097` on the **remote** is the operator's bus. `ssh` asks for loopback on both
+ends, but a remote server set to `GatewayPorts yes` listens on every address whatever you ask. Check
+on the remote with `ss -ltn` (or `netstat -an`): the line for port 7097 must show `127.0.0.1`, not
+`0.0.0.0` or `*`. And loopback is not private.
 **Anyone with an account on the remote machine, and any program running there, can reach
 this port**, and the bus runs without login, so they can use it as fully as you can:
 read inboxes and send under any name. Use only a remote machine that nobody else uses.
@@ -250,7 +252,7 @@ and pin it explicitly with `--answer-public-key-file`.
   already opens. Confidentiality and the wire are SSH's job; message authenticity is the
   ed25519 signature's job.
 - **Loopback on both ends, which is not private.** serve binds `127.0.0.1`; the `-R` forward
-  binds `127.0.0.1` on the remote. Nothing listens on a public interface, but every program on
+  asks for `127.0.0.1` on the remote, which the remote's `GatewayPorts yes` overrides. Every program on
   the remote machine can reach the forwarded port (see [the tunnel](#2-the-tunnel)).
 - **The binding level is named, never inflated.** Cross-machine, the asker cannot stat the
   remote `.git` inode, so it reports `repo_id_only` — the honest remote tier — not a same-host

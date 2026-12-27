@@ -17,7 +17,7 @@ only when the proxy runs on this machine. For a bus on another machine, forward 
 port over SSH and give the local end:
 
 ```bash
-ssh -N -L 7097:127.0.0.1:7097 user@host
+ssh -N -L 127.0.0.1:7097:127.0.0.1:7097 user@host
 ```
 
 Loopback is not private: **every account and every program on either machine can reach

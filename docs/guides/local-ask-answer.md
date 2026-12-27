@@ -191,6 +191,11 @@ out-of-band trust path.
 
 Other classes (`file_provenance`, etc.) are separate WOs and may not be built yet.
 
+### Give the answerer its own name
+
+A running `answer` takes every message sent to its name, plain text from `say` included, and
+marks it read without showing it. Do not use that name for `inbox` or `listen`.
+
 ### How `dirty` is told
 
 `answer` reads the repository's configuration, then asks `git status` in the repository
@@ -204,8 +209,11 @@ content filters run with only a few of your shell's variables, so:
 - A filter of yours whose `clean` or `process` command a repository's configuration sets
   otherwise, to nothing included, refuses the answer if a tracked file uses it. `git status`
   would run the repository's command, and `answer` does not.
+- A long-running filter that does not offer to clean is told by starting it a second time;
+  one that answers differently then is taken at its second word.
 - A Python filter (3.11 or newer) does not load modules from the repository, unless its
-  own command or wrapper puts the repository or an empty entry into `PYTHONPATH`. Nor can
+  own command or wrapper puts the repository or an empty entry into `PYTHONPATH`, or starts Python
+  with `-E`. Nor can
   it import a module that lies next to its script; add this line to the script before
   those imports:
   `import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))`.

@@ -111,7 +111,9 @@ hivebus listen --server http://127.0.0.1:7081 --insecure \
 `--expect-participant` is your name again. The command fails if your session is under
 another one, which means that something else is using your session ID.
 
-`--ack` gives you each message once. On `timeout`, run the command again to keep
+`--ack` marks what it printed as read, so your next read does not bring it again (two readers
+at the same moment can both get it). Do not use the name of a running `hivebus answer`: it
+takes plain text too and marks it read. On `timeout`, run the command again to keep
 waiting. `listen` can end some seconds after `--timeout`, when the bus is slow, so keep
 `--timeout` at least ten seconds below the time limit of your shell tool.
 
