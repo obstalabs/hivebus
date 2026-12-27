@@ -184,11 +184,13 @@ hivebus inbox --server http://127.0.0.1:7081 --insecure \
 ## Exit codes
 
 - 0: success. A `listen` that times out is a success.
-- 1: failure. The reason is printed, and `listen` puts it in `error`.
+- 1: failure. The reason is printed. `listen` puts it in `error` too, unless it refused
+  the command itself, such as a bad flag value.
 
 With `--ack`, if marking a message as read fails, the messages are still printed, with
-`error` set and exit code 1. A message that is not listed in `delivered` will be shown
-again.
+`error` set and exit code 1. A message that is not listed in `delivered` is normally
+shown again, but not if the bus had marked it and only its answer was lost, or if it has
+expired since. Use what was printed.
 
 ## Errors
 

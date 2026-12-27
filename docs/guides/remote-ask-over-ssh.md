@@ -82,8 +82,8 @@ dispatch guide. This runbook is the manual path that handoff automates.
 Start the bus on the operator, bound to loopback:
 
 ```sh
-# operator: the bus (WORKLEDGER_API_KEY unset so serve does not reach workledger)
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+# operator: the bus
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db --artifacts-dir ~/.hivebus/art
 ```
 
@@ -123,7 +123,7 @@ The remote worker is the warm answerer for its own checkout; the operator asks i
 
 ```fish
 # --- remote (worker-vm): the warm answerer for THIS remote checkout ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
     --signing-key (cat ~/.hivebus/wl.seed) \
     --repo /home/worker/checkout-api --project checkout-api
@@ -141,7 +141,7 @@ echo "what repo status did you observe?" | hivebus ask \
 
 ```bash
 # --- remote (worker-vm): the warm answerer ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
     --signing-key "$(cat ~/.hivebus/wl.seed)" \
     --repo /home/worker/checkout-api --project checkout-api
@@ -158,7 +158,7 @@ echo "what repo status did you observe?" | hivebus ask \
 
 ```sh
 # --- remote (worker-vm): use the repo's absolute path on the remote ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
     --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
     --repo /home/worker/checkout-api --project checkout-api
@@ -189,7 +189,7 @@ expand against the remote's own `$HOME`.
 
 ```bash
 # --- operator: the warm answerer (its own repo, operator-local path) ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent architect/operator --session-id operator-1 \
     --signing-key "$(cat ~/.hivebus/wl.seed)" \
     --repo /Users/operator/checkout-api --project checkout-api

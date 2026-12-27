@@ -53,12 +53,11 @@ distributes that declared key; the asker decides whether to trust it.
 
 ```fish
 # --- terminal 1: the bus ---
-# WORKLEDGER_API_KEY is unset for serve so it does not try to reach workledger.
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db --artifacts-dir ~/.hivebus/art
 
 # --- terminal 2: the warm answerer (repo_status for THIS repo) ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
     --signing-key (cat ~/.hivebus/wl.seed) \
     --repo ~/dev/obstalabs-github/hivebus --project hivebus
@@ -67,6 +66,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 	echo "which checkout is canonical and what is HEAD?" | hivebus ask \
 	    --server http://127.0.0.1:7097 --insecure \
 	    --to workledger/agent --from architect/session --type repo_status \
+	    --repo ~/dev/obstalabs-github/hivebus \
 	    --session-id asker-1 --timeout 6s
 ```
 
@@ -79,11 +79,11 @@ not `$(cmd)`.
 
 ```bash
 # --- terminal 1: the bus ---
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db --artifacts-dir ~/.hivebus/art
 
 # --- terminal 2: the warm answerer ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
     --signing-key "$(cat ~/.hivebus/wl.seed)" \
     --repo ~/dev/obstalabs-github/hivebus --project hivebus
@@ -92,6 +92,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 echo "which checkout is canonical and what is HEAD?" | hivebus ask \
     --server http://127.0.0.1:7097 --insecure \
     --to workledger/agent --from architect/session --type repo_status \
+    --repo ~/dev/obstalabs-github/hivebus \
     --session-id asker-1 --timeout 6s
 ```
 
@@ -103,11 +104,11 @@ Identical to bash (the `VAR=$(...)` and `$(...)` forms are POSIX):
 
 ```sh
 # terminal 1
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db "$HOME/.hivebus/bus.db" --artifacts-dir "$HOME/.hivebus/art"
 
 # terminal 2
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
     --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
     --repo "$HOME/dev/obstalabs-github/hivebus" --project hivebus
@@ -116,6 +117,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 echo "which checkout is canonical and what is HEAD?" | hivebus ask \
     --server http://127.0.0.1:7097 --insecure \
     --to workledger/agent --from architect/session --type repo_status \
+    --repo "$HOME/dev/obstalabs-github/hivebus" \
     --session-id asker-1 --timeout 6s
 ```
 
@@ -125,6 +127,11 @@ echo "which checkout is canonical and what is HEAD?" | hivebus ask \
 
 Run one `answer` per repo you want queryable. Give each a distinct `--agent`,
 `--session-id`, `--repo`, and stable seed:
+
+```sh
+# its own stable seed, one time only
+head -c 32 /dev/urandom | base64 > ~/.hivebus/wl-repo.seed
+```
 
 ```sh
 # a second answerer for the workledger repo
@@ -226,12 +233,13 @@ while `answer` reads it is not held back; they already act with your rights.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `WORKLEDGER_API_KEY requires WORKLEDGER_URL or WORKLEDGER_HOST` | serve sees the workledger key | prefix with `env -u WORKLEDGER_API_KEY` (already in the commands above) |
+| `WORKLEDGER_API_KEY requires WORKLEDGER_URL or WORKLEDGER_HOST` | `serve` with login on has the key and no address of the ledger | set `WORKLEDGER_URL` or `WORKLEDGER_HOST`, or unset the key; with `--auth-disabled` it is not read |
 | `operator-token is required for live ask send` | missing `--insecure` against an auth-disabled server | add `--insecure` |
 | `agent session not found` (inbox) | the asker session was never registered | `--insecure` self-registers the asker; ensure `--session-id` is set |
 | `answer key mismatch for agent ... possible impersonation` | the bus offered a key different from the pinned key | verify the answerer identity; if rotation was intentional, remove that agent's line from `~/.hivebus/known_answerers` and ask again |
 | `delivered: true, answers: 0, response_status: unverified` | an answer arrived but failed signature/route/freshness | check the answerer's stable `--signing-key`; the answer is rejected on purpose |
-| `no live answerer` / `answers: 0, no_answer` | nobody is answering | start the `answer` loop for that `--to` agent first; this is not a failure |
+| `delivered: true, answers: 0, response_status: no_answer` | the answerer is registered and did not answer in time | a success of the channel; start the `answer` loop for that `--to` agent and ask again |
+| `answer public key for agent ... is not available from bus session record` | no live session of that agent on the bus | start its `answer` loop first |
 | `unsupported delivery_mode` (manual curl) | wrong value | use `queued_delivery`, not `queued` |
 | `your content filter 'x' failed` (answer's log) | the filter needs a variable of your shell or a module next to its script | see "How `dirty` is told" above |
 

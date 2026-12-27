@@ -191,10 +191,10 @@ Show build metadata:
 hivebus version --json
 ```
 
-Run the v0 HTTP runtime with a SQLite append-only event log:
+Run the v0 HTTP runtime with a SQLite event log, without login, for your own machine only:
 
 ```bash
-./bin/hivebus serve --listen 127.0.0.1:7081 --db ~/.hivebus/bus.db
+./bin/hivebus serve --auth-disabled --listen 127.0.0.1:7081 --db ~/.hivebus/bus.db
 ```
 
 Run the runtime with self-validating Ed25519 API keys:
@@ -339,7 +339,7 @@ This keeps the protocol shared while making the repo boundary explicit: core sta
 
 ## Canonical Workledger Contract
 
-`workledger` is the execution source of truth for Hivebus. A verified diagnosis is not enough on its own; it must be promotable into a canonical work order with an explicit target project.
+For the work orders that Hivebus creates from a verified diagnosis, `workledger` is the ledger of record; messages, ask and answer work without it. A verified diagnosis is not enough on its own; it must be promotable into a canonical work order with an explicit target project.
 
 After promotion, `GET /v0/threads/{threadID}/recovery` exposes a verified-provenance capsule for compaction recovery and handoff. It is generated from local Hivebus events, so it does not require Hiveram, NeuroRouter, or a live Workledger call to read. External IDs are additive references, not hidden dependencies.
 
