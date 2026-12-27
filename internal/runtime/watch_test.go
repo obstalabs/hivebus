@@ -40,7 +40,7 @@ func TestWatchThreadStreamsOrderedEventsAndClosesOnFinal(t *testing.T) {
 		AcceptedEnvelope: accepted,
 		LeaseSeconds:     300,
 	})
-	claimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
+	claimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
 	claimReq.Header.Set("Content-Type", "application/json")
 	claimRec := httptest.NewRecorder()
 	handler.ServeHTTP(claimRec, claimReq)
@@ -75,7 +75,7 @@ func TestWatchThreadStreamsOrderedEventsAndClosesOnFinal(t *testing.T) {
 		WorkerID:       "worker.smokevm",
 		ResultEnvelope: partial,
 	})
-	partialReq := httptest.NewRequest(
+	partialReq := newLocalRequest(
 		http.MethodPost,
 		"/v0/workers/leases/"+claimResp.Lease.LeaseID+"/partial",
 		bytes.NewReader(partialBody),
@@ -92,7 +92,7 @@ func TestWatchThreadStreamsOrderedEventsAndClosesOnFinal(t *testing.T) {
 		WorkerID:       "worker.smokevm",
 		ResultEnvelope: final,
 	})
-	completeReq := httptest.NewRequest(
+	completeReq := newLocalRequest(
 		http.MethodPost,
 		"/v0/workers/leases/"+claimResp.Lease.LeaseID+"/complete",
 		bytes.NewReader(completeBody),
@@ -136,7 +136,7 @@ func TestWatchThreadResumesAfterLastEventID(t *testing.T) {
 		AcceptedEnvelope: accepted,
 		LeaseSeconds:     300,
 	})
-	claimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
+	claimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
 	claimReq.Header.Set("Content-Type", "application/json")
 	claimRec := httptest.NewRecorder()
 	handler.ServeHTTP(claimRec, claimReq)
@@ -281,7 +281,7 @@ func newClosedWatchThreadWithAuth(t *testing.T) (http.Handler, string, string) {
 	task := sampleWorkerTask(thread.ThreadID, "msg_task", "idem_task", "worker.smokevm")
 	mustAppendMessageWithAuth(t, handler, thread.ThreadID, task, http.StatusAccepted)
 
-	claimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(marshalJSON(t, workerClaimRequest{
+	claimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(marshalJSON(t, workerClaimRequest{
 		WorkerID:         "worker.smokevm",
 		TaskMessageID:    task.MessageID,
 		AcceptedEnvelope: sampleAcceptedEnvelope(task, "worker.smokevm", "msg_accept", "idem_accept", task.SentAt.Add(1*time.Minute)),
@@ -314,7 +314,7 @@ func newClosedWatchThreadWithAuth(t *testing.T) (http.Handler, string, string) {
 func getWithBearerToken(t *testing.T, handler http.Handler, path string, token string) *httptest.ResponseRecorder {
 	t.Helper()
 
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := newLocalRequest(http.MethodGet, path, nil)
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -327,7 +327,7 @@ func getWithBearerToken(t *testing.T, handler http.Handler, path string, token s
 func mustCollectWatchEvents(t *testing.T, handler http.Handler, threadID string, lastEventID string) []store.ThreadEvent {
 	t.Helper()
 
-	req := httptest.NewRequest(http.MethodGet, "/v0/threads/"+threadID+"/watch", nil)
+	req := newLocalRequest(http.MethodGet, "/v0/threads/"+threadID+"/watch", nil)
 	if lastEventID != "" {
 		req.Header.Set("Last-Event-ID", lastEventID)
 	}

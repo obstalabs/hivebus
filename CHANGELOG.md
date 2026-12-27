@@ -25,6 +25,14 @@
 - Remote addresses that `answer` reports and `ask` quotes no longer carry their
   user part or query, so `git@host:org/repo` now reads `host:org/repo`, and a
   password or token kept in an address is not sent on (hivebus/WO-478)
+- With login off, the server now refuses requests that a browser marks as coming
+  from a page, any page, requests that
+  name another host, and connections that do not come from this machine, before
+  it reads them; programs on this machine work as before. A client on another
+  computer that used such a server by its network address now needs an SSH port
+  forward or login. A server in a container that listens on 0.0.0.0 and is
+  published to the host's 127.0.0.1 sees the container network's address: turn
+  login on there (hivebus/WO-477)
 
 ## [0.3.6] - 2026-12-26
 

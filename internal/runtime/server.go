@@ -83,6 +83,11 @@ func NewHandlerWithOptions(
 	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/partial", withAuth(keys, RoleWorker, srv.handleLeasePartial))
 	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/complete", withAuth(keys, RoleWorker, srv.handleLeaseComplete))
 
+	// WO-477: with login off, web pages and other host names are refused before any route runs.
+	if keys == nil {
+		return onlyThisMachine(mux)
+	}
+
 	return mux
 }
 

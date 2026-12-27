@@ -27,7 +27,7 @@ func TestWorkerPollAndClaimOverHTTP(t *testing.T) {
 	pollBody := marshalJSON(t, workerPollRequest{
 		WorkerID: "worker.smokevm",
 	})
-	pollReq := httptest.NewRequest(http.MethodPost, "/v0/workers/poll", bytes.NewReader(pollBody))
+	pollReq := newLocalRequest(http.MethodPost, "/v0/workers/poll", bytes.NewReader(pollBody))
 	pollReq.Header.Set("Content-Type", "application/json")
 	pollRec := httptest.NewRecorder()
 	handler.ServeHTTP(pollRec, pollReq)
@@ -50,7 +50,7 @@ func TestWorkerPollAndClaimOverHTTP(t *testing.T) {
 		AcceptedEnvelope: accepted,
 		LeaseSeconds:     300,
 	})
-	claimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
+	claimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
 	claimReq.Header.Set("Content-Type", "application/json")
 	claimRec := httptest.NewRecorder()
 	handler.ServeHTTP(claimRec, claimReq)
@@ -90,7 +90,7 @@ func TestWorkerClaimRejectsSecondActiveLease(t *testing.T) {
 		AcceptedEnvelope: firstAccepted,
 		LeaseSeconds:     300,
 	})
-	firstClaimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(firstClaimBody))
+	firstClaimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(firstClaimBody))
 	firstClaimReq.Header.Set("Content-Type", "application/json")
 	firstClaimRec := httptest.NewRecorder()
 	handler.ServeHTTP(firstClaimRec, firstClaimReq)
@@ -105,7 +105,7 @@ func TestWorkerClaimRejectsSecondActiveLease(t *testing.T) {
 		AcceptedEnvelope: secondAccepted,
 		LeaseSeconds:     300,
 	})
-	secondClaimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(secondClaimBody))
+	secondClaimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(secondClaimBody))
 	secondClaimReq.Header.Set("Content-Type", "application/json")
 	secondClaimRec := httptest.NewRecorder()
 	handler.ServeHTTP(secondClaimRec, secondClaimReq)
@@ -119,7 +119,7 @@ func mustCreateThread(t *testing.T, handler http.Handler, thread any) {
 	t.Helper()
 
 	body := marshalJSON(t, thread)
-	req := httptest.NewRequest(http.MethodPost, "/v0/threads", bytes.NewReader(body))
+	req := newLocalRequest(http.MethodPost, "/v0/threads", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -133,7 +133,7 @@ func mustAppendMessage(t *testing.T, handler http.Handler, threadID string, enve
 	t.Helper()
 
 	body := marshalJSON(t, envelope)
-	req := httptest.NewRequest(http.MethodPost, "/v0/threads/"+threadID+"/messages", bytes.NewReader(body))
+	req := newLocalRequest(http.MethodPost, "/v0/threads/"+threadID+"/messages", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
