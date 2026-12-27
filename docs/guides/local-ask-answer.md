@@ -40,8 +40,7 @@ The answerer signs every answer. Use a **stable** 32-byte base64 seed so its pub
 key does not change across restarts. Generate it once and save it.
 
 ```sh
-mkdir -p ~/.hivebus
-head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time only
+sh -c 'umask 077; mkdir -p ~/.hivebus; head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed'     # one time only
 ```
 
 The answerer publishes its public key in its session registration. The bus only
@@ -130,7 +129,7 @@ Run one `answer` per repo you want queryable. Give each a distinct `--agent`,
 
 ```sh
 # its own stable seed, one time only
-head -c 32 /dev/urandom | base64 > ~/.hivebus/wl-repo.seed
+sh -c 'umask 077; head -c 32 /dev/urandom | base64 > ~/.hivebus/wl-repo.seed'
 ```
 
 ```sh
