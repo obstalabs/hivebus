@@ -192,6 +192,7 @@ func TestTalkRefusesItsOwnUnusableNames(t *testing.T) {
 		"listen who":   {newListenCommand(), []string{"--session-id", "s", "--participant", "O'Brien", "--timeout", "0s"}},
 		"inbox":        {newInboxCommand(), []string{"--session-id", "-s"}},
 		"inbox who":    {newInboxCommand(), []string{"--session-id", "s", "--participant", "é"}},
+		"inbox expect": {newInboxCommand(), []string{"--session-id", "s", "--expect-participant", "a b"}},
 		"listen waits": {newListenCommand(), []string{"--session-id", "s t", "--timeout", "0s"}},
 	} {
 		_, _, err := runTalk(t, test.command, append(append([]string{}, common...), test.args...)...)

@@ -524,6 +524,7 @@ func (s *Store) QueueAgentMessage(
 		return AgentMessageRecord{}, err
 	}
 	record.Message.TargetAnswerPublicKey = targetAnswerPublicKey
+	record.Message.SenderSessionID = input.SenderSessionID // WO-519@v1: the reply to a send goes to the sender itself
 
 	if err := tx.Commit(); err != nil {
 		return AgentMessageRecord{}, fmt.Errorf("commit queue agent message transaction: %w", err)
@@ -774,12 +775,23 @@ func (s *Store) DeliverAgentMessage(
 	if err != nil {
 		return AgentMessageRecord{}, err
 	}
+	giveDeliverer(&record, session.SessionID) // WO-519@v1
 
 	if err := tx.Commit(); err != nil {
 		return AgentMessageRecord{}, fmt.Errorf("commit deliver agent message transaction: %w", err)
 	}
 
 	return record, nil
+}
+
+// WO-519@v1: the answer to an acknowledgement goes to the session that acknowledged, which is told its own ID
+func giveDeliverer(record *AgentMessageRecord, sessionID string) {
+	record.Message.DeliveredSessionID = sessionID
+	for index := range record.Events {
+		if record.Events[index].State == model.DeliveryReceiptDelivered {
+			record.Events[index].TargetSessionID = sessionID
+		}
+	}
 }
 
 // WO-20: reads one message with its history after expiring overdue ones
@@ -938,6 +950,22 @@ func loadAgentSessionRow(row *sql.Row) (AgentSession, error) {
 	return session, nil
 }
 
+// WO-519@v2: an agent ID that is a session's ID, registered before or after, is told to nobody
+func withholdSessionAsAgentTx(ctx context.Context, tx *sql.Tx, message *AgentMessage) error {
+	if message.TargetAgentID == "" {
+		return nil
+	}
+	var isSession bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM agent_sessions WHERE session_id = ?)`,
+		message.TargetAgentID).Scan(&isSession); err != nil {
+		return fmt.Errorf("check target agent id: %w", err)
+	}
+	if isSession {
+		message.TargetAgentID = ""
+	}
+	return nil
+}
+
 // WO-20: assembles a message and its events inside the caller's transaction
 func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string) (AgentMessageRecord, error) {
 	var record AgentMessageRecord
@@ -983,6 +1011,15 @@ func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string)
 		}
 		return AgentMessageRecord{}, fmt.Errorf("scan agent message: %w", err)
 	}
+	// WO-519@v1: every record read from here may reach a reader, so session IDs are held back here: the sender's unless
+	// the message states it, and always the recipient's, which only the one who took the message is told
+	// WO-519@v2: the sender's is now held back always, whatever the message states
+	record.Message.SenderSessionID = ""
+	// WO-519@v2: `ask` before 0.4.0 registers its session ID as its agent ID, so such an agent ID is held back too
+	if err := withholdSessionAsAgentTx(ctx, tx, &record.Message); err != nil {
+		return AgentMessageRecord{}, err
+	}
+	record.Message.DeliveredSessionID = ""
 	record.Message.CreatedAt = parseTime(createdAt)
 	record.Message.ExpiresAt = parseTime(expiresAt)
 	record.Message.State = model.DeliveryReceiptState(state)
@@ -1041,6 +1078,7 @@ func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string)
 		event.EventAt = parseTime(eventAt)
 		event.State = model.DeliveryReceiptState(state)
 		event.ExpiresAt = parseTime(expires)
+		event.TargetSessionID = "" // WO-519@v1: the recipient's session ID, like DeliveredSessionID above
 		record.Events = append(record.Events, event)
 	}
 	if err := rows.Err(); err != nil {

@@ -527,8 +527,9 @@ func TestAskCommandInsecureSelfRegistersSessionBeforeSend(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Fatalf("Decode(register payload) error = %v", err)
 			}
-			if payload.AgentID != "asker-session" {
-				t.Fatalf("register agent_id = %q, want asker-session", payload.AgentID)
+			// WO-519@v2: the agent ID is shown to senders, so it is the asker's name and not its session ID
+			if payload.AgentID != "architect/agent" {
+				t.Fatalf("register agent_id = %q, want architect/agent", payload.AgentID)
 			}
 			if payload.InstallationID != "local" {
 				t.Fatalf("register installation_id = %q, want local", payload.InstallationID)

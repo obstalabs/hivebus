@@ -70,6 +70,11 @@ A name or ID starts with a letter or digit and holds only letters, digits and
 `. _ - / : @`. The server refuses anything else, and `inbox` and `listen` leave out a
 message that carries one, counting it in `"left_out"`.
 
+`inbox` and `listen` print no session ID of a sender, and the server gives a reader of a
+message none. Which session took a message is told only to that session. `say`, and `inbox`
+and `listen` with `--participant` or `--expect-participant`, fail when your session is under
+another name.
+
 ## Who sent it
 
 `say` messages are not signed. A sender names itself, so every message that `inbox`

@@ -61,6 +61,7 @@ type boardroomOptions struct {
 	sessionID      string
 	installationID string
 	participantID  string
+	expectedName   string // WO-519@v1: --expect-participant, checked without joining
 	from           string
 	to             string
 	operatorToken  string
@@ -153,7 +154,7 @@ type boardroomMessageRecord struct {
 // WO-153: the message fields the commands read
 type boardroomAgentMessage struct {
 	MessageID             string        `json:"message_id"`
-	SenderSessionID       string        `json:"sender_session_id"`
+	SenderSessionID       string        `json:"sender_session_id,omitempty"` // WO-519@v1: read, never printed
 	SenderParticipantID   string        `json:"sender_participant_id"`
 	SenderVerified        neverVerified `json:"sender_verified"` // WO-491@v1: printed with every message
 	TargetParticipantID   string        `json:"target_participant_id"`
@@ -265,7 +266,10 @@ func newListenCommand() *cobra.Command {
 func addBoardroomInboxFlags(cmd *cobra.Command, options *boardroomOptions) {
 	cmd.Flags().StringVar(&options.serverURL, "server", "", "URL of a hivebus server on this machine")
 	cmd.Flags().StringVar(&options.sessionID, "session-id", "", "runtime session ID")
-	cmd.Flags().StringVar(&options.participantID, "participant", "", "participant identity to register before reading")
+	cmd.Flags().StringVar(&options.participantID, "participant", "", // WO-519@v1
+		"your name: joins the session or renews its lease, and fails when the session is under another name")
+	cmd.Flags().StringVar(&options.expectedName, "expect-participant", "", // WO-519@v1
+		"the name you joined with: fails when the session is under another name, without joining")
 	cmd.Flags().StringVar(&options.installationID, "installation-id", "local", "installation identity")
 	cmd.Flags().DurationVar(&options.leaseDuration, "lease-duration", defaultBoardroomLease, "session lease duration")
 	cmd.Flags().StringVar(&options.workerToken, "worker-token", "", "worker auth token for inbox and delivery")
@@ -278,7 +282,8 @@ func runBoardroomSay(ctx context.Context, out io.Writer, options boardroomOption
 	if err := options.validateSay(); err != nil {
 		return err
 	}
-	if err := boardroomRegister(ctx, options, options.from); err != nil {
+	// WO-519@v1: say joins too, and would take a session back unnoticed
+	if _, err := boardroomJoinAndRead(ctx, options, options.from); err != nil {
 		return err
 	}
 	messageID := options.messageID
@@ -326,8 +331,10 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 		return err
 	}
 	response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
-	var held heldUpError // WO-516@v1
-	if err != nil && len(response.Messages) == 0 && !errors.As(err, &held) {
+	var held heldUpError        // WO-516@v1
+	var taken takenSessionError // WO-519@v1
+	blocked := errors.As(err, &held) || errors.As(err, &taken)
+	if err != nil && len(response.Messages) == 0 && !blocked {
 		return err
 	}
 	// WO-440: what was read is printed even when an acknowledgement failed, and the command still fails.
@@ -339,7 +346,7 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 		MoreWaiting: response.MoreWaiting,
 		LeftOut:     response.LeftOut, // WO-516@v1
 	}
-	if errors.As(err, &held) { // WO-516@v1
+	if blocked { // WO-516@v1, WO-519@v1
 		output.Status = "blocked"
 	}
 	if err != nil {
@@ -360,8 +367,9 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 	options.deadline = deadline // WO-445@v1: a silent bus must not hold listen past its --timeout
 	for {
 		response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
-		var held heldUpError // WO-516@v1: an older server that shows nothing is said at once, not waited on
-		if errors.As(err, &held) {
+		var held heldUpError        // WO-516@v1: an older server that shows nothing is said at once, not waited on
+		var taken takenSessionError // WO-519@v1: so is a session under another name
+		if errors.As(err, &held) || errors.As(err, &taken) {
 			_ = writeJSON(out, boardroomListenOutput{Status: "blocked", Session: response.Session, LeftOut: held.leftOut,
 				Error: shortened(err.Error())})
 			return err
@@ -398,14 +406,17 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 
 // WO-153: reads the inbox and acknowledges only when asked
 func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (boardroomInboxResponse, []string, error) {
-	if strings.TrimSpace(options.participantID) != "" {
-		if err := boardroomRegister(ctx, options, options.participantID); err != nil {
-			return boardroomInboxResponse{}, nil, err
-		}
-	}
-	path := "/v0/agents/sessions/" + url.PathEscape(options.sessionID) + "/inbox"
 	var response boardroomInboxResponse
-	if err := boardroomRequest(ctx, options, http.MethodGet, path, options.workerToken, nil, &response); err != nil {
+	var err error
+	if name := strings.TrimSpace(options.participantID); name != "" {
+		response, err = boardroomJoinAndRead(ctx, options, name) // WO-519@v1
+	} else {
+		response, err = boardroomReadInbox(ctx, options)
+	}
+	if err == nil && options.expectedName != "" { // WO-519@v1
+		err = refuseTakenSession(response.Session, options.expectedName)
+	}
+	if err != nil {
 		return boardroomInboxResponse{}, nil, err
 	}
 	if response.Status == "" {
@@ -416,6 +427,10 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 	leaveOutMisnamed(&response)
 	if full && response.LeftOut > 0 && len(response.Messages) == 0 {
 		return response, nil, heldUpError{leftOut: response.LeftOut}
+	}
+	// WO-519@v1: a sender is known by name; the ID of their session is not printed, whatever the server sends
+	for index := range response.Messages {
+		response.Messages[index].Message.SenderSessionID = ""
 	}
 	// WO-492@v1: what is left out is not acknowledged, so a later read brings it
 	if err := keepWhatPrints(&response, options.ack); err != nil {
@@ -491,6 +506,60 @@ func boardroomRegister(ctx context.Context, options boardroomOptions, participan
 		LeaseExpiresAt: boardroomNow().Add(options.leaseDuration).UTC().Format(time.RFC3339),
 	}
 	return boardroomRequest(ctx, options, http.MethodPost, "/v0/agents/sessions/register", options.workerToken, payload, nil)
+}
+
+// WO-519@v1: reads the inbox of the command's session
+func boardroomReadInbox(ctx context.Context, options boardroomOptions) (boardroomInboxResponse, error) {
+	path := "/v0/agents/sessions/" + url.PathEscape(options.sessionID) + "/inbox"
+	var response boardroomInboxResponse
+	err := boardroomRequest(ctx, options, http.MethodGet, path, options.workerToken, nil, &response)
+	return response, err
+}
+
+// WO-519@v1: joins the session under this name, unless it is under another one: joining first would take it back and
+// hide that. Returns the inbox as read before joining, or after it when the session was not joined yet.
+func boardroomJoinAndRead(ctx context.Context, options boardroomOptions, name string) (boardroomInboxResponse, error) {
+	response, readErr := boardroomReadInbox(ctx, options)
+	if readErr == nil {
+		if err := refuseTakenSession(response.Session, name); err != nil {
+			return boardroomInboxResponse{}, err
+		}
+	}
+	if err := boardroomRegister(ctx, options, name); err != nil {
+		return boardroomInboxResponse{}, err
+	}
+	if readErr == nil {
+		return response, nil
+	}
+	response, err := boardroomReadInbox(ctx, options)
+	if err != nil {
+		return boardroomInboxResponse{}, err
+	}
+	if err := refuseTakenSession(response.Session, name); err != nil {
+		return boardroomInboxResponse{}, err
+	}
+	return response, nil
+}
+
+// WO-519@v1: the command's session is under a name other than the one given to it
+type takenSessionError struct{ other, own string }
+
+// WO-519@v1: what happened and what to do about it
+func (err takenSessionError) Error() string {
+	return fmt.Sprintf("your session is under the name %q, not %q: something else is using your session ID. "+
+		"Join with a new session ID and tell your user", err.other, err.own)
+}
+
+// WO-519@v1: refuses a session that another name has joined
+func refuseTakenSession(session boardroomAgentSession, own string) error {
+	if session.ParticipantID == "" || session.ParticipantID == own {
+		return nil
+	}
+	other := session.ParticipantID
+	if !model.ValidName(other) { // an older server can hold a name that is not safe to print
+		other = "another name"
+	}
+	return takenSessionError{other: other, own: own}
 }
 
 // WO-153: marks one message delivered
@@ -595,6 +664,7 @@ func (options *boardroomOptions) normalize() {
 	options.sessionID = strings.TrimSpace(options.sessionID)
 	options.installationID = strings.TrimSpace(options.installationID)
 	options.participantID = strings.TrimSpace(options.participantID)
+	options.expectedName = strings.TrimSpace(options.expectedName) // WO-519@v1
 	options.from = strings.TrimSpace(options.from)
 	options.to = strings.TrimSpace(options.to)
 	options.operatorToken = strings.TrimSpace(options.operatorToken)
@@ -665,6 +735,8 @@ func (options boardroomOptions) validateCommon() error {
 		return nameRefusal("session-id")
 	case options.participantID != "" && !model.ValidName(options.participantID): // WO-516@v1
 		return nameRefusal("participant")
+	case options.expectedName != "" && !model.ValidName(options.expectedName): // WO-519@v1
+		return nameRefusal("expect-participant")
 	case options.leaseDuration <= 0:
 		return errors.New("lease-duration must be positive")
 	case !options.insecure && options.workerToken == "":

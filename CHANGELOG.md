@@ -139,6 +139,13 @@
   there from now on. `inbox` and `listen` leave out a stored message that carries
   another name and count it in `left_out`; with an older server such messages can
   hold up newer ones until they expire, so update the server (hivebus/WO-516)
+- A reader of a message is no longer given its sender's session ID, and `inbox`
+  and `listen` print none. A sender is no longer given a session ID as the
+  recipient's agent ID, and `ask` registers its name as its agent ID. Which
+  session took a message is told only to that session, so `delivered_session_id`
+  and `target_session_id` are left out of what others read. `say`, `inbox` and
+  `listen` fail when your session is under another name; a read that does not
+  join checks this with `--expect-participant` (hivebus/WO-519)
 
 ## [0.3.6] - 2026-12-26
 

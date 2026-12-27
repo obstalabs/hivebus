@@ -29,7 +29,7 @@ type bodyRecord struct {
 
 // WO-516@v1: the flags of the talk commands that take a name, and the ones that take something else
 var (
-	nameFlags  = []string{"--from", "--to", "--participant", "--session-id"}
+	nameFlags  = []string{"--from", "--to", "--participant", "--expect-participant", "--session-id"} // WO-519@v1
 	otherFlags = []string{"--server", "--ttl", "--timeout", "--message-id", "--operator-token", "--worker-token",
 		"--installation-id", "--lease-duration"}
 )

@@ -598,7 +598,8 @@ func (transport askLiveTransport) registerAskerSession(options askOptions) error
 	}
 
 	payload := model.AgentSessionPayload{
-		AgentID:        options.sessionID,
+		// WO-519@v2: senders are told the agent ID, so it is the name and not the session ID, which opens the inbox
+		AgentID:        options.from,
 		InstallationID: "local",
 		SessionID:      options.sessionID,
 		ParticipantID:  options.from,

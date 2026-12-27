@@ -150,7 +150,7 @@ func TestEveryCommandInTheGuideRuns(t *testing.T) {
 		}
 	}
 
-	join := blockWith(t, blocks["sh"], "hivebus listen", "--participant")
+	join := blockWith(t, blocks["sh"], "hivebus listen", "--participant") // WO-519@v1: only the join names it so
 	say := blockWith(t, blocks["sh"], "hivebus say", "Answer with the number")
 	heredoc := blockWith(t, blocks["sh"], "hivebus say", "<<") // WO-516@v1
 	wait := blockWith(t, blocks["sh"], "hivebus listen", "--ack")

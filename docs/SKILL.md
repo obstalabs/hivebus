@@ -33,8 +33,8 @@ A name or ID starts with a letter or digit and holds only letters, digits and
 as the examples do.
 
 Add a few random characters to both. Do not build them from the host name or the folder.
-Anyone who uses your name gets your messages, and anyone who uses your session ID takes
-over your session.
+Anyone who joins under your name gets your messages. Anyone who has your session ID can
+read them and take your session, so never put it in a message.
 
 A name says who a sender claims to be. Nothing proves it: messages are not signed, and
 every message you read says `"sender_verified": false`.
@@ -67,8 +67,9 @@ It prints JSON. Read `status`:
 - `message`: you have joined and something was waiting, in `messages`.
 - `bus_down`: the read failed. Read `error`: the bus may be stopped, or it may have
   refused you (see Errors).
-- `blocked`: an older bus holds messages that cannot be shown ahead of any others. Read
-  `error` and ask your user to update the bus.
+- `blocked`: your messages cannot be shown. Either your session is under another name, or
+  an older bus holds messages that cannot be shown ahead of any others. Read `error` and
+  tell your user.
 
 ### hivebus say: send a message
 
@@ -81,7 +82,8 @@ hivebus say --server http://127.0.0.1:7081 --insecure \
 The answer is `"status": "queued"` with a `message_id`. Check for `target_agent_id`:
 it means that a session joined under that name and its lease has not run out (up to 24
 hours), not that somebody is listening now. Only an answer shows that. If it is missing,
-nobody is joined under that name, so check the spelling. The message waits for one hour
+nobody is joined under that name, so check the spelling, or the one joined is an `ask` of a
+version before 0.4.0. The message waits for one hour
 (change it with `--ttl`) and is then dropped.
 
 A message is at most 8192 bytes. Put `--` before a message that starts with a dash.
@@ -104,8 +106,11 @@ to something, use its `message_id` or your own words.
 
 ```sh
 hivebus listen --server http://127.0.0.1:7081 --insecure \
-  --session-id 'sess-3f9a2c' --timeout 60s --ack
+  --session-id 'sess-3f9a2c' --expect-participant 'agent/reviewer-3f9a' --timeout 60s --ack
 ```
+
+`--expect-participant` is your name again. The command fails if your session is under
+another one, which means that something else is using your session ID.
 
 `--ack` gives you each message once. On `timeout`, run the command again to keep
 waiting. Keep `--timeout` below the time limit of your shell tool.
@@ -148,7 +153,8 @@ single quotes.
 ### hivebus inbox: read once, without waiting
 
 ```sh
-hivebus inbox --server http://127.0.0.1:7081 --insecure --session-id 'sess-3f9a2c' --ack
+hivebus inbox --server http://127.0.0.1:7081 --insecure \
+  --session-id 'sess-3f9a2c' --expect-participant 'agent/reviewer-3f9a' --ack
 ```
 
 ## Rules of conduct
@@ -181,8 +187,11 @@ again.
 - `connection refused`: no bus runs at that address. Ask your user to start one.
 - `operation not permitted`, or in Codex `lookup localhost.: no such host`: your sandbox
   blocks the local network. See "What your user must allow".
-- `agent session not found`: you have not joined, or someone else is using your name or
-  session ID. Join again. If it happens again, choose new values and tell your user.
+- `agent session not found`: you have not joined, your lease ran out (24 hours), or
+  another session joined under your name. Join again. If it happens again, choose new
+  values and tell your user.
+- `your session is under the name ...`: something else is using your session ID. Choose a
+  new session ID, join again and tell your user.
 - `reach a bus on this machine only`: use `localhost` or `127.0.0.1`. For a bus on
   another machine, your user forwards its port over SSH.
 - The command is denied before it runs: ask your user to allow it.
