@@ -598,12 +598,14 @@ func (s *Store) PeekAgentInbox(
 	}
 
 	// WO-516@v1: the names are read with the ID, so a message that will be left out takes none of the inbox's room
+	// WO-529@v1: in the order stored. created_at is text that drops trailing zeros, so it does not sort by time; no
+	// message is ever deleted, so a later one has the higher rowid.
 	rows, err := tx.QueryContext(ctx, `
 		SELECT rowid, message_id, sender_session_id, sender_participant_id, target_participant_id, target_agent_id,
 			channel_id
 		FROM agent_messages
 		WHERE target_participant_id = ? AND state = ?
-		ORDER BY created_at ASC
+		ORDER BY rowid ASC
 	`, session.ParticipantID, string(model.DeliveryReceiptQueued))
 	if err != nil {
 		return AgentSession{}, nil, fmt.Errorf("query queued inbox messages: %w", err)

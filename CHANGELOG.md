@@ -69,6 +69,9 @@
   acknowledge it. Such messages already stored are left out of inboxes, with one
   line each on the server's error output, and expire. `answer` goes on to the
   next message when one fails (hivebus/WO-483)
+- An inbox lists waiting messages in the order the server stored them. Messages
+  queued within the same second could be listed out of order, and a read could
+  take newer ones before an older one (hivebus/WO-529)
 
 ### Security
 
