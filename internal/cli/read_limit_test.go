@@ -64,6 +64,8 @@ type readOutput struct {
 	Messages []struct {
 		Message struct {
 			MessageID string `json:"message_id"`
+			BodyCut   bool   `json:"body_cut"`
+			BodyBytes int    `json:"body_bytes"`
 		} `json:"message"`
 	} `json:"messages"`
 	Delivered   []string `json:"delivered"`
@@ -127,13 +129,17 @@ func TestOneReadPrintsAtMostTheStatedBytes(t *testing.T) {
 }
 
 // WO-492@v1: a message larger than the read limit comes alone
+// WO-521@v1: and cut to fit it
 func TestAMessageLargerThanTheReadLimitComesAlone(t *testing.T) {
 	_, read, send := reader(t)
 	send(strings.Repeat("a", 40<<10))
 	send("after it")
 	printed, first := read("inbox", "--ack")
-	if !slices.Equal(first.ids(), []string{"hbm-1"}) || !first.MoreWaiting || len(printed) <= readLimit {
+	if !slices.Equal(first.ids(), []string{"hbm-1"}) || !first.MoreWaiting || len(printed) > readLimit {
 		t.Fatalf("first read: %v more=%v of %d bytes", first.ids(), first.MoreWaiting, len(printed))
+	}
+	if message := first.Messages[0].Message; !message.BodyCut || message.BodyBytes != 40<<10 {
+		t.Errorf("first read: body_cut=%v body_bytes=%d", message.BodyCut, message.BodyBytes)
 	}
 	_, second := read("inbox", "--ack")
 	if !slices.Equal(second.ids(), []string{"hbm-2"}) || second.MoreWaiting {

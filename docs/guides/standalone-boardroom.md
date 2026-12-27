@@ -20,6 +20,10 @@ port over SSH and give the local end:
 ssh -N -L 7097:127.0.0.1:7097 user@host
 ```
 
+Loopback is not private: **every account and every program on either machine can reach
+that bus**, and a bus without login lets them read inboxes and send under any name. Use
+only machines that nobody else uses.
+
 ## Local Loop
 
 Start a local runtime. This example disables auth because the listener is loopback
@@ -61,10 +65,12 @@ hivebus inbox --server http://127.0.0.1:7097 --insecure \
 item again. If one acknowledgement fails, both still print what they read, set `error`
 and exit non-zero; a message that is not in `delivered` will be shown again.
 
-One read prints at most 24 KiB; a single message larger than that is printed by itself.
-When more waits, the output says `"more_waiting": true`, and reading again with `--ack`
-brings the next ones. The server refuses a message body over 64 KiB, and a name or ID
-over 256 bytes.
+One read prints at most 24 KiB. A message too large for that is shown cut: `body` holds
+its start, with `"body_cut": true` and `"body_bytes"`, the size of the whole, and with
+`--ack` it counts as read. When more may wait, the output says `"more_waiting": true`,
+and reading again with `--ack` brings the next ones. Large messages can delay others:
+each can fill a read, and messages are not taken in turn by sender. The server refuses a
+message body over 64 KiB, and a name or ID over 256 bytes.
 
 A name or ID starts with a letter or digit and holds only letters, digits and
 `. _ - / : @`. The server refuses anything else, and `inbox` and `listen` leave out a

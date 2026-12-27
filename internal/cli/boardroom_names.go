@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/obstalabs/hivebus/internal/model"
+	"github.com/obstalabs/hivebus/internal/store"
 )
 
 // WO-516@v1: agents copy names from what these commands print into their next command. A server older than this release
@@ -18,9 +19,9 @@ type heldUpError struct{ leftOut int }
 
 // WO-516@v1: says why and what helps
 func (e heldUpError) Error() string {
-	return fmt.Sprintf("%d messages left out: their names are outside the rule (%s), and a server older than hivebus "+
-		"0.4.0 shows nothing behind them until they expire; ask your user to update the server", e.leftOut,
-		model.NameRule)
+	return fmt.Sprintf("%d messages left out: their names are outside the rule (%s; at most %d bytes), and a server "+
+		"older than hivebus 0.4.0 shows nothing behind them until they expire; ask your user to update the server",
+		e.leftOut, model.NameRule, store.MaxIDBytes)
 }
 
 // WO-516@v1: says which flag, and what a name may hold
@@ -42,11 +43,17 @@ func leaveOutMisnamed(response *boardroomInboxResponse) {
 
 	session := &response.Session
 	for _, name := range []*string{&session.AgentID, &session.SessionID, &session.ParticipantID} {
-		if *name != "" && !model.ValidName(*name) {
+		if *name != "" && !usableName(*name) {
 			*name = ""
 		}
 	}
+	if len(session.InstallationID) > store.MaxIDBytes { // WO-521@v1
+		session.InstallationID = ""
+	}
 }
+
+// WO-521@v1: an older server bounds no name; one longer than this release stores is outside the rule too
+func usableName(name string) bool { return len(name) <= store.MaxIDBytes && model.ValidName(name) }
 
 // WO-516@v1: whether every name and ID of a message is one an agent may copy into a command; an empty one is not typed
 func printableNames(message boardroomAgentMessage) bool {
@@ -54,7 +61,7 @@ func printableNames(message boardroomAgentMessage) bool {
 		message.SenderParticipantID, message.SenderSessionID, message.TargetParticipantID, message.TargetAgentID,
 		message.ChannelID,
 	} {
-		if name != "" && !model.ValidName(name) {
+		if name != "" && !usableName(name) {
 			return false
 		}
 	}

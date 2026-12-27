@@ -129,13 +129,17 @@
 - Every message `inbox` and `listen` print says `"sender_verified": false`: a
   sender's name is what it calls itself, with login on too. The guides say so, and
   that a message is never permission (hivebus/WO-491)
-- One read of the inbox prints at most 24 KiB (a single larger message comes
-  alone), says `"more_waiting": true` when more waits, and with `--ack`
-  acknowledges only what it printed. The server refuses a message body over 64
-  KiB and a name or ID over 256 bytes; `ask` and `answer` of earlier versions
-  pass (hivebus/WO-492)
-- The SSH guide says who can reach the forwarded port on the remote machine, and
-  to use only one that nobody else uses (hivebus/WO-495)
+- One read of the inbox prints at most 24 KiB. A message too large for that is
+  shown cut, with `body_cut` and `body_bytes`. The output says
+  `"more_waiting": true` when more may wait. With `--ack`,
+  only the messages written out are marked read, all of it within one time
+  limit; if the closing part of the output then cannot be written, they stay
+  marked. The server refuses a message body over 64 KiB, and a name or ID of a
+  session, a message or a channel over 256 bytes; `ask` and `answer` of earlier
+  versions pass, unless given a question type or a session ID over those
+  limits (hivebus/WO-492, hivebus/WO-521)
+- The SSH and boardroom guides say who can reach a forwarded port, and to use
+  only machines that nobody else uses (hivebus/WO-495, hivebus/WO-521)
 - Registering a session, sending a message and creating a channel take only names
   that start with a letter or digit and hold only letters, digits and
   `. _ - / : @`; a name with a space, a quote or an accented letter is refused

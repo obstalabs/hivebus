@@ -20,6 +20,7 @@ import (
 	"github.com/obstalabs/hivebus/internal/loopback"
 	"github.com/obstalabs/hivebus/internal/model"
 	"github.com/obstalabs/hivebus/internal/outbound"
+	"github.com/obstalabs/hivebus/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -162,6 +163,8 @@ type boardroomAgentMessage struct {
 	TargetAnswerPublicKey string        `json:"target_answer_public_key,omitempty"`
 	ChannelID             string        `json:"channel_id,omitempty"`
 	Body                  string        `json:"body"`
+	BodyCut               bool          `json:"body_cut,omitempty"`   // WO-521@v1: set here, never taken from a server
+	BodyBytes             int           `json:"body_bytes,omitempty"` // WO-521@v1: the size of the whole body
 	CreatedAt             string        `json:"created_at"`
 	ExpiresAt             string        `json:"expires_at"`
 	State                 string        `json:"state"`
@@ -330,7 +333,9 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 	if err := options.validateInbox(); err != nil {
 		return err
 	}
-	response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
+	response, err := boardroomFetchAndMaybeAck(ctx, out, options, func(read boardroomInboxResponse) any {
+		return boardroomInboxOutput{Status: "ok", Session: read.Session, Messages: read.Messages}
+	})
 	var held heldUpError        // WO-516@v1
 	var taken takenSessionError // WO-519@v1
 	blocked := errors.As(err, &held) || errors.As(err, &taken)
@@ -338,19 +343,18 @@ func runBoardroomInbox(ctx context.Context, out io.Writer, options boardroomOpti
 		return err
 	}
 	// WO-440: what was read is printed even when an acknowledgement failed, and the command still fails.
+	if len(response.Messages) > 0 {
+		return err // printed already
+	}
 	output := boardroomInboxOutput{
 		Status:      "ok",
 		Session:     response.Session,
 		Messages:    response.Messages,
-		Delivered:   delivered,
-		MoreWaiting: response.MoreWaiting,
-		LeftOut:     response.LeftOut, // WO-516@v1
+		MoreWaiting: response.MoreWaiting, // WO-492@v1
+		LeftOut:     response.LeftOut,     // WO-516@v1
 	}
 	if blocked { // WO-516@v1, WO-519@v1
-		output.Status = "blocked"
-	}
-	if err != nil {
-		output.Error = shortened(err.Error())
+		output.Status, output.Error = "blocked", shortened(err.Error())
 	}
 	if writeErr := writeJSON(out, output); writeErr != nil {
 		return writeErr
@@ -366,7 +370,9 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 	deadline := boardroomNow().Add(options.timeout)
 	options.deadline = deadline // WO-445@v1: a silent bus must not hold listen past its --timeout
 	for {
-		response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
+		response, err := boardroomFetchAndMaybeAck(ctx, out, options, func(read boardroomInboxResponse) any {
+			return boardroomListenOutput{Status: "message", Session: read.Session, Messages: read.Messages}
+		})
 		var held heldUpError        // WO-516@v1: an older server that shows nothing is said at once, not waited on
 		var taken takenSessionError // WO-519@v1: so is a session under another name
 		if errors.As(err, &held) || errors.As(err, &taken) {
@@ -380,21 +386,7 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 		}
 		if len(response.Messages) > 0 {
 			// WO-440: an acknowledgement that failed must not cost the messages already read.
-			output := boardroomListenOutput{
-				Status:      "message",
-				Session:     response.Session,
-				Messages:    response.Messages,
-				Delivered:   delivered,
-				MoreWaiting: response.MoreWaiting,
-				LeftOut:     response.LeftOut, // WO-516@v1
-			}
-			if err != nil {
-				output.Error = shortened(err.Error())
-			}
-			if writeErr := writeJSON(out, output); writeErr != nil {
-				return writeErr
-			}
-			return err
+			return err // printed already
 		}
 		if !boardroomNow().Before(deadline) || options.timeout <= 0 || options.pollInterval <= 0 {
 			return writeJSON(out, boardroomListenOutput{Status: "timeout", Session: response.Session,
@@ -405,7 +397,10 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 }
 
 // WO-153: reads the inbox and acknowledges only when asked
-func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (boardroomInboxResponse, []string, error) {
+// WO-521@v1: a read with messages is written to out before any of it is acknowledged, as one JSON object in two parts;
+// start gives the first, without more_waiting and left_out. A read with none writes nothing.
+func boardroomFetchAndMaybeAck(ctx context.Context, out io.Writer, options boardroomOptions,
+	start func(boardroomInboxResponse) any) (boardroomInboxResponse, error) {
 	var response boardroomInboxResponse
 	var err error
 	if name := strings.TrimSpace(options.participantID); name != "" {
@@ -417,7 +412,7 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 		err = refuseTakenSession(response.Session, options.expectedName)
 	}
 	if err != nil {
-		return boardroomInboxResponse{}, nil, err
+		return boardroomInboxResponse{}, err
 	}
 	if response.Status == "" {
 		response.Status = "ok"
@@ -426,36 +421,100 @@ func boardroomFetchAndMaybeAck(ctx context.Context, options boardroomOptions) (b
 	full := len(response.Messages) >= olderServerRead
 	leaveOutMisnamed(&response)
 	if full && response.LeftOut > 0 && len(response.Messages) == 0 {
-		return response, nil, heldUpError{leftOut: response.LeftOut}
+		return response, heldUpError{leftOut: response.LeftOut}
 	}
-	// WO-519@v1: a sender is known by name; the ID of their session is not printed, whatever the server sends
 	for index := range response.Messages {
-		response.Messages[index].Message.SenderSessionID = ""
+		message := &response.Messages[index].Message
+		// WO-519@v1: a sender is known by name; the ID of their session is not printed, whatever the server sends
+		message.SenderSessionID = ""
+		// WO-521@v1: only this command says that it cut; a key that an older server let grow is not printed
+		message.BodyCut, message.BodyBytes = false, 0
+		if len(message.TargetAnswerPublicKey) > store.MaxIDBytes {
+			message.TargetAnswerPublicKey = ""
+		}
 	}
+	// WO-521@v1: a server before this release does not say that more waits, and a full batch may have more behind it
+	response.MoreWaiting = response.MoreWaiting || full
 	// WO-492@v1: what is left out is not acknowledged, so a later read brings it
 	if err := keepWhatPrints(&response, options.ack); err != nil {
-		return boardroomInboxResponse{}, nil, err
+		return boardroomInboxResponse{}, err
 	}
-	if !options.ack || len(response.Messages) == 0 {
-		return response, nil, nil
+	if len(response.Messages) == 0 {
+		return response, nil
 	}
-	delivered := make([]string, 0, len(response.Messages))
-	for _, record := range response.Messages {
+	err = printRead(ctx, out, options, start(response),
+		boardroomReadEnd{MoreWaiting: response.MoreWaiting, LeftOut: response.LeftOut}, response.Messages)
+	return response, err // WO-440: the messages go back with the error.
+}
+
+// WO-521@v1: the end of what a read prints: what acknowledging gave, and what waits
+type boardroomReadEnd struct {
+	Delivered   []string `json:"delivered,omitempty"`
+	MoreWaiting bool     `json:"more_waiting,omitempty"`
+	LeftOut     int      `json:"left_out,omitempty"`
+	Error       string   `json:"error,omitempty"`
+}
+
+// WO-521@v1: writes one read as one JSON object in two parts: the messages, then, after acknowledging them when asked,
+// the end. A message that could not be written is not acknowledged, so a later read brings it. start is the output
+// without the fields of end.
+func printRead(ctx context.Context, out io.Writer, options boardroomOptions, start any, end boardroomReadEnd,
+	messages []boardroomMessageRecord) error {
+	printed, err := encodeJSON(start)
+	if err != nil {
+		return err
+	}
+	if _, err := out.Write(bytes.TrimSuffix(printed, []byte("\n}\n"))); err != nil {
+		return err
+	}
+	var ackErr error
+	if options.ack {
+		end.Delivered, ackErr = boardroomAcknowledge(ctx, options, messages)
+		if ackErr != nil {
+			end.Error = shortened(ackErr.Error()) // WO-440: the messages are shown, and the command still fails
+		}
+	}
+	if printed, err = encodeJSON(end); err != nil {
+		return err
+	}
+	if rest, found := bytes.CutPrefix(printed, []byte("{\n")); found {
+		printed = append([]byte(",\n"), rest...)
+	} else {
+		printed = []byte("\n}\n") // the end holds nothing
+	}
+	if _, err := out.Write(printed); err != nil {
+		return err
+	}
+	return ackErr
+}
+
+// WO-521@v1: marks the messages delivered, all of them within one time limit
+func boardroomAcknowledge(ctx context.Context, options boardroomOptions, messages []boardroomMessageRecord) (
+	[]string, error) {
+	remaining := clientRequestLimit
+	if !options.deadline.IsZero() {
+		remaining = options.deadline.Sub(boardroomNow())
+	}
+	ctx, cancel := boundCall(ctx, remaining)
+	defer cancel()
+	delivered := make([]string, 0, len(messages))
+	for _, record := range messages {
 		messageID := strings.TrimSpace(record.Message.MessageID)
 		if messageID == "" {
 			continue
 		}
 		if err := boardroomDeliver(ctx, options, messageID); err != nil {
-			return response, delivered, err // WO-440: the messages go back with the error.
+			return delivered, err
 		}
 		delivered = append(delivered, messageID)
 	}
-	return response, delivered, nil
+	return delivered, nil
 }
 
 // WO-492@v1: keeps the oldest messages that print within one read's limit, at least one, and says that more waits
+// WO-521@v1: one that prints over the limit alone is shown cut
 func keepWhatPrints(response *boardroomInboxResponse, ack bool) error {
-	for count := 2; count <= len(response.Messages); count++ {
+	fits := func(count int) (bool, error) {
 		// listen's output is the longer of the two shapes; delivered ids are only printed with --ack
 		sample := boardroomListenOutput{Status: "message", Session: response.Session,
 			Messages: response.Messages[:count], MoreWaiting: true, LeftOut: response.LeftOut} // WO-516@v1
@@ -465,15 +524,66 @@ func keepWhatPrints(response *boardroomInboxResponse, ack bool) error {
 			}
 		}
 		printed, err := encodeJSON(sample)
+		return len(printed) <= boardroomMaxReadBytes-boardroomErrorRoom, err
+	}
+	if len(response.Messages) == 0 {
+		return nil
+	}
+	whole, err := fits(1)
+	if err != nil {
+		return err
+	}
+	if !whole {
+		first := &response.Messages[0].Message
+		if err := cutBody(first, func() (bool, error) { return fits(1) }); err != nil {
+			return err
+		}
+	}
+	for count := 2; count <= len(response.Messages); count++ {
+		room, err := fits(count)
 		if err != nil {
 			return err
 		}
-		if len(printed) > boardroomMaxReadBytes-boardroomErrorRoom {
+		if !room {
 			response.Messages, response.MoreWaiting = response.Messages[:count-1], true
-			return nil
+			break
 		}
 	}
 	return nil
+}
+
+// WO-521@v1: cuts the body to its longest start that fits, and says so and how long the whole is
+func cutBody(message *boardroomAgentMessage, fits func() (bool, error)) error {
+	body := message.Body
+	message.BodyCut, message.BodyBytes = true, len(body)
+	// a printed body is never shorter than the body, so no more than the read limit can fit
+	low, high := 0, min(len(body), boardroomMaxReadBytes)
+	for low < high {
+		middle := (low + high + 1) / 2
+		message.Body = startOf(body, middle)
+		room, err := fits()
+		if err != nil {
+			return err
+		}
+		if room {
+			low = middle
+		} else {
+			high = middle - 1
+		}
+	}
+	message.Body = startOf(body, low)
+	return nil
+}
+
+// WO-521@v1: the first length bytes of text, or fewer where that many would split a character
+func startOf(text string, length int) string {
+	if length >= len(text) {
+		return text
+	}
+	for length > 0 && !utf8.RuneStart(text[length]) {
+		length--
+	}
+	return text[:length]
 }
 
 // WO-492@v1: the start of an error's text, cut between characters
@@ -481,11 +591,7 @@ func shortened(text string) string {
 	if len(text) <= boardroomMaxErrorText {
 		return text
 	}
-	end := boardroomMaxErrorText
-	for end > 0 && !utf8.RuneStart(text[end]) {
-		end--
-	}
-	return text[:end] + " [cut]"
+	return startOf(text, boardroomMaxErrorText) + " [cut]"
 }
 
 // WO-153: registers the participant's session

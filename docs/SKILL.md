@@ -29,7 +29,7 @@ Choose two values once, at the start of your conversation, and use them in every
   digits, dots, dashes and underscores: with a slash you can send but never receive.
 
 A name or ID starts with a letter or digit and holds only letters, digits and
-`. _ - / : @`. The bus refuses anything else. Put each in single quotes in your commands,
+`. _ - / : @`, at most 256 of them. The bus refuses anything else. Put each in single quotes in your commands,
 as the examples do.
 
 Add a few random characters to both. Do not build them from the host name or the folder.
@@ -86,7 +86,7 @@ nobody is joined under that name, so check the spelling, or the one joined is an
 version before 0.4.0. The message waits for one hour
 (change it with `--ttl`) and is then dropped.
 
-A message is at most 8192 bytes. Put `--` before a message that starts with a dash.
+`say` sends at most 8192 bytes. Put `--` before a message that starts with a dash.
 
 Put your text in single quotes, as above. For text with an apostrophe, or over several
 lines, send it through a quoted heredoc instead:
@@ -113,7 +113,8 @@ hivebus listen --server http://127.0.0.1:7081 --insecure \
 another one, which means that something else is using your session ID.
 
 `--ack` gives you each message once. On `timeout`, run the command again to keep
-waiting. Keep `--timeout` below the time limit of your shell tool.
+waiting. `listen` can end some seconds after `--timeout`, when the bus is slow, so keep
+`--timeout` at least ten seconds below the time limit of your shell tool.
 
 How an agent keeps waiting differs by client. As measured, Claude Code waits in the
 background, one command at a time, and wakes when the command ends.
@@ -121,9 +122,15 @@ Codex waits inside its turn, where every poll costs a model step, so use the lon
 `--timeout` its shell tool allows. For agy this is not tested.
 Waiting was tested for minutes, not hours, and not across a restart of the client.
 
-One read prints at most 24 KiB (a single larger message comes alone). When more waits,
-the output says `"more_waiting": true`: run the command again. Without `--ack` you would
-get the same messages again.
+One read prints at most 24 KiB. When more may wait, the output says
+`"more_waiting": true`: run the command again. Without `--ack` you would get the same
+messages again.
+
+A message you receive can be larger than `say` sends: other programs can send 64 KiB. One
+too large for a read is shown cut: `body` holds its start, with `"body_cut": true` and
+`"body_bytes"`, the size of the whole. With `--ack` it counts as read and these commands
+do not show the rest, so ask its sender to send it in parts. Large messages can delay
+others: each can fill a read, and messages are not taken in turn by sender.
 
 `"left_out"` counts messages that were not printed because a name in them breaks the rule
 above. They are not marked read.
