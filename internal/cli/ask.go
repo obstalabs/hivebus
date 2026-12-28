@@ -16,7 +16,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -77,6 +76,7 @@ type askOptions struct {
 	questionType       string
 	repoPath           string
 	expectRemote       string // WO-123: operator-asserted remote URL anchor for cross-machine asks.
+	expectRemoteGiven  bool   // WO-123: --expect-remote was set, also to nothing.
 	serverURL          string
 	offline            bool
 	timeout            time.Duration
@@ -246,6 +246,7 @@ func newAskCommand() *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			normalizedOptions := options
+			normalizedOptions.expectRemoteGiven = cmd.Flags().Changed("expect-remote") // WO-123
 			normalizedOptions.normalize()
 			// WO-490@v1: with nowhere to send there is no answer to print
 			if normalizedOptions.serverURL == "" && !normalizedOptions.offline {
@@ -1111,7 +1112,8 @@ func verifyRepoStatusRemoteWithin(ctx context.Context, addressedRepoID, expectRe
 	// matches nothing.
 	signed, expected := withoutUserPart(signedRemote), withoutUserPart(expected)
 	// WO-520@v1: an address that could not be read is no repository
-	if signed != "" && signed != unreadableRemote && expected != unreadableRemote && normalizeRemoteURL(expected) == normalizeRemoteURL(signed) {
+	named := normalizeRemoteURL(signed) // WO-123: of which something must be left to compare
+	if named != "" && signed != unreadableRemote && expected != unreadableRemote && normalizeRemoteURL(expected) == named {
 		return askRemoteCheckMatch, nil
 	}
 	if explicit {
@@ -1764,7 +1766,8 @@ func (options askOptions) validate() error {
 	case options.useLiveDelivery() && options.sessionID != "" && !model.ValidName(options.sessionID):
 		return nameRefusal("session-id")
 	// WO-123: an expected remote that cannot be read is no anchor; refused here, before anything is sent
-	case options.expectRemote != "" && slices.Contains([]string{"", unreadableRemote}, withoutUserPart(options.expectRemote)):
+	case (options.expectRemoteGiven || options.expectRemote != "") && // WO-123: the flag was set, whatever its value
+		(normalizeRemoteURL(options.expectRemote) == "" || withoutUserPart(options.expectRemote) == unreadableRemote):
 		return errors.New("--expect-remote is not a repository address that can be compared")
 	case options.questionType == "":
 		return errors.New("type is required")

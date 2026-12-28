@@ -80,8 +80,9 @@
   `--repo` (hivebus/WO-481)
 - The artifact folder that `serve` reports is the one it uses, also for a path
   such as `link/../artifacts` (hivebus/WO-488)
-- An `--expect-remote` that is not an address `ask` can compare is refused at
-  once (hivebus/WO-489)
+- An `--expect-remote` that is empty, or not an address `ask` can compare, is
+  refused at once, and addresses of which nothing is left to compare never
+  match (hivebus/WO-489)
 - An empty `--participant` or `--expect-participant` is refused instead of
   leaving nobody joined or the name unchecked (hivebus/WO-519)
 - `ask` joins like `say`, `inbox` and `listen`: nothing is registered or
