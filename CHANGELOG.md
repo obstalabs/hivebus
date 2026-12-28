@@ -70,6 +70,11 @@
 - An inbox read never lists a message that is past its time (hivebus/WO-433)
 - `ask` marks read the record that held the reply it printed, also when another
   waiting record uses the same message ID (hivebus/WO-108)
+- `ask` shows a refusal of a status question with its reason; it used to report
+  it as unverified. A refusal of an unknown question type is cut to size and
+  sent, whatever the length of the type (hivebus/WO-481)
+- A path such as `link/../project` is followed as the system reads it, for
+  `--repo` (hivebus/WO-481)
 - `ask` joins like `say`, `inbox` and `listen`: nothing is registered, sent or
   acknowledged unless the server says whose session it is or that there is none,
   joining again keeps the session's agent and roles, and two different names in
@@ -112,7 +117,7 @@
   environment variables; of the settings given through the environment, only
   `safe.directory` entries remain. A relative `GIT_CONFIG_GLOBAL`,
   `GIT_CONFIG_SYSTEM`, `HOME` or `XDG_CONFIG_HOME` is taken from the folder
-  `answer` was started in. It refuses above 64 MiB printed by one git call. git
+  `answer` was started in. It refuses when one git call prints above 64 MiB to either of its outputs. git
   2.22 or newer is needed. `ask --repo` reads the addressed repository with the
   monitor and hooks off and no transport, for at most 5 seconds (hivebus/WO-481)
 - `serve` returns an artifact only when its bytes match the digest asked for, and

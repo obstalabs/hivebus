@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/obstalabs/hivebus/internal/model"
 	"github.com/obstalabs/hivebus/internal/safetext"
+	"github.com/obstalabs/hivebus/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -591,9 +593,10 @@ func (runner *answerRunner) buildAnswer(
 		}
 	default:
 		refused = true
+		asked := boundedQuestionType(queryPayload.QuestionType)
 		payload, err = marshalBoundedAnswerPayload(unsupportedAnswerPayload{
-			UnsupportedQueryClass: queryPayload.QuestionType,
-			QuestionType:          queryPayload.QuestionType,
+			UnsupportedQueryClass: asked,
+			QuestionType:          asked,
 			ReadOnly:              true,
 			AnsweredBy:            runner.options.agentID,
 			ObservedAt:            observedAt,
@@ -743,6 +746,14 @@ func repoStatusPayload(
 	payload.Head.Full = facts.HeadFull
 
 	return payload
+}
+
+// WO-95@v2: the asker chooses the type at any length; what a refusal repeats of it is bounded
+func boundedQuestionType(value string) string {
+	if len(value) <= store.MaxIDBytes {
+		return value
+	}
+	return strings.ToValidUTF8(value[:store.MaxIDBytes], "")
 }
 
 // WO-95: answers have a size limit
@@ -1151,15 +1162,7 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 		runGit = runAnswerGit // WO-481@v1: the repository is not trusted
 	}
 
-	fullHead, err := runGit(ctx, repoPath, "rev-parse", "HEAD")
-	if err != nil {
-		return repoStatusFacts{}, err
-	}
-	shortHead, err := runGit(ctx, repoPath, "rev-parse", "--short", "HEAD")
-	if err != nil {
-		return repoStatusFacts{}, err
-	}
-	branch, err := runGit(ctx, repoPath, "branch", "--show-current")
+	fullHead, shortHead, branch, err := readHead(ctx, repoPath, runGit)
 	if err != nil {
 		return repoStatusFacts{}, err
 	}
@@ -1168,6 +1171,11 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 	}
 	remote, err := runGit(ctx, repoPath, "config", "--get", "remote.origin.url")
 	if err != nil {
+		// WO-95@v3: git ends with 1 when the setting is missing; after any other failure the origin is not known
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			return repoStatusFacts{}, err
+		}
 		remote = ""
 	}
 	remote = withoutUserPart(remote) // WO-478@v2: nothing downstream sees a password kept in the address.
@@ -1200,9 +1208,65 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 	}, nil
 }
 
+// WO-95@v3: reads the commit and the branch of one moment: when the commit changes meanwhile, once more, then not at all
+func readHead(
+	ctx context.Context,
+	repoPath string,
+	runGit func(context.Context, string, ...string) (string, error),
+) (full, short, branch string, err error) {
+	for range 2 {
+		if full, err = runGit(ctx, repoPath, "rev-parse", "HEAD"); err != nil {
+			return "", "", "", err
+		}
+		if branch, err = runGit(ctx, repoPath, "branch", "--show-current"); err != nil {
+			return "", "", "", err
+		}
+		after, err := runGit(ctx, repoPath, "rev-parse", "HEAD")
+		if err != nil {
+			return "", "", "", err
+		}
+		if after != full {
+			continue
+		}
+		short, err = runGit(ctx, repoPath, "rev-parse", "--short", strings.TrimSpace(full))
+		return full, short, branch, err
+	}
+	return "", "", "", errRepositoryChanged
+}
+
+// WO-95@v3: the path as the system reads it. "link/.." is the folder above what the link points to, so links are
+// followed before the text is cleaned. A path without "..", one that cannot be followed, and Windows, which reads
+// ".." by the text, are left as they are; of a path that does not exist yet, the part that does is followed.
+func physicalPath(path string) string {
+	separator := string(os.PathSeparator)
+	if separator != "/" || !strings.Contains(separator+path+separator, "/../") {
+		return path
+	}
+	full := path
+	if !filepath.IsAbs(full) {
+		dir, err := os.Getwd()
+		if err != nil {
+			return path
+		}
+		full = dir + separator + full
+	}
+	rest := ""
+	for {
+		resolved, err := filepath.EvalSymlinks(full)
+		if err == nil {
+			return filepath.Join(resolved, rest)
+		}
+		cut := strings.LastIndex(strings.TrimRight(full, separator), separator)
+		if cut <= 0 {
+			return path
+		}
+		rest, full = filepath.Join(strings.TrimRight(full, separator)[cut+1:], rest), full[:cut]
+	}
+}
+
 // WO-95: resolves symlinks so paths compare reliably
 func canonicalRepoPath(repoPath string) (string, error) {
-	absPath, err := filepath.Abs(strings.TrimSpace(repoPath))
+	absPath, err := filepath.Abs(physicalPath(strings.TrimSpace(repoPath)))
 	if err != nil {
 		return "", err
 	}

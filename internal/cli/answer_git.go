@@ -38,6 +38,7 @@ var (
 	errRepositoryOwner      = errors.New("git refuses this repository as another user's; add it to safe.directory")
 	errGitTooOld            = errors.New("git " + minimumGitVersion + " or newer is needed")
 	errTooMuchOutput        = errors.New("git says more about this repository than an answer reads")
+	errRepositoryChanged    = errors.New("the repository changed while it was read")
 )
 
 // WO-481@v1: what git is given from the caller's environment: where the user's own configuration is and what a

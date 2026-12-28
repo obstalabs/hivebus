@@ -1002,6 +1002,12 @@ func validateLiveAskRepoStatusObservation(
 	if err := json.Unmarshal(answer.Payload, &payload); err != nil {
 		return observationVerification{}, fmt.Errorf("repo_status payload must be json: %w", err)
 	}
+	// WO-95@v3: a refusal states nothing of the repository; its signature was checked, and it is shown with its reason
+	var refusal unsupportedAnswerPayload
+	if json.Unmarshal(answer.Payload, &refusal) == nil && refusal.UnsupportedQueryClass != "" &&
+		payload.RepoID == "" && payload.GitHeadSHA == "" {
+		return observationVerification{}, nil
+	}
 	if payload.TrustClass != answerTrustClassToolAsserted {
 		return observationVerification{}, fmt.Errorf("repo_status trust_class = %q, want %q", payload.TrustClass, answerTrustClassToolAsserted)
 	}
