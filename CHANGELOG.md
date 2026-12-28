@@ -32,8 +32,8 @@
   from when the last one was asked for (hivebus/WO-481)
 - Without `--artifacts-dir`, `serve` keeps artifacts in the folder `artifacts`
   next to the database, no longer in `.hivebus/artifacts` of the directory it is
-  started in. With the default database both are the same folder. The folder is next to the path as you give it, so a link to a database and
-  the file it points to have different folders. If `--db` named a database elsewhere and an older folder is in the current directory, `serve`
+  started in. With the default database both are the same folder. The folder is next to the path as you give it, so a link to a database in
+  another directory has another folder than the file it points to. If `--db` named a database elsewhere and an older folder is in the current directory, `serve`
   says so at start; move its contents, or name it with
   `--artifacts-dir` (hivebus/WO-488)
 - `ask` without `--server` is now an error; it used to print a made-up answer as
@@ -105,9 +105,10 @@
   configuration to be answered. This is known from their documentation and has
   not been tried (hivebus/WO-481)
 - `serve` returns an artifact only when its bytes match the digest asked for, and
-  reads and writes it only as ordinary files in ordinary folders inside the
-  artifact folder; the folder you name may itself be a link. A file over 1 GiB is
-  not returned (hivebus/WO-488, hivebus/WO-249)
+  refuses a link or special file it finds where it would read or write below the
+  artifact folder; the folder you name may itself be a link. It checks and then
+  opens by name, so someone who can write into the artifact folder can still swap
+  one in between. A file over 1 GiB is neither taken nor returned (hivebus/WO-488, hivebus/WO-249)
 - An artifact upload that is refused when it is checked stores nothing (two
   uploads under one ID at once, or a failed database write, can leave the
   refused bytes stored), a content type over 256

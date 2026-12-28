@@ -18,8 +18,8 @@ import (
 	"github.com/obstalabs/hivebus/internal/model"
 )
 
-// WO-488@v1: limits on what is read back. Uploads are not limited here (hivebus/WO-449); the body limit is the largest
-// artifact size any edition declares, and a manifest is a few hundred bytes. Variables so tests can lower them.
+// WO-488@v2: limits on what is read back; the body limit holds for an upload too. It is the largest artifact size any
+// edition declares (their own limits are not applied here, hivebus/WO-449), and a manifest is a few hundred bytes. Variables so tests can lower them.
 var (
 	maxBodyBytes     int64 = 1 << 30
 	maxManifestBytes int64 = 1 << 20
@@ -108,6 +108,10 @@ func (s *Store) Put(ctx context.Context, input PutInput) (Manifest, error) {
 
 // WO-517@v1: what Put stores for this input, or why it stores nothing for it. Writes nothing.
 func Describe(input PutInput) (Manifest, error) {
+	// WO-488@v2: what could never be read back is not taken
+	if int64(len(input.Body)) > maxBodyBytes {
+		return Manifest{}, fmt.Errorf("artifact must be at most %d bytes", maxBodyBytes)
+	}
 	digest := sha256.Sum256(input.Body)
 	manifest := Manifest{
 		SHA256:      hex.EncodeToString(digest[:]),
