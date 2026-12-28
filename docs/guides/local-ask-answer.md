@@ -200,15 +200,18 @@ marks it read without showing it. Do not use that name for `inbox` or `listen`.
 
 `answer` reads the repository's configuration, then asks `git status` in the repository
 itself, with the file-system monitor, hooks and every transport off. It refuses instead of
-answering where a tracked file needs a filter of the repository's. Two things differ from
-your own `git status`: a repository cannot hide its untracked files from it, and your own
-content filters run with only a few of your shell's variables, so:
+answering where the repository's configuration defines a content filter of its own, whether
+or not a tracked file needs it. Untracked files are left out only when your configuration
+hides them and git would too in that repository. It also refuses where `core.worktree`
+points to another repository's files. Your own content filters run with only a few of your
+shell's variables, so:
 
 - A filter of yours that fails refuses the answer, and `answer` logs its name, unless the
   name is not plain or is over 100 bytes.
 - A filter of yours whose `clean` or `process` command a repository's configuration sets
-  otherwise, to nothing included, refuses the answer if a tracked file uses it. `git status`
-  would run the repository's command, and `answer` does not.
+  otherwise, to nothing included, refuses the answer. `git status` would run the
+  repository's command, and `answer` does not. A repository that repeats your own setting,
+  as `git lfs install --local` does after `git lfs install`, is answered.
 - A long-running filter that does not offer to clean is told by starting it a second time;
   one that answers differently then is taken at its second word.
 - A Python filter (3.11 or newer) does not load modules from the repository, unless its
