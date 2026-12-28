@@ -1035,6 +1035,9 @@ func (transport answerHTTPTransport) doJSON(
 	if err != nil {
 		return err
 	}
+	// WO-445@v1: a silent bus holds up neither a poll nor a heartbeat for longer than one call
+	ctx, cancel := boundCall(ctx, clientRequestLimit)
+	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, method, endpoint, body)
 	if err != nil {
 		return err
@@ -1052,7 +1055,7 @@ func (transport answerHTTPTransport) doJSON(
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	responseBody, err := io.ReadAll(response.Body)
+	responseBody, err := readReply(response.Body) // WO-445@v1
 	if err != nil {
 		return err
 	}

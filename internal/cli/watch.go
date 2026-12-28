@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/obstalabs/hivebus/internal/model"
 	"github.com/obstalabs/hivebus/internal/store"
@@ -104,8 +105,14 @@ func runWatchWithClient(
 		return errors.New("thread id is required")
 	}
 
+	// WO-445@v1: connecting and the headers are limited; the stream stays open
+	requestContext, cancel := context.WithCancel(ctx)
+	defer cancel()
+	headerLimit := time.AfterFunc(clientRequestLimit, cancel)
+	defer headerLimit.Stop()
+
 	req, err := http.NewRequestWithContext(
-		ctx,
+		requestContext,
 		http.MethodGet,
 		strings.TrimRight(addr, "/")+"/v0/threads/"+threadID+"/watch",
 		nil,
@@ -123,6 +130,9 @@ func runWatchWithClient(
 
 	resp, err := client.Do(req)
 	if err != nil {
+		if ctx.Err() == nil && requestContext.Err() != nil {
+			return fmt.Errorf("watch: the server did not answer within %s: %w", clientRequestLimit, err)
+		}
 		return err
 	}
 	defer func() {
@@ -133,11 +143,14 @@ func runWatchWithClient(
 		var response struct {
 			Error string `json:"error"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&response); err == nil && strings.TrimSpace(response.Error) != "" {
+		// WO-445@v1: the limit keeps running over an error reply, and only so much of it is read
+		decoder := json.NewDecoder(io.LimitReader(resp.Body, clientReplyLimit))
+		if err := decoder.Decode(&response); err == nil && strings.TrimSpace(response.Error) != "" {
 			return errors.New(response.Error)
 		}
 		return fmt.Errorf("watch request failed: %s", resp.Status)
 	}
+	headerLimit.Stop() // WO-445@v1: the stream has begun
 
 	// WO-407@v2: return explicit server SSE errors directly, otherwise preserve caller context cancellation on early stop.
 	if err := consumeSSE(out, resp.Body, threadID); err != nil {
@@ -161,6 +174,7 @@ func consumeSSE(out io.Writer, body io.Reader, watchedThreadID string) error {
 	var eventName string
 	var frameID string
 	var dataLines []string
+	var frameBytes int // WO-445@v2: bytes of the lines of the current event
 	var hasPendingFrame bool
 	var sawTerminalClose bool
 
@@ -218,12 +232,19 @@ func consumeSSE(out io.Writer, body io.Reader, watchedThreadID string) error {
 	}
 
 	for scanner.Scan() {
-		line := scanner.Text()
+		raw := scanner.Text()
+		line := strings.TrimSuffix(raw, "\r") // WO-445@v3: no part of the line, though it counts
 		if line == "" {
+			frameBytes = 0 // WO-445@v2: the size starts again with each event
 			if err := flush(); err != nil {
 				return err
 			}
 			continue
+		}
+		// WO-445@v2: one event has a largest size, as every reply does; every line of it counts, whatever it holds
+		frameBytes += len(raw) + 1
+		if int64(frameBytes) > clientReplyLimit {
+			return fmt.Errorf("watch: an event is larger than %d bytes", clientReplyLimit)
 		}
 		if strings.HasPrefix(line, ":") {
 			continue
@@ -270,11 +291,7 @@ func scanSSELine(data []byte, atEOF bool) (int, []byte, error) {
 		return 0, nil, nil
 	}
 	if i := bytes.IndexByte(data, '\n'); i >= 0 {
-		line := data[:i]
-		if len(line) > 0 && line[len(line)-1] == '\r' {
-			line = line[:len(line)-1]
-		}
-		return i + 1, line, nil
+		return i + 1, data[:i], nil // WO-445@v3: with its \r, which counts
 	}
 	if atEOF {
 		return 0, nil, errWatchStreamTruncated

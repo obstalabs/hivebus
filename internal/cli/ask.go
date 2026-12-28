@@ -145,6 +145,18 @@ type askLiveTransport struct {
 	sleep         func(time.Duration)
 	trustLog      io.Writer
 	registered    map[string]struct{} // WO-108: avoid duplicate self-registration inside one ask run.
+	ctx           context.Context     // WO-445@v1: every call ends with the command.
+	timeout       time.Duration       // WO-445@v1: the --timeout the calls before the wait are held to.
+	deadline      time.Time           // WO-445@v1: the end of the wait, which the polls are held to.
+}
+
+// WO-445@v1: the context of one call of a live ask
+func (transport askLiveTransport) callContext() (context.Context, context.CancelFunc) {
+	remaining := transport.timeout
+	if !transport.deadline.IsZero() {
+		remaining = transport.deadline.Sub(transport.clock()())
+	}
+	return boundCall(transport.ctx, remaining)
 }
 
 // WO-109: awaiting an answer is response provenance; inbox transport errors still
@@ -224,6 +236,7 @@ func newAskCommand() *cobra.Command {
 						sleep:         askSleep,
 						trustLog:      cmd.ErrOrStderr(),
 						registered:    make(map[string]struct{}),
+						ctx:           cmd.Context(), // WO-445@v1
 					},
 				)
 				if err != nil {
@@ -377,6 +390,9 @@ func buildLiveAskExchange(
 		return askExchange{}, err
 	}
 	queryPublicKeyEncoded := base64.StdEncoding.EncodeToString(queryPublicKey)
+
+	// WO-445@v1: a silent bus must not hold `ask` past its --timeout
+	transport.timeout = options.timeout
 
 	// WO-108: only the explicit insecure dogfood path self-provisions an asker session.
 	if err := transport.registerAskerSession(options); err != nil {
@@ -589,7 +605,9 @@ func (transport askLiveTransport) registerAskerSession(options askOptions) error
 	if err != nil {
 		return err
 	}
-	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(requestPayload))
+	ctx, cancel := transport.callContext() // WO-445@v1
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(requestPayload))
 	if err != nil {
 		return err
 	}
@@ -604,7 +622,7 @@ func (transport askLiveTransport) registerAskerSession(options askOptions) error
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	responseBody, err := io.ReadAll(response.Body)
+	responseBody, err := readReply(response.Body) // WO-445@v1
 	if err != nil {
 		return err
 	}
@@ -647,7 +665,9 @@ func (transport askLiveTransport) sendQuery(
 	if err != nil {
 		return askSendAgentMessageResponse{}, err
 	}
-	request, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(requestPayload))
+	ctx, cancel := transport.callContext() // WO-445@v1
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(requestPayload))
 	if err != nil {
 		return askSendAgentMessageResponse{}, err
 	}
@@ -662,7 +682,7 @@ func (transport askLiveTransport) sendQuery(
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	responseBody, err := io.ReadAll(response.Body)
+	responseBody, err := readReply(response.Body) // WO-445@v1
 	if err != nil {
 		return askSendAgentMessageResponse{}, err
 	}
@@ -701,6 +721,7 @@ func (transport askLiveTransport) awaitAnswer(
 ) (askAnswerWaitResult, error) {
 	now := transport.clock()
 	deadline := now().Add(options.timeout)
+	transport.deadline = deadline // WO-445@v1: a poll takes no longer than what is left of the wait
 	maxPolls := askMaxLivePolls(options.timeout, options.pollInterval)
 	// WO-110: keep scanning for a valid answer after the first bad candidate.
 	var verificationError string
@@ -776,7 +797,9 @@ func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.E
 		return nil, err
 	}
 
-	request, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	ctx, cancel := transport.callContext() // WO-445@v1
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -790,7 +813,7 @@ func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.E
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	body, err := io.ReadAll(response.Body)
+	body, err := readReply(response.Body) // WO-445@v1
 	if err != nil {
 		return nil, err
 	}

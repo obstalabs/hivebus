@@ -53,6 +53,12 @@
   `artifacts` is refused before anything is stored. Until now it answered 400
   and still stored the thread, which could not be read. A thread that is already
   damaged is not repaired by the upgrade (hivebus/WO-464)
+- No client call waits without end. `say`, `inbox`, `listen`, `ask` and `answer`
+  give up on a call after 30 seconds, or sooner near the end of `--timeout` (never
+  before 2 seconds), and `ask` stops waiting when the command is ended. `watch`
+  limits connecting and the reply headers only, so its stream stays open. A
+  reply, or one `watch` event counting all its lines and line ends, larger than
+  64 MiB is refused (hivebus/WO-445)
 - A message ID must be 1 to 200 letters, digits, `.`, `_`, `:` or `-`, and not
   `.` or `..`; anything else is refused when sent, because a reader could not
   acknowledge it. Such messages already stored are left out of inboxes, with one

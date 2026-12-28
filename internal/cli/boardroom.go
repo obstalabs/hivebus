@@ -61,6 +61,7 @@ type boardroomOptions struct {
 	ack            bool
 	timeout        time.Duration
 	pollInterval   time.Duration
+	deadline       time.Time // WO-445@v1: the end of listen's wait, which its calls are held to.
 }
 
 // WO-153: the send request body
@@ -317,6 +318,7 @@ func runBoardroomListen(ctx context.Context, out io.Writer, options boardroomOpt
 		return err
 	}
 	deadline := boardroomNow().Add(options.timeout)
+	options.deadline = deadline // WO-445@v1: a silent bus must not hold listen past its --timeout
 	for {
 		response, delivered, err := boardroomFetchAndMaybeAck(ctx, options)
 		if err != nil && len(response.Messages) == 0 {
@@ -429,6 +431,13 @@ func boardroomRequest(
 	if err != nil {
 		return err
 	}
+	// WO-445@v1: every call ends; listen's calls also within what is left of its wait
+	remaining := clientRequestLimit
+	if !options.deadline.IsZero() {
+		remaining = options.deadline.Sub(boardroomNow())
+	}
+	ctx, cancel := boundCall(ctx, remaining)
+	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, method, endpoint, body)
 	if err != nil {
 		return err
@@ -445,7 +454,7 @@ func boardroomRequest(
 	}
 	defer func() { _ = response.Body.Close() }()
 
-	responseBody, err := io.ReadAll(response.Body)
+	responseBody, err := readReply(response.Body) // WO-445@v1
 	if err != nil {
 		return err
 	}
