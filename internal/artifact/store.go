@@ -25,6 +25,9 @@ var (
 	maxManifestBytes int64 = 1 << 20
 )
 
+// WO-517@v1: the most a content type may take. It is kept in the manifest, which is read back only up to a limit.
+const maxContentTypeBytes = 256
+
 // WO-488@v1: what the store will not use; none of these is the caller's mistake
 var (
 	errNotOrdinary = errors.New("artifact store holds a link or a special file where an ordinary one belongs")
@@ -72,16 +75,11 @@ func (s *Store) Put(ctx context.Context, input PutInput) (Manifest, error) {
 		ctx = context.Background()
 	}
 
-	digest := sha256.Sum256(input.Body)
-	sha := hex.EncodeToString(digest[:])
-	manifest := Manifest{
-		SHA256:      sha,
-		SizeBytes:   int64(len(input.Body)),
-		ContentType: strings.TrimSpace(input.ContentType),
+	manifest, err := Describe(input)
+	if err != nil {
+		return Manifest{}, err
 	}
-	if manifest.ContentType == "" {
-		manifest.ContentType = model.DefaultContentType(input.Body)
-	}
+	sha := manifest.SHA256
 
 	if err := os.MkdirAll(s.root, 0o700); err != nil { // WO-487@v1
 		return Manifest{}, fmt.Errorf("create artifact root: %w", err)
@@ -99,11 +97,41 @@ func (s *Store) Put(ctx context.Context, input PutInput) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, fmt.Errorf("marshal manifest: %w", err)
 	}
-	if err := writeIfMissing(ctx, s.manifestPath(sha), manifestBytes, 0o600); err != nil { // WO-487@v1
-		return Manifest{}, err
+	if !hasManifestFor(s.manifestPath(sha), manifest) { // WO-517@v1
+		if err := writeIfMissing(ctx, s.manifestPath(sha), manifestBytes, 0o600); err != nil { // WO-487@v1
+			return Manifest{}, err
+		}
 	}
 
 	return manifest, nil
+}
+
+// WO-517@v1: what Put stores for this input, or why it stores nothing for it. Writes nothing.
+func Describe(input PutInput) (Manifest, error) {
+	digest := sha256.Sum256(input.Body)
+	manifest := Manifest{
+		SHA256:      hex.EncodeToString(digest[:]),
+		SizeBytes:   int64(len(input.Body)),
+		ContentType: strings.TrimSpace(input.ContentType),
+	}
+	if manifest.ContentType == "" {
+		manifest.ContentType = model.DefaultContentType(input.Body)
+	}
+	if len(manifest.ContentType) > maxContentTypeBytes {
+		return Manifest{}, fmt.Errorf("content_type must be at most %d bytes", maxContentTypeBytes)
+	}
+	return manifest, nil
+}
+
+// WO-517@v1: whether the manifest at path describes these bytes. It stays then, with the content type it has; one that
+// does not, or that cannot be read, is replaced.
+func hasManifestFor(path string, want Manifest) bool {
+	data, err := readOrdinary(path, maxManifestBytes)
+	if err != nil {
+		return false
+	}
+	var found Manifest
+	return json.Unmarshal(data, &found) == nil && found.SHA256 == want.SHA256 && found.SizeBytes == want.SizeBytes
 }
 
 // WO-24: returns bytes and manifest for a digest
@@ -267,9 +295,10 @@ func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileM
 		return ctx.Err()
 	}
 	// WO-488@v1: what is already there counts only if it is an ordinary file
-	if found, err := ordinaryFile(path); err != nil {
+	// WO-517@v1: that holds these bytes; any other ordinary file is replaced
+	if holds, err := holdsBytes(path, data); err != nil {
 		return fmt.Errorf("stat artifact path: %w", err)
-	} else if found {
+	} else if holds {
 		return nil
 	}
 
@@ -283,7 +312,7 @@ func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileM
 		if cleanupErr == nil {
 			// Another writer of the same digest may have published first.
 			// WO-488@v1: only an ordinary file counts
-			if found, statErr := ordinaryFile(path); statErr == nil && found {
+			if holds, holdErr := holdsBytes(path, data); holdErr == nil && holds { // WO-517@v1
 				return nil
 			}
 		}
@@ -291,6 +320,18 @@ func writeIfMissing(ctx context.Context, path string, data []byte, mode os.FileM
 	}
 
 	return nil
+}
+
+// WO-517@v1: whether an ordinary file at path holds exactly data; false too when nothing is there
+func holdsBytes(path string, data []byte) (bool, error) {
+	found, err := readOrdinary(path, int64(len(data)))
+	switch {
+	case errors.Is(err, os.ErrNotExist), errors.Is(err, errTooLarge):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return bytes.Equal(found, data), nil
 }
 
 // WO-365@v2: each writer fills its own temp file beside the target, so no writer can truncate or move another's

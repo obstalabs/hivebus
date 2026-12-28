@@ -97,6 +97,13 @@
   reads and writes it only as ordinary files in ordinary folders inside the
   artifact folder; the folder you name may itself be a link. A file over 1 GiB is
   not returned (hivebus/WO-488, hivebus/WO-249)
+- An artifact upload that is refused when it is checked stores nothing (two
+  uploads under one ID at once, or a failed database write, can leave the
+  refused bytes stored), a content type over 256
+  bytes is refused, and uploading an artifact's bytes again, under an ID the
+  thread does not have yet, repairs a stored copy that no longer matches its
+  digest or is too large to read. One that permissions keep from being read is
+  not repaired, and the upload fails (hivebus/WO-517)
 - `ask` compares the remote address as written in git configuration, as
   `answer` reports it, so rewrite rules of yours no longer refuse an honest
   answer or show up in its errors. A remote address that `ask` prints carries no
