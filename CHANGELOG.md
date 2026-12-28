@@ -47,6 +47,8 @@
 - `answer` refuses once, with `repo_status_unavailable`, when what it would say
   is over the size of an answer; it used to fail and read the repository again
   at every poll (hivebus/WO-95)
+- A repository address with very many helper prefixes is read in a moment; it
+  could hold `answer` for minutes (hivebus/WO-520)
 - A poll passes over a task record that cannot be decoded or does not validate,
   that is stored under an ID other than its own, or whose message ID begins or
   ends with white space. Such a record used to fail the poll or be offered again
@@ -111,7 +113,11 @@
   then no longer matches its signature (hivebus/WO-489, hivebus/WO-259)
 - Remote addresses that `answer` reports and `ask` quotes no longer carry their
   user part or query, so `git@host:org/repo` now reads `host:org/repo`, and a
-  password or token kept in an address is not sent on (hivebus/WO-478)
+  password or token kept in an address is not sent on. An `@` in a path is part
+  of the path; write a local path whose first part holds `@` with `./` in front. Where a user part cannot be told from the rest, the address is
+  reported as `(unreadable address)` and matches none, as is an `http`, `https`,
+  `ssh`, `file` or `git` address that holds `?` or `#` (hivebus/WO-478,
+  hivebus/WO-520)
 - With login off, the server now refuses requests that a browser marks as coming
   from a page, any page, requests that
   name another host, and connections that do not come from this machine, before

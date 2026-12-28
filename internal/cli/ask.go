@@ -1006,7 +1006,8 @@ func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) 
 	// WO-478@v2: both sides are compared, and quoted, without their user parts; an address with nothing left
 	// matches nothing.
 	signed, expected := withoutUserPart(signedRemote), withoutUserPart(expected)
-	if signed != "" && normalizeRemoteURL(expected) == normalizeRemoteURL(signed) {
+	// WO-520@v1: an address that could not be read is no repository
+	if signed != "" && signed != unreadableRemote && normalizeRemoteURL(expected) == normalizeRemoteURL(signed) {
 		return askRemoteCheckMatch, nil
 	}
 	if explicit {
@@ -1040,21 +1041,15 @@ func addressedRepoOrigin(ctx context.Context, repoPath string) (string, error) {
 // scheme and suffix variants but never folds case or merges genuinely distinct hosts/orgs.
 // WO-123: different spellings of one remote compare equal
 func normalizeRemoteURL(raw string) string {
-	value := strings.TrimSpace(raw)
+	value := withoutUserPart(raw) // WO-520@v1: one reading of where a user part ends
 	if value == "" {
 		return ""
 	}
 	// scp-like form: git@host:org/repo -> host/org/repo
 	if !strings.Contains(value, "://") {
-		if at := strings.LastIndex(value, "@"); at >= 0 {
-			value = value[at+1:]
-		}
 		value = strings.Replace(value, ":", "/", 1)
 	} else {
 		value = value[strings.Index(value, "://")+len("://"):]
-		if at := strings.LastIndex(value, "@"); at >= 0 {
-			value = value[at+1:]
-		}
 	}
 	value = strings.TrimRight(value, "/")
 	value = strings.TrimSuffix(value, ".git")
