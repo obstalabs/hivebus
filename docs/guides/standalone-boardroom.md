@@ -11,7 +11,7 @@ the exchange is a bounded signed question that expects a verifiable answer.
 ## This Machine Only
 
 `say`, `inbox` and `listen` reach a bus on this machine only: `--server` must name
-`localhost`, `127.0.0.1` or `::1`. Any other address is refused before anything is
+`localhost` (with or without a dot after it), an address that begins with `127.`, or `::1`. Any other address is refused before anything is
 sent, whatever tokens you give. They follow no redirect, and they use an HTTP proxy
 only when the proxy runs on this machine. For a bus on another machine, forward its
 port over SSH and give the local end:

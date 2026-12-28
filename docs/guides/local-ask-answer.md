@@ -15,7 +15,7 @@ delivered: true   answers: 1   response_status: answered
 with a signed answer whose `head` matches the target repo's real `git rev-parse --short HEAD`.
 
 `delivered: true / answers: 0 / response_status: no_answer` is **also a success** for
-the channel — it means the query was delivered but no agent answered (hivebus is the
+the channel — it means the query was delivered but no answer reached `ask` in time (hivebus is the
 ether, not the mind). It is NOT an error.
 
 ---
@@ -238,7 +238,7 @@ while `answer` reads it is not held back; they already act with your rights.
 | `agent session not found` (inbox) | the asker session was never registered | `--insecure` self-registers the asker; ensure `--session-id` is set |
 | `answer key mismatch for agent ... possible impersonation` | the bus offered a key different from the pinned key | verify the answerer identity; if rotation was intentional, remove that agent's line from `~/.hivebus/known_answerers` and ask again |
 | `delivered: true, answers: 0, response_status: unverified` | an answer arrived but failed signature/route/freshness | check the answerer's stable `--signing-key`; the answer is rejected on purpose |
-| `delivered: true, answers: 0, response_status: no_answer` | the answerer is registered and did not answer in time | a success of the channel; start the `answer` loop for that `--to` agent and ask again |
+| `delivered: true, answers: 0, response_status: no_answer` | no answer reached `ask` in time | a success of the channel; start the `answer` loop for that `--to` agent and ask again |
 | `answer public key for agent ... is not available from bus session record` | no live session of that agent on the bus | start its `answer` loop first |
 | `unsupported delivery_mode` (manual curl) | wrong value | use `queued_delivery`, not `queued` |
 | `your content filter 'x' failed` (answer's log) | the filter needs a variable of your shell or a module next to its script | see "How `dirty` is told" above |

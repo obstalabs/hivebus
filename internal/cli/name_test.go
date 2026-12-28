@@ -271,7 +271,7 @@ func TestAskRefusesAnUnusableTargetName(t *testing.T) {
 
 // WO-516@v1: say does not print an unusable name that an older server returns for the target
 func TestSayDoesNotPrintAnUnusableTargetAgentID(t *testing.T) {
-	bus := newOlderBus(t, nil)
+	bus := newOlderBus(t, map[string]any{"session_id": "session-a", "participant_id": "agent/a"})
 	raw, printed, err := runTalk(t, newSayCommand(), "--server", bus.URL, "--insecure", "--session-id", "session-a",
 		"--from", "agent/a", "--to", "agent/b", "hello")
 	if err != nil || printed.Status != "queued" {

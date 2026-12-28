@@ -597,52 +597,20 @@ func (transport askLiveTransport) registerAskerSession(options askOptions) error
 		}
 	}
 
-	payload := model.AgentSessionPayload{
-		// WO-519@v2: senders are told the agent ID, so it is the name and not the session ID, which opens the inbox
-		AgentID:        options.from,
-		InstallationID: "local",
-		SessionID:      options.sessionID,
-		ParticipantID:  options.from,
-		DeliveryMode:   model.AgentDeliveryQueued,
-		SessionStatus:  model.AgentSessionOnline,
-		LeaseExpiresAt: transport.clock()().Add(askSelfRegisterLease).UTC().Format(time.RFC3339),
-	}
-	requestPayload, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-
-	endpoint, err := askServerEndpoint(transport.baseURL, "/v0/agents/sessions/register")
-	if err != nil {
-		return err
-	}
+	// WO-519@v3: the same join as say, inbox and listen: a session under another name is not taken over
 	ctx, cancel := transport.callContext() // WO-445@v1
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(requestPayload))
-	if err != nil {
-		return err
+	join := boardroomOptions{
+		serverURL:      transport.baseURL,
+		sessionID:      options.sessionID,
+		installationID: "local",
+		leaseDuration:  askSelfRegisterLease,
+		workerToken:    strings.TrimSpace(transport.workerToken),
+		client:         transport.httpClient(),
+		now:            transport.clock(),
 	}
-	request.Header.Set("Content-Type", "application/json")
-	if strings.TrimSpace(transport.workerToken) != "" {
-		request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(transport.workerToken))
-	}
-
-	response, err := transport.httpClient().Do(request)
-	if err != nil {
+	if _, err := boardroomJoinAndRead(ctx, join, options.from); err != nil {
 		return fmt.Errorf("register live ask session: %w", err)
-	}
-	defer func() { _ = response.Body.Close() }()
-
-	responseBody, err := readReply(response.Body) // WO-445@v1
-	if err != nil {
-		return err
-	}
-	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf(
-			"register live ask session failed: status %d: %s",
-			response.StatusCode,
-			strings.TrimSpace(string(responseBody)),
-		)
 	}
 	if transport.registered != nil {
 		transport.registered[options.sessionID] = struct{}{}
@@ -1505,7 +1473,13 @@ func askServerEndpoint(rawBaseURL string, endpointPath string) (string, error) {
 		return "", errors.New("server URL must include a host")
 	}
 
-	parsed.Path = strings.TrimRight(parsed.Path, "/") + endpointPath
+	// WO-153@v2: endpointPath comes escaped, so a "/" in an ID stays inside its segment and is escaped once
+	decoded, err := url.PathUnescape(endpointPath)
+	if err != nil {
+		return "", fmt.Errorf("server URL is invalid: %w", err)
+	}
+	escaped := strings.TrimRight(parsed.EscapedPath(), "/") + endpointPath
+	parsed.Path, parsed.RawPath = strings.TrimRight(parsed.Path, "/")+decoded, escaped
 	parsed.RawQuery = ""
 	parsed.Fragment = ""
 
@@ -1619,6 +1593,10 @@ func (options askOptions) validate() error {
 		return errors.New("to is required")
 	case !model.ValidName(options.to): // WO-516@v1: the name is written into a line of the pin file
 		return nameRefusal("to")
+	case options.useLiveDelivery() && !model.ValidName(options.from): // WO-516@v4: refused here, not by the server
+		return nameRefusal("from")
+	case options.useLiveDelivery() && options.sessionID != "" && !model.ValidName(options.sessionID):
+		return nameRefusal("session-id")
 	case options.questionType == "":
 		return errors.New("type is required")
 	case isRepoStatusQuestionType(options.questionType) && options.repoPath == "":

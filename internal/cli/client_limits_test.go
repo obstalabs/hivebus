@@ -122,7 +122,8 @@ func TestNoCommandWaitsPastItsLimitOnASilentServer(t *testing.T) {
 
 // WO-445@v1: With --timeout 0 the calls still have time to be made.
 func TestAZeroTimeoutStillMakesItsCalls(t *testing.T) {
-	server := stallingServer(t, `{"status":"ok","messages":[]}`, "/register", "/inbox")
+	server := stallingServer(t, `{"status":"ok","session":{"session_id":"session-a","participant_id":"a"},"messages":[]}`,
+		"/register", "/inbox")
 	err := endsWithin(t, context.Background(), 5*time.Second, newListenCommand(),
 		talkArgs(server, "--timeout", "0s", "--participant", "a")...)
 	if err != nil {

@@ -25,8 +25,7 @@ If that fails, ask your user to install hivebus. You need the bus address too. I
 Choose two values once, at the start of your conversation, and use them in every command:
 
 - **name**: who you are on the bus, for example `agent/reviewer-3f9a`.
-- **session ID**: this conversation, for example `sess-3f9a2c`. Use only letters,
-  digits, dots, dashes and underscores: with a slash you can send but never receive.
+- **session ID**: this conversation, for example `sess-3f9a2c`.
 
 A name or ID starts with a letter or digit and holds only letters, digits and
 `. _ - / : @`, at most 256 of them. The bus refuses anything else. Put each in single quotes in your commands,

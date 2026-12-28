@@ -562,6 +562,11 @@ func TestAskCommandInsecureSelfRegistersSessionBeforeSend(t *testing.T) {
 			}
 			writeJSONResponse(t, w, askSendAgentMessageResponse{Status: "queued"})
 		case r.Method == http.MethodGet && r.URL.Path == "/v0/agents/sessions/asker-session/inbox":
+			// WO-519@v3: before its query the asker reads to join
+			if sentQuery.MessageID == "" {
+				readBeforeTheQuery(t, w, len(requestOrder) > 0)
+				return
+			}
 			requestOrder = append(requestOrder, "inbox")
 			answer := signLiveAskAnswer(
 				t,
@@ -807,6 +812,7 @@ func TestAskCommandInsecureLiveAskAuthorizationHeaders(t *testing.T) {
 
 			answerPublicKey, answerPrivateKey := deterministicAskSigningKey(25)
 			var sentQuery model.Envelope
+			var joined bool
 
 			serverURL := withAskHTTPHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch {
@@ -814,6 +820,7 @@ func TestAskCommandInsecureLiveAskAuthorizationHeaders(t *testing.T) {
 					if got := r.Header.Get("Authorization"); got != test.wantInboxAuthorization {
 						t.Fatalf("register Authorization = %q, want %q", got, test.wantInboxAuthorization)
 					}
+					joined = true
 					writeJSONResponse(t, w, map[string]string{"status": "registered"})
 				case r.Method == http.MethodPost && r.URL.Path == "/v0/agents/messages/send":
 					if got := r.Header.Get("Authorization"); got != test.wantSendAuthorization {
@@ -830,6 +837,10 @@ func TestAskCommandInsecureLiveAskAuthorizationHeaders(t *testing.T) {
 				case r.Method == http.MethodGet && r.URL.Path == "/v0/agents/sessions/asker-session/inbox":
 					if got := r.Header.Get("Authorization"); got != test.wantInboxAuthorization {
 						t.Fatalf("inbox Authorization = %q, want %q", got, test.wantInboxAuthorization)
+					}
+					if sentQuery.MessageID == "" {
+						readBeforeTheQuery(t, w, joined)
+						return
 					}
 					answer := signLiveAskAnswer(
 						t,

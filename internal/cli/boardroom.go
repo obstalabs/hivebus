@@ -74,7 +74,9 @@ type boardroomOptions struct {
 	ack            bool
 	timeout        time.Duration
 	pollInterval   time.Duration
-	deadline       time.Time // WO-445@v1: the end of listen's wait, which its calls are held to.
+	deadline       time.Time        // WO-445@v1: the end of listen's wait, which its calls are held to.
+	client         askHTTPDoer      // WO-519@v3: ask joins through its own client
+	now            func() time.Time // WO-519@v3: ask's clock sets its lease
 }
 
 // WO-153: the send request body
@@ -148,6 +150,9 @@ type boardroomAgentSession struct {
 	LeaseExpiresAt string `json:"lease_expires_at"`
 	RegisteredAt   string `json:"registered_at"`
 	LastSeenAt     string `json:"last_seen_at"`
+	// WO-519@v2: read to tell an answerer's session, never printed
+	AnswerPublicKey string `json:"answer_public_key,omitempty"`
+	keyed           bool
 }
 
 // WO-153: one inbox entry
@@ -600,22 +605,48 @@ func shortened(text string) string {
 	return startOf(text, boardroomMaxErrorText) + " [cut]"
 }
 
+// WO-519@v3: a reply that names no owner is not a session that may be joined or acknowledged
+var errNoSessionOwner = errors.New("the server's reply does not say whose session this is")
+
+// WO-519@v2: the server has no live session under the ID
+var errNoSuchSession = errors.New("agent session not found")
+
+// WO-519@v2: the failure as it is worded, marked as that one
+type noSuchSessionError struct{ failed error }
+
+// WO-519@v2: the words of the failure
+func (err noSuchSessionError) Error() string { return err.failed.Error() }
+
+// WO-519@v2: errors.Is finds errNoSuchSession
+func (err noSuchSessionError) Is(target error) bool { return target == errNoSuchSession }
+
+// WO-519@v3: the time a lease is counted from
+func (options boardroomOptions) clock() time.Time {
+	if options.now != nil {
+		return options.now()
+	}
+	return boardroomNow()
+}
+
 // WO-153: registers the participant's session
-func boardroomRegister(ctx context.Context, options boardroomOptions, participantID string) error {
+// WO-519@v3: a renewal keeps the session's agent and sends no roles, so the server keeps those it has
+func boardroomRegister(ctx context.Context, options boardroomOptions, participantID, agentID string) error {
 	participantID = strings.TrimSpace(participantID)
 	if participantID == "" {
 		return errors.New("participant identity is required for registration")
 	}
 	payload := model.AgentSessionPayload{
-		AgentID:        participantID,
+		AgentID:        agentID,
 		InstallationID: options.installationID,
 		SessionID:      options.sessionID,
 		ParticipantID:  participantID,
-		Capabilities:   []string{"boardroom_message"},
-		Roles:          []string{"participant"},
 		DeliveryMode:   model.AgentDeliveryQueued,
 		SessionStatus:  model.AgentSessionOnline,
-		LeaseExpiresAt: boardroomNow().Add(options.leaseDuration).UTC().Format(time.RFC3339),
+		LeaseExpiresAt: options.clock().Add(options.leaseDuration).UTC().Format(time.RFC3339),
+	}
+	if agentID == "" {
+		payload.AgentID = participantID
+		payload.Capabilities, payload.Roles = []string{"boardroom_message"}, []string{"participant"}
 	}
 	return boardroomRequest(ctx, options, http.MethodPost, "/v0/agents/sessions/register", options.workerToken, payload, nil)
 }
@@ -625,6 +656,8 @@ func boardroomReadInbox(ctx context.Context, options boardroomOptions) (boardroo
 	path := "/v0/agents/sessions/" + url.PathEscape(options.sessionID) + "/inbox"
 	var response boardroomInboxResponse
 	err := boardroomRequest(ctx, options, http.MethodGet, path, options.workerToken, nil, &response)
+	response.Session.keyed = response.Session.AnswerPublicKey != ""
+	response.Session.AnswerPublicKey = ""
 	return response, err
 }
 
@@ -632,12 +665,20 @@ func boardroomReadInbox(ctx context.Context, options boardroomOptions) (boardroo
 // hide that. Returns the inbox as read before joining, or after it when the session was not joined yet.
 func boardroomJoinAndRead(ctx context.Context, options boardroomOptions, name string) (boardroomInboxResponse, error) {
 	response, readErr := boardroomReadInbox(ctx, options)
-	if readErr == nil {
+	switch {
+	case readErr == nil:
 		if err := refuseTakenSession(response.Session, name); err != nil {
 			return boardroomInboxResponse{}, err
 		}
+		// WO-519@v2: a session with a key is a running answerer's; joining it would replace its key and roles
+		if response.Session.ParticipantID == name && response.Session.keyed {
+			return response, nil
+		}
+	case !errors.Is(readErr, errNoSuchSession):
+		// WO-519@v2: only "no such session" is a reason to register; after any other failure the owner is not known
+		return boardroomInboxResponse{}, readErr
 	}
-	if err := boardroomRegister(ctx, options, name); err != nil {
+	if err := boardroomRegister(ctx, options, name, response.Session.AgentID); err != nil {
 		return boardroomInboxResponse{}, err
 	}
 	if readErr == nil {
@@ -664,7 +705,10 @@ func (err takenSessionError) Error() string {
 
 // WO-519@v1: refuses a session that another name has joined
 func refuseTakenSession(session boardroomAgentSession, own string) error {
-	if session.ParticipantID == "" || session.ParticipantID == own {
+	if session.ParticipantID == "" {
+		return errNoSessionOwner // WO-519@v3: whose session it is must be known before anything is written
+	}
+	if session.ParticipantID == own {
 		return nil
 	}
 	other := session.ParticipantID
@@ -722,7 +766,11 @@ func boardroomRequest(
 	if strings.TrimSpace(token) != "" {
 		request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(token))
 	}
-	response, err := boardroomHTTPClient.Do(request)
+	client := options.client
+	if client == nil {
+		client = boardroomHTTPClient
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("boardroom %s %s: %w", method, path, err)
 	}
@@ -733,8 +781,17 @@ func boardroomRequest(
 		return err
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return fmt.Errorf("boardroom %s %s failed: status %d: %s", method, path, response.StatusCode,
+		failed := fmt.Errorf("boardroom %s %s failed: status %d: %s", method, path, response.StatusCode,
 			shortened(strings.TrimSpace(string(responseBody)))) // WO-492@v1: a server's words are cut
+		var refusal struct {
+			Error string `json:"error"`
+		}
+		// WO-519@v3: only the server's plain words; a 404 from anything else does not say the session is missing
+		if response.StatusCode == http.StatusNotFound && json.Unmarshal(responseBody, &refusal) == nil &&
+			refusal.Error == store.ErrAgentSessionNotFound.Error() {
+			return noSuchSessionError{failed} // WO-519@v2
+		}
+		return failed
 	}
 	if responsePayload != nil && strings.TrimSpace(string(responseBody)) != "" {
 		if err := json.Unmarshal(responseBody, responsePayload); err != nil {
@@ -847,6 +904,8 @@ func (options boardroomOptions) validateCommon() error {
 		return nameRefusal("session-id")
 	case options.participantID != "" && !model.ValidName(options.participantID): // WO-516@v1
 		return nameRefusal("participant")
+	case options.participantID != "" && options.expectedName != "" && options.participantID != options.expectedName:
+		return errors.New("participant and expect-participant name different participants") // WO-519@v3
 	case options.expectedName != "" && !model.ValidName(options.expectedName): // WO-519@v1
 		return nameRefusal("expect-participant")
 	case options.leaseDuration <= 0:

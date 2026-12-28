@@ -54,6 +54,10 @@
   and read and send (hivebus/WO-516)
 - A repository address with very many helper prefixes is read in a moment; it
   could hold `answer` for minutes (hivebus/WO-520)
+- `ask` joins like `say`, `inbox` and `listen`: nothing is registered, sent or
+  acknowledged unless the server says whose session it is or that there is none,
+  joining again keeps the session's agent and roles, and two different names in
+  `--participant` and `--expect-participant` are refused first (hivebus/WO-519)
 - A poll passes over a task record that cannot be decoded or does not validate,
   that is stored under an ID other than its own, or whose message ID begins or
   ends with white space. Such a record used to fail the poll or be offered again
@@ -185,7 +189,10 @@
   session took a message is told only to that session, so `delivered_session_id`
   and `target_session_id` are left out of what others read. `say`, `inbox` and
   `listen` fail when your session is under another name; a read that does not
-  join checks this with `--expect-participant` (hivebus/WO-519)
+  join checks this with `--expect-participant`. They register only when the
+  server has no such session or the session is yours to renew: after any other
+  failed read nothing is written, and a running `answer` keeps its key and roles.
+  A session ID that holds `/` works (hivebus/WO-519)
 - One reply to a read of the inbox holds at most 16 MiB of messages, oldest
   first, then `more_waiting`, and no longer carries a message's channel or
   delivery history, or the session's capabilities and roles. A waiting message

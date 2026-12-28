@@ -311,8 +311,13 @@ func (s *Store) RegisterAgentSession(
 			agent_id = excluded.agent_id,
 			installation_id = excluded.installation_id,
 			participant_id = excluded.participant_id,
-			capabilities_json = excluded.capabilities_json,
-			roles_json = excluded.roles_json,
+			-- WO-519@v3: a renewal by the same participant that sends none keeps what is stored
+			capabilities_json = CASE
+				WHEN excluded.capabilities_json = '' AND agent_sessions.participant_id = excluded.participant_id
+				THEN agent_sessions.capabilities_json ELSE excluded.capabilities_json END,
+			roles_json = CASE
+				WHEN excluded.roles_json = '' AND agent_sessions.participant_id = excluded.participant_id
+				THEN agent_sessions.roles_json ELSE excluded.roles_json END,
 			answer_public_key = excluded.answer_public_key,
 			delivery_mode = excluded.delivery_mode,
 			session_status = excluded.session_status,
