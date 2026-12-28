@@ -47,6 +47,11 @@ func newServeCommand() *cobra.Command {
 			if dbPath == "" {
 				dbPath = filepath.Join(".", ".hivebus", "events.db")
 			}
+			// WO-95@v4: from here on one path, the one the system reads, for the database and what sits next to it
+			dbPath, err := physicalPath(dbPath)
+			if err != nil {
+				return fmt.Errorf("database path: %w", err)
+			}
 			// WO-488@v1: artifacts sit next to the database, not in whatever folder `serve` was started in
 			var earlier []string // WO-522@v1: a folder an earlier version left, made private like the one in use
 			if artifactsDir == "" {

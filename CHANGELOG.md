@@ -91,7 +91,9 @@
   `--repo`, and one the system cannot follow is refused. Spaces at the end of
   `--repo` are still cut (hivebus/WO-481)
 - The artifact folder that `serve` reports is the one it uses, also for a path
-  such as `link/../artifacts` (hivebus/WO-488)
+  such as `link/../artifacts`, and so is the database path. When the database is
+  itself a link, a path with `..` puts the default artifact folder next to the
+  file it links to (hivebus/WO-488)
 - An `--expect-remote` that is empty, or not an address `ask` can compare, is
   refused at once, and addresses of which nothing is left to compare never
   match (hivebus/WO-489)

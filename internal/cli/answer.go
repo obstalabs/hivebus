@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -1422,6 +1423,9 @@ func physicalPath(path string) (string, error) {
 		resolved, err := filepath.EvalSymlinks(full)
 		if err == nil {
 			return filepath.Join(resolved, rest), nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) { // WO-95@v7: only a missing tail may be joined on
+			return "", fmt.Errorf("path %q cannot be resolved: %w", path, err)
 		}
 		trimmed := strings.TrimRight(full, "/")
 		cut := strings.LastIndex(trimmed, "/")

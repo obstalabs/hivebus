@@ -103,7 +103,8 @@ func TestABrokenPathNamesNoOtherCheckout(t *testing.T) {
 			t.Errorf("--repo %s: read %s", broken, got)
 		}
 	}
-	for _, broken := range []string{"link/../artifacts", "file/../artifacts", "missing/../artifacts"} {
+	// WO-95@v7: "file/." needs the file to be a folder; nothing of it may be dropped
+	for _, broken := range []string{"link/../artifacts", "file/../artifacts", "missing/../artifacts", "project/../file/."} {
 		if got, err := physicalPath(base + "/launch/" + broken); err == nil {
 			t.Errorf("--artifacts-dir %s: used %s", broken, got)
 		}
