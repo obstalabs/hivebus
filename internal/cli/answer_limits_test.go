@@ -149,18 +149,15 @@ func TestAnswerRefusesARepositoryThatTakesTooLong(t *testing.T) {
 	calls := 0
 	resolver := gitRepoStatusResolver{
 		timeLimit: limit,
-		runGit: func(_ context.Context, _ string, args ...string) (string, error) {
-			return strings.Repeat("a", 40), nil
-		},
-		dirty: func(ctx context.Context, _ string) (bool, error) {
+		runGit: func(ctx context.Context, _ string, _ ...string) (string, error) {
 			if calls++; calls > 1 {
-				return false, nil
+				return strings.Repeat("a", 40), nil
 			}
 			select {
 			case <-ctx.Done():
-				return false, ctx.Err()
+				return "", ctx.Err()
 			case <-time.After(5 * time.Second):
-				return false, errors.New("nothing limited the call")
+				return "", errors.New("nothing limited the call")
 			}
 		},
 	}

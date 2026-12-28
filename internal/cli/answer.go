@@ -148,7 +148,6 @@ type repoStatusFacts struct {
 	AbsoluteGitDir    string `json:"absolute_git_dir"` // WO-119: signature must cover the observed .git directory.
 	GitDirDev         uint64 `json:"git_dir_dev"`      // WO-119: inode fingerprint catches same-path checkout drift.
 	GitDirIno         uint64 `json:"git_dir_ino"`      // WO-119: inode fingerprint catches same-path checkout drift.
-	Dirty             bool   `json:"dirty"`
 	WorktreeRole      string `json:"worktree_role"`
 	LeaseID           string `json:"lease,omitempty"`
 	WorkOrder         string `json:"wo,omitempty"`
@@ -173,7 +172,6 @@ type repoStatusAnswerPayload struct {
 	AbsoluteGitDir string    `json:"absolute_git_dir"` // WO-119: signed observation context, not registration metadata.
 	GitDirDev      uint64    `json:"git_dir_dev"`
 	GitDirIno      uint64    `json:"git_dir_ino"`
-	Dirty          bool      `json:"dirty"`
 	WorktreeRole   string    `json:"worktree_role"`
 	LeaseID        string    `json:"lease,omitempty"`
 	WorkOrder      string    `json:"wo,omitempty"`
@@ -219,9 +217,6 @@ type answerHTTPTransport struct {
 // WO-95: reads repository facts from git
 type gitRepoStatusResolver struct {
 	runGit func(context.Context, string, ...string) (string, error)
-	// WO-481@v1: says whether the work tree differs; with neither set, git is never given the repository's
-	// configuration for it. With only runGit set, its `status` is used, as tests do.
-	dirty func(context.Context, string) (bool, error)
 	// WO-481@v1: how long reading the repository may take; answerRepositoryTimeLimit when zero
 	timeLimit time.Duration
 }
@@ -340,7 +335,7 @@ func runAnswer(
 			workerToken:   options.workerToken,
 			client:        deps.httpClient(),
 		},
-		resolver:   gitRepoStatusResolver{dirty: workTreeDirty},
+		resolver:   gitRepoStatusResolver{},
 		privateKey: privateKey,
 		publicKey:  publicKey,
 		random:     deps.randomReader(),
@@ -575,7 +570,7 @@ func (runner *answerRunner) buildAnswer(
 		if err == nil {
 			// WO-95@v2: facts too long for an answer are refused once; failing here left the query to every poll
 			payload, err = marshalBoundedAnswerPayload(
-				repoStatusPayload(queryPayload.QuestionType, facts, observedAt, expiresAt, nonce))
+				repoStatusPayload(repoIdentityQuestionType, facts, observedAt, expiresAt, nonce))
 		}
 		if err != nil {
 			refused = true
@@ -737,7 +732,6 @@ func repoStatusPayload(
 		AbsoluteGitDir:    facts.AbsoluteGitDir,
 		GitDirDev:         facts.GitDirDev,
 		GitDirIno:         facts.GitDirIno,
-		Dirty:             facts.Dirty,
 		WorktreeRole:      facts.WorktreeRole,
 		LeaseID:           facts.LeaseID,
 		WorkOrder:         facts.WorkOrder,
@@ -794,6 +788,10 @@ func parseAnswerQueryPublicKey(encoded string) (ed25519.PublicKey, error) {
 
 	return ed25519.PublicKey(decoded), nil
 }
+
+// WO-95@v3: the type a status answer is signed with. It states no `dirty`, and an asker of 0.3.6 or earlier refuses it
+// rather than read the missing field as "clean".
+const repoIdentityQuestionType = "repo_identity"
 
 // WO-95: reports whether a question asks about repository status
 func isRepoStatusQuestionType(questionType string) bool {
@@ -1124,7 +1122,7 @@ func validateAnswerStatus(responseBody []byte) error {
 
 // WO-95: reads repository facts from git when asked
 func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, request repoStatusRequest) (repoStatusFacts, error) {
-	// WO-481@v1: one limit over everything read for this answer, submodules included
+	// WO-481@v1: one limit over everything read for this answer
 	limit := resolver.timeLimit
 	if limit <= 0 {
 		limit = answerRepositoryTimeLimit
@@ -1148,18 +1146,9 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 	if err != nil {
 		return repoStatusFacts{}, err
 	}
-	runGit, isDirty := resolver.runGit, resolver.dirty
+	runGit := resolver.runGit
 	if runGit == nil {
 		runGit = runAnswerGit // WO-481@v1: the repository is not trusted
-		if isDirty == nil {
-			isDirty = workTreeDirty
-		}
-	}
-	if isDirty == nil {
-		isDirty = func(ctx context.Context, path string) (bool, error) {
-			status, err := runGit(ctx, path, "status", "--porcelain")
-			return strings.TrimSpace(status) != "", err
-		}
 	}
 
 	fullHead, err := runGit(ctx, repoPath, "rev-parse", "HEAD")
@@ -1182,10 +1171,6 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 		remote = ""
 	}
 	remote = withoutUserPart(remote) // WO-478@v2: nothing downstream sees a password kept in the address.
-	dirty, err := isDirty(ctx, repoPath)
-	if err != nil {
-		return repoStatusFacts{}, err
-	}
 	absoluteGitDir, err := runGit(ctx, repoPath, "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return repoStatusFacts{}, err
@@ -1209,7 +1194,6 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 		AbsoluteGitDir:    absoluteGitDir,
 		GitDirDev:         gitDirDev,
 		GitDirIno:         gitDirIno,
-		Dirty:             dirty,
 		WorktreeRole:      worktreeRole,
 		LeaseID:           request.LeaseID,
 		WorkOrder:         request.WorkOrder,

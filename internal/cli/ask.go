@@ -103,7 +103,8 @@ type askExchange struct {
 	RemoteCheck       string         `json:"remote_check,omitempty"`       // WO-123: remote-fingerprint check outcome (match | unavailable).
 	Query             model.Envelope `json:"query"`
 	Answer            model.Envelope `json:"answer"`
-	AnswerRedacted    bool           `json:"answer_redacted,omitempty"` // WO-489@v2: the printed answer is not the signed one: user parts removed, or hidden characters escaped.
+	AnswerRedacted    bool           `json:"answer_redacted,omitempty"`  // WO-489@v2: the printed answer is not the signed one: user parts removed, or hidden characters escaped.
+	DirtyNotStated    bool           `json:"dirty_not_stated,omitempty"` // WO-95@v3: the signed answer's `dirty` is not printed
 	QueryPublicKey    string         `json:"query_public_key"`
 	AnswerPublicKey   string         `json:"answer_public_key"`
 	DeferredFollowups []string       `json:"deferred_followups"`
@@ -1007,7 +1008,8 @@ func validateLiveAskRepoStatusObservation(
 	if !payload.ReadOnly {
 		return observationVerification{}, errors.New("repo_status payload must be read_only")
 	}
-	if !isRepoStatusQuestionType(payload.QuestionType) {
+	// WO-95@v3: an answerer of an earlier version signs the type that was asked
+	if payload.QuestionType != repoIdentityQuestionType && !isRepoStatusQuestionType(payload.QuestionType) {
 		return observationVerification{}, fmt.Errorf("repo_status question_type = %q, want repo_status", payload.QuestionType)
 	}
 	if strings.TrimSpace(payload.RepoID) == "" {
@@ -1645,6 +1647,11 @@ func writeAskJSON(writer io.Writer, exchange askExchange) error {
 	if err != nil {
 		return fmt.Errorf("print answer: %w", err)
 	}
+	// WO-95@v3: an earlier answerer states `dirty`, which could say clean of a changed work tree
+	payload, exchange.DirtyNotStated, err = withoutDirtyStatement(payload)
+	if err != nil {
+		return fmt.Errorf("print answer: %w", err)
+	}
 	exchange.Answer.Payload = payload
 	// WO-489@v2: printing escapes hidden characters, which changes the bytes of the signed answer too
 	encoded, err := json.Marshal(payload)
@@ -1700,6 +1707,25 @@ func shownPayload(payload json.RawMessage) (json.RawMessage, bool, error) {
 	}
 	shown.WriteByte('}')
 	return shown.Bytes(), true, nil
+}
+
+// WO-95@v3: replaces the value of `dirty` in the printed copy; every other value stays as it was
+func withoutDirtyStatement(payload json.RawMessage) (json.RawMessage, bool, error) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(payload, &fields) != nil {
+		return payload, false, nil
+	}
+	changed := false
+	for name := range fields {
+		if strings.EqualFold(name, "dirty") {
+			fields[name], changed = json.RawMessage(`"not stated"`), true
+		}
+	}
+	if !changed {
+		return payload, false, nil
+	}
+	shown, err := json.Marshal(fields)
+	return shown, true, err
 }
 
 // WO-84: trims the flag values

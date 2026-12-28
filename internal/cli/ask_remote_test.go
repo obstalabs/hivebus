@@ -81,7 +81,7 @@ func TestAskPrintsNoUserPartOfTheAnswersRemote(t *testing.T) {
 func TestAskPrintsOtherAnswersAsTheyAre(t *testing.T) {
 	for _, payload := range []string{
 		`{"remote":"https://example.invalid/org/repo.git","branch":"main"}`,
-		`{"remote":"git-host:org/repo","dirty":false}`,
+		`{"remote":"git-host:org/repo","branch":"main"}`,
 		`{"remote":""}`,
 		`{"answer":"yes","answered_by":"someone@example.invalid"}`,
 		`["remote"]`,

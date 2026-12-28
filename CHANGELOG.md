@@ -21,13 +21,13 @@
   machine, by one rule wherever hivebus asks that question (hivebus/WO-153)
 - Reading a repository for one answer may take 90 seconds, after which the query
   is refused and `answer` logs why. A heartbeat that is due goes out before each
-  query. `answer` writes nothing into the repository, except that git sets the
-  time of a split index's shared file when it reads it. This is a change from
-  0.3.6, which was slow once and then fast: when a repository's files were copied
-  or restored, each answer reads them again until your own git saves its index.
-  In a large repository that can outlast the 5 seconds `ask` waits by default;
-  `answer` then logs how long the read took, and the asker needs a longer
-  `--timeout` (hivebus/WO-481)
+  query (hivebus/WO-481)
+- `answer` no longer states whether a repository has uncommitted changes: a
+  status answer carries no `dirty` field and is signed as `repo_identity`. To
+  know, ask the agent that works there, or run `git status` there. Upgrade both
+  sides: `ask` of 0.3.6 or earlier reports such an answer as unverified, shows
+  no answer and still exits 0. For an answer of an earlier version, `ask` prints
+  `"dirty": "not stated"` and sets `dirty_not_stated` (hivebus/WO-481)
 - The time an answer lives counts from when it is sent, and the next heartbeat
   from when the last one was asked for (hivebus/WO-481)
 - Without `--artifacts-dir`, `serve` keeps artifacts in the folder `artifacts`
@@ -110,21 +110,11 @@
 - `answer` no longer runs programs that the repository it describes names in its
   own configuration, and what it passes to git is limited to a short list of
   environment variables; of the settings given through the environment, only
-  `safe.directory` entries remain. It reads the configuration first and refuses
-  where that repository defines a content filter of its own, or sets the `clean`
-  or `process` command of one of yours otherwise, whether or not a file needs
-  it; then git itself says what differs. It also refuses where `core.worktree`
-  points to another repository's files. A repository that hides untracked files
-  now reads dirty. git's file-system monitor is not used, so an answer in a
-  large repository that relies on it takes longer. A relative
-  `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `HOME` or `XDG_CONFIG_HOME` is taken
-  from the folder `answer` was started in. It does not hold against someone who
-  changes `.git` between the reading and the git call. git 2.26 or newer is
-  needed; tested with git 2.47 and newer. The likely cases of the refusal are
-  `git-crypt`, `nbstripout` and `git lfs install --local`, where the filter is
-  set in the repository only. Set the filter globally with the commands from
-  the tool's own documentation, never copied from the repository; `answer` works
-  once both agree. This is known from their documentation and has not been tried (hivebus/WO-481)
+  `safe.directory` entries remain. A relative `GIT_CONFIG_GLOBAL`,
+  `GIT_CONFIG_SYSTEM`, `HOME` or `XDG_CONFIG_HOME` is taken from the folder
+  `answer` was started in. It refuses above 64 MiB printed by one git call. git
+  2.22 or newer is needed. `ask --repo` reads the addressed repository with the
+  monitor and hooks off and no transport, for at most 5 seconds (hivebus/WO-481)
 - `serve` returns an artifact only when its bytes match the digest asked for, and
   refuses a link or special file it finds where it would read or write below the
   artifact folder; the folder you name may itself be a link. It checks and then
