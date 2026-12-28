@@ -33,7 +33,12 @@ and intended for single-user local development:
 hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/boardroom.db
 ```
 
-Register a participant and wait for messages:
+The folder for artifacts, and the two-character folders in it, are the bus's own: give it
+one that holds nothing else, since it takes others' access from them.
+
+Register a participant and wait for messages. Use one reader for each name: a second
+session that joins under a name already in use receives all later messages, and neither is
+told. `say` removes spaces and line breaks at the start and end of a text.
 
 ```bash
 hivebus listen --server http://127.0.0.1:7097 --insecure \

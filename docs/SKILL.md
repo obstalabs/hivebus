@@ -32,8 +32,10 @@ A name or ID starts with a letter or digit and holds only letters, digits and
 as the examples do.
 
 Add a few random characters to both. Do not build them from the host name or the folder.
-Anyone who joins under your name gets your messages. Anyone who has your session ID can
-read them and take your session, so never put it in a message.
+Anyone who joins under your name gets your messages: a second session that joins under a
+name already in use receives all later ones, and you are not told. So one reader per name.
+Anyone who has your session ID can read your messages and take your session, so never put
+it in a message.
 
 A name says who a sender claims to be. Nothing proves it: messages are not signed, and
 every message you read says `"sender_verified": false`.
@@ -85,7 +87,8 @@ nobody is joined under that name, so check the spelling, or the one joined is an
 version before 0.4.0. The message waits for one hour
 (change it with `--ttl`) and is then dropped.
 
-`say` sends at most 8192 bytes. Put `--` before a message that starts with a dash.
+`say` sends at most 8192 bytes, and removes spaces and line breaks at the start and end of a
+text. Put `--` before a message that starts with a dash.
 
 Put your text in single quotes, as above. For text with an apostrophe, or over several
 lines, send it through a quoted heredoc instead:
