@@ -4,6 +4,7 @@ package cli
 
 import (
 	"context"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -120,12 +121,40 @@ func TestServeTightensWhatAnEarlierVersionLeftOpen(t *testing.T) {
 					t.Errorf("%s is %v, want %v", filepath.Base(path), got, test.want)
 				}
 			}
-			if got := modeOf(t, shard); got != 0o700 {
-				t.Errorf("the artifact folder %s is %v, want 0700", filepath.Base(shard), got)
+			if got := modeOf(t, shard); got != 0o755 {
+				t.Errorf("the artifact folder %s is %v, want it left as it was", filepath.Base(shard), got)
+			}
+			if !strings.Contains(notes.String(), "chmod go=") {
+				t.Errorf("not told about the artifact folder: %q", notes.String())
 			}
 			if warned := strings.Contains(notes.String(), "others may write"); warned != test.note {
 				t.Errorf("notes %q, want a warning: %v", notes.String(), test.note)
 			}
 		})
+	}
+}
+
+// WO-522@v5: the database is made private also when the artifact store does not open
+func TestServeTightensTheDatabaseWhenArtifactsFail(t *testing.T) {
+	usualUmask(t)
+	folder := t.TempDir()
+	db, plain := filepath.Join(folder, "bus.db"), filepath.Join(folder, "plain")
+	for _, path := range []string{db, plain} {
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	command := newServeCommand()
+	command.SetArgs([]string{"--auth-disabled", "--listen", "127.0.0.1:0", "--db", db, "--artifacts-dir", plain})
+	command.SetOut(io.Discard)
+	command.SetErr(io.Discard)
+	if err := command.Execute(); err == nil {
+		t.Fatal("serve started with a file as its artifacts folder")
+	}
+	if got := modeOf(t, db); got != 0o600 {
+		t.Errorf("the database is %v, want 0600", got)
 	}
 }

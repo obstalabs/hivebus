@@ -67,7 +67,7 @@ func TestServeTightensSideFilesOfALinkedDatabase(t *testing.T) {
 }
 
 // WO-522@v1: the folder an earlier version kept artifacts in is no longer read, and no longer readable by others
-func TestServeTightensTheFolderAnEarlierVersionLeft(t *testing.T) {
+func TestServeReportsTheFolderAnEarlierVersionLeft(t *testing.T) {
 	usualUmask(t)
 	t.Chdir(t.TempDir())
 	shard := filepath.Join(".hivebus", "artifacts", "ab")
@@ -83,15 +83,13 @@ func TestServeTightensTheFolderAnEarlierVersionLeft(t *testing.T) {
 
 	_, notes := serveHere(t, false, "--db", filepath.Join(t.TempDir(), "bus.db"))
 
-	if got := modeOf(t, shard); got != 0o700 {
-		t.Errorf("the old folder %s is %v, want 0700", shard, got)
+	for path, want := range map[string]os.FileMode{shard: 0o755, shared: 0o777} {
+		if got := modeOf(t, path); got != want {
+			t.Errorf("the old folder %s is %v, want it left %v", path, got, want)
+		}
 	}
-	// one others may write is only reported, as in the folder in use
-	if got := modeOf(t, shared); got != 0o777 {
-		t.Errorf("the folder others may write is %v, want 0777", got)
-	}
-	if text := notes.String(); !strings.Contains(text, "others may write") {
-		t.Errorf("not told about the folder others may write: %q", text)
+	if text := notes.String(); !strings.Contains(text, "chmod go=") {
+		t.Errorf("not told about the old folder: %q", text)
 	}
 }
 
@@ -127,7 +125,7 @@ func TestServeFollowsNoLinkToTheEarlierFolder(t *testing.T) {
 }
 
 // WO-522@v2: with --artifacts-dir the earlier folder is made private too, without a note about it
-func TestServeTightensTheEarlierFolderWhicheverFolderIsInUse(t *testing.T) {
+func TestServeReportsTheEarlierFolderWhicheverFolderIsInUse(t *testing.T) {
 	usualUmask(t)
 	t.Chdir(t.TempDir())
 	shard := filepath.Join(".hivebus", "artifacts", "ab")
@@ -137,11 +135,11 @@ func TestServeTightensTheEarlierFolderWhicheverFolderIsInUse(t *testing.T) {
 	}
 	kept := filepath.Join(t.TempDir(), "kept")
 	_, notes := serveHere(t, false, "--db", filepath.Join(t.TempDir(), "bus.db"), "--artifacts-dir", kept)
-	if got := modeOf(t, shard); got != 0o700 {
-		t.Errorf("the earlier folder %s is %v, want 0700", shard, got)
+	if got := modeOf(t, shard); got != 0o755 {
+		t.Errorf("the earlier folder %s is %v, want it left as it was", shard, got)
 	}
-	if text := notes.String(); strings.Contains(text, "artifacts") {
-		t.Errorf("a note about a folder the user replaced: %q", text)
+	if text := notes.String(); !strings.Contains(text, "chmod go=") {
+		t.Errorf("not told about the earlier folder: %q", text)
 	}
 }
 
@@ -203,7 +201,7 @@ func TestServeChangesNoModeOfWhatOnlyLooksLikeItsOwn(t *testing.T) {
 		}
 	}
 	keepPrivate(db, folder)
-	for path, want := range map[string]os.FileMode{unrelated: 0o644, other: 0o755, shard: 0o700} {
+	for path, want := range map[string]os.FileMode{unrelated: 0o644, other: 0o755, shard: 0o755} {
 		info, err := os.Stat(path)
 		if err != nil {
 			t.Fatal(err)

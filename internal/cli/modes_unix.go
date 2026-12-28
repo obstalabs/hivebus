@@ -3,17 +3,15 @@
 package cli
 
 import (
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 )
 
 // WO-487@v1: the database and artifacts hold what agents say to each other, so other users of the computer get no
-// access. keepPrivate takes others' access from what an earlier version left readable, and says what it leaves as it
-// is.
+// access. keepPrivate takes others' access from database files an earlier version left readable, and says what it
+// leaves as it is.
 // WO-522@v4: it runs once the database has opened, so nothing is changed for a --db that is not one.
 func keepPrivate(dbPath string, artifactFolders ...string) []string {
 	var notes []string
@@ -35,32 +33,23 @@ func keepPrivate(dbPath string, artifactFolders ...string) []string {
 			files = append(files, path)
 		}
 	}
-	paths := files
-	// WO-487@v1: the folders artifacts are kept in; the store follows no link below its root, so none is followed here
-	for _, folder := range artifactFolders {
-		shards, _ := os.ReadDir(folder)
-		for _, shard := range shards {
-			// WO-522@v3: the store names a shard by the first two hexadecimal characters of a digest
-			if shard.IsDir() && isShardName(shard.Name()) {
-				paths = append(paths, filepath.Join(folder, shard.Name()))
-			}
-		}
-	}
-	for _, path := range paths {
+	for _, path := range files {
 		if note := tighten(path); note != "" {
 			notes = append(notes, note)
+		}
+	}
+	// WO-522@v5: a folder is only reported: changing what a path leads to can change what is not the bus's own
+	for _, folder := range artifactFolders {
+		info, err := os.Stat(folder)
+		if err == nil && info.IsDir() && info.Mode().Perm()&0o077 != 0 {
+			notes = append(notes, fmt.Sprintf("note: others can use the artifact folder %q (mode %04o), which is "+
+				"not changed; if that is not meant, run chmod go= on it", folder, info.Mode().Perm()))
 		}
 	}
 	return notes
 }
 
-// WO-522@v3: two hexadecimal characters
-func isShardName(name string) bool {
-	_, err := hex.DecodeString(name)
-	return len(name) == 2 && err == nil && name == strings.ToLower(name)
-}
-
-// WO-487@v1: takes group and others' access from one file or folder of this user. One others may write may be shared
+// WO-487@v1: takes group and others' access from one file of this user. One others may write may be shared
 // on purpose, and one of another user cannot be changed: both are only reported.
 func tighten(path string) string {
 	info, err := os.Stat(path)

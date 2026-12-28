@@ -65,6 +65,8 @@
   and read and send (hivebus/WO-516)
 - A repository address with very many helper prefixes is read in a moment; it
   could hold `answer` for minutes (hivebus/WO-520)
+- The command `serve` names to close an artifact folder changes that folder
+  alone, not what is in it (hivebus/WO-522)
 - An inbox read never lists a message that is past its time (hivebus/WO-433)
 - `ask` marks read the record that held the reply it printed, also when another
   waiting record uses the same message ID (hivebus/WO-108)
@@ -174,13 +176,12 @@
   escapes those characters too. Decoded values are unchanged (hivebus/WO-485)
 - What `serve` creates, database, its side files and artifacts, is for your user
   alone, except that side files take the mode of a database that others may
-  write. At start, once the database has opened, the database, its side files
-  and the top folders of the artifacts that are yours and that others could read
-  are made private, in an artifact folder an earlier version left too. Beside a
-  linked database the side files are those of the file it points to; only
-  regular files are changed there, and what lies inside those folders keeps its
-  mode. Ones others may write are left, with a warning, and an earlier folder
-  reached through a link is left as it is, as is a side file that is a link. On Windows the access rules of the folder apply. `--db` takes the path of a file: a `file:` address, a name with `?`
+  write. At start, once the database has opened, the database and its side files
+  that are yours and that others could read are made private. Beside a linked
+  database the side files are those of the file it points to; a side file that is
+  a link, and a file others may write, are left as they are, with a warning for
+  the latter. Artifact folders are never changed at start: one that others can
+  use is named, with the command that closes it. On Windows the access rules of the folder apply. `--db` takes the path of a file: a `file:` address, a name with `?`
   or `:memory:` is refused, so give the plain
   path (`--db ~/.hivebus/bus.db`, not `--db file:...`). The guides keep the
   database in your home folder, not in `/tmp` (hivebus/WO-487, hivebus/WO-522)

@@ -33,8 +33,8 @@ and intended for single-user local development:
 hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/boardroom.db
 ```
 
-The folder for artifacts, and the two-character folders in it, are the bus's own: give it
-one that holds nothing else, since it takes others' access from them.
+`serve` creates the folder for artifacts for your user alone. It does not change one that
+is already there: when others can use it, it says so and names the command that closes it.
 
 Register a participant and wait for messages. Use one reader for each name: a second
 session that joins under a name already in use receives all later messages, and neither is

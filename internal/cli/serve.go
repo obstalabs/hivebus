@@ -148,11 +148,12 @@ func runServe(
 		_ = st.Close()
 	}()
 
-	artifacts, err := artifact.Open(artifactsDir)
-	if err != nil {
+	// WO-522@v5: before the artifact store, whose failure must not leave the database open to others
+	if err := opened(); err != nil {
 		return err
 	}
-	if err := opened(); err != nil {
+	artifacts, err := artifact.Open(artifactsDir)
+	if err != nil {
 		return err
 	}
 
