@@ -212,6 +212,12 @@ shell's variables, so:
   otherwise, to nothing included, refuses the answer. `git status` would run the
   repository's command, and `answer` does not. A repository that repeats your own setting,
   as `git lfs install --local` does after `git lfs install`, is answered.
+- The likely cases of these refusals are `git-crypt`, `nbstripout` and `git lfs install
+  --local`, where the filter is set in the repository only. Set the same filter, with the
+  same commands, in your global git configuration to be answered. This is known from their
+  documentation and has not been tried.
+- A remote that is a local path written `name@dir/path` is reported without `name@`, as a
+  user part is; write `./` before such a path.
 - A long-running filter that does not offer to clean is told by starting it a second time;
   one that answers differently then is taken at its second word.
 - A Python filter (3.11 or newer) does not load modules from the repository, unless its
@@ -236,6 +242,16 @@ and then fast, so this is a change.
 `answer` limits git's time and what it reads from git, not the memory git itself uses, so do
 not point it at a folder from someone you do not trust with that. Someone who can change `.git`
 while `answer` reads it is not held back; they already act with your rights.
+
+### Limits of waiting
+
+- `ask` can take up to about 5 seconds more than `--timeout`, while it reads your own
+  repository to check a reply.
+- With more replies waiting than one inbox read holds, a reply that was refused is not
+  checked again. This can lose a good answer only if your own repository could not be read
+  at that moment: ask again.
+- A session that an earlier version stored with an agent ID over 256 bytes is shown without
+  it, so joining that session again sets the default role.
 
 ---
 
