@@ -454,6 +454,10 @@ func (runner *answerRunner) sessionPayload() model.AgentSessionPayload {
 // WO-95: answers each new query once
 func (runner *answerRunner) pollOnce(ctx context.Context) error {
 	records, err := runner.transport.FetchInbox(ctx, runner.options.sessionID)
+	// WO-481@v3: counted from the last renewal, so a slow read does not put it off, with an empty inbox too
+	if ctx.Err() == nil {
+		runner.heartbeatIfDue(ctx)
+	}
 	if err != nil {
 		return err
 	}
@@ -568,6 +572,11 @@ func (runner *answerRunner) buildAnswer(
 		}
 		// WO-481@v2: the answer lives from when it is sent, not from before the repository was read
 		expiresAt = runner.clock()().Add(runner.options.answerTTL).UTC()
+		if err == nil {
+			// WO-95@v2: facts too long for an answer are refused once; failing here left the query to every poll
+			payload, err = marshalBoundedAnswerPayload(
+				repoStatusPayload(queryPayload.QuestionType, facts, observedAt, expiresAt, nonce))
+		}
 		if err != nil {
 			refused = true
 			// WO-481@v1: whoever runs `answer` sees why; the asker gets the fixed reason only.
@@ -584,11 +593,6 @@ func (runner *answerRunner) buildAnswer(
 			if err != nil {
 				return model.Envelope{}, false, err
 			}
-			break
-		}
-		payload, err = marshalBoundedAnswerPayload(repoStatusPayload(queryPayload.QuestionType, facts, observedAt, expiresAt, nonce))
-		if err != nil {
-			return model.Envelope{}, false, err
 		}
 	default:
 		refused = true

@@ -46,9 +46,14 @@
 
 ### Fixed
 
+- `ask` spends at most 5 seconds in all reading the repository it asks about,
+  however many replies it checks, and stops when the command is
+  stopped (hivebus/WO-481)
 - `answer` refuses once, with `repo_status_unavailable`, when what it would say
   is over the size of an answer; it used to fail and read the repository again
-  at every poll (hivebus/WO-95)
+  at every poll (hivebus/WO-481)
+- `answer` renews its lease when a renewal is due after a read of its inbox,
+  also when the inbox is empty (hivebus/WO-481)
 - No field of a session stored by an earlier version makes a reply to a send or
   an inbox read too large for a client to read (hivebus/WO-530)
 - A session stored by an earlier version with an agent ID that the name rule
@@ -103,9 +108,9 @@
   changes `.git` between the reading and the git call. git 2.26 or newer is
   needed; tested with git 2.47 and newer. The likely cases of the refusal are
   `git-crypt`, `nbstripout` and `git lfs install --local`, where the filter is
-  set in the repository only; set the same filter in your global git
-  configuration to be answered. This is known from their documentation and has
-  not been tried (hivebus/WO-481)
+  set in the repository only. Set the filter globally with the commands from
+  the tool's own documentation, never copied from the repository; `answer` works
+  once both agree. This is known from their documentation and has not been tried (hivebus/WO-481)
 - `serve` returns an artifact only when its bytes match the digest asked for, and
   refuses a link or special file it finds where it would read or write below the
   artifact folder; the folder you name may itself be a link. It checks and then

@@ -162,6 +162,34 @@ func (transport askLiveTransport) callContext() (context.Context, context.Cancel
 	return boundCall(transport.ctx, remaining)
 }
 
+// WO-481@v3: the time an ask may spend reading the addressed repository, over all the replies it looks at
+type repositoryBudget struct {
+	parent context.Context
+	left   time.Duration
+}
+
+// WO-481@v3: the budget given, or a whole one for a single reply
+func repositoryBudgetOf(given []*repositoryBudget) *repositoryBudget {
+	if len(given) > 0 {
+		return given[0]
+	}
+	return &repositoryBudget{left: askRepositoryTimeLimit}
+}
+
+// WO-481@v3: a context for what is left; done takes the time used from the budget
+func (budget *repositoryBudget) context() (context.Context, func()) {
+	parent := budget.parent
+	if parent == nil {
+		parent = context.Background()
+	}
+	began := time.Now()
+	ctx, cancel := context.WithTimeout(parent, max(budget.left, 0))
+	return ctx, func() {
+		cancel()
+		budget.left -= time.Since(began)
+	}
+}
+
 // WO-109: awaiting an answer is response provenance; inbox transport errors still
 // remain delivery/runtime errors, but no answer and untrusted answers do not.
 type askAnswerWaitResult struct {
@@ -705,6 +733,7 @@ func (transport askLiveTransport) awaitAnswer(
 	maxPolls := askMaxLivePolls(options.timeout, options.pollInterval)
 	// WO-110: keep scanning for a valid answer after the first bad candidate.
 	var verificationError string
+	looks := &repositoryBudget{parent: transport.ctx, left: askRepositoryTimeLimit} // WO-481@v3
 
 	for attempt := 0; ; attempt++ {
 		answers, err := transport.fetchInboxAnswers(options.sessionID)
@@ -715,7 +744,8 @@ func (transport askLiveTransport) awaitAnswer(
 			if !isLiveAskAnswerCandidate(query, answer) {
 				continue
 			}
-			verification, err := validateLiveAskAnswerForRepo(query, answer, answerPublicKey, now(), options.repoPath, options.expectRemote)
+			verification, err := validateLiveAskAnswerForRepo(query, answer, answerPublicKey, now(), options.repoPath,
+				options.expectRemote, looks)
 			if err != nil {
 				if verificationError == "" {
 					verificationError = err.Error()
@@ -832,6 +862,7 @@ func validateLiveAskAnswerForRepo(
 	now time.Time,
 	addressedRepoPath string,
 	expectRemote string,
+	budget ...*repositoryBudget,
 ) (observationVerification, error) {
 	if answer.Type != model.MessageTypeAnswer {
 		return observationVerification{}, fmt.Errorf("answer type = %q, want %q", answer.Type, model.MessageTypeAnswer)
@@ -852,7 +883,7 @@ func validateLiveAskAnswerForRepo(
 		return observationVerification{}, errors.New("answer is expired")
 	}
 
-	return validateLiveAskRepoStatusObservation(query, answer, now, addressedRepoPath, expectRemote)
+	return validateLiveAskRepoStatusObservation(query, answer, now, addressedRepoPath, expectRemote, budget...)
 }
 
 // WO-119: an answer must be bound to the repository it describes
@@ -862,6 +893,7 @@ func validateLiveAskRepoStatusObservation(
 	now time.Time,
 	addressedRepoPath string,
 	expectRemote string,
+	budget ...*repositoryBudget,
 ) (observationVerification, error) {
 	queryPayload, err := decodeAskQueryPayload(query.Payload)
 	if err != nil {
@@ -920,9 +952,9 @@ func validateLiveAskRepoStatusObservation(
 	// WO-123: remote-fingerprint anchor. Hard-reject a mismatch whenever an expectation
 	// is explicit or locally derivable; only an absent expectation is named unavailable.
 	// WO-518@v1: reading the addressed repository is held to a time limit
-	// WO-481@v2: one limit over the remote and the identity together
-	ctx, cancel := context.WithTimeout(context.Background(), askRepositoryTimeLimit)
-	defer cancel()
+	// WO-481@v3: one budget for every reply of an ask, under the command's context
+	ctx, done := repositoryBudgetOf(budget).context()
+	defer done()
 	remoteCheck, err := verifyRepoStatusRemoteWithin(ctx, addressedRepoID, expectRemote, payload.Remote)
 	if err != nil {
 		return observationVerification{}, err

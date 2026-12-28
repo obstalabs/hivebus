@@ -213,9 +213,9 @@ shell's variables, so:
   repository's command, and `answer` does not. A repository that repeats your own setting,
   as `git lfs install --local` does after `git lfs install`, is answered.
 - The likely cases of these refusals are `git-crypt`, `nbstripout` and `git lfs install
-  --local`, where the filter is set in the repository only. Set the same filter, with the
-  same commands, in your global git configuration to be answered. This is known from their
-  documentation and has not been tried.
+  --local`, where the filter is set in the repository only. Set the filter globally with the
+  commands from the tool's own documentation, never copied from the repository; `answer`
+  works once both agree. This is known from their documentation and has not been tried.
 - A remote that is a local path written `name@dir/path` is reported without `name@`, as a
   user part is; write `./` before such a path.
 - A long-running filter that does not offer to clean is told by starting it a second time;
