@@ -311,12 +311,12 @@ func (s *Store) RegisterAgentSession(
 			agent_id = excluded.agent_id,
 			installation_id = excluded.installation_id,
 			participant_id = excluded.participant_id,
-			-- WO-519@v3: a renewal by the same participant that sends none keeps what is stored
+			-- WO-519@v3: a renewal by the same participant that sends no list keeps what is stored; an empty list clears
 			capabilities_json = CASE
-				WHEN excluded.capabilities_json = '' AND agent_sessions.participant_id = excluded.participant_id
+				WHEN ? AND agent_sessions.participant_id = excluded.participant_id
 				THEN agent_sessions.capabilities_json ELSE excluded.capabilities_json END,
 			roles_json = CASE
-				WHEN excluded.roles_json = '' AND agent_sessions.participant_id = excluded.participant_id
+				WHEN ? AND agent_sessions.participant_id = excluded.participant_id
 				THEN agent_sessions.roles_json ELSE excluded.roles_json END,
 			answer_public_key = excluded.answer_public_key,
 			delivery_mode = excluded.delivery_mode,
@@ -344,6 +344,8 @@ func (s *Store) RegisterAgentSession(
 		payload.ReplacesSessionID,
 		formatTime(at),
 		formatTime(at),
+		payload.Capabilities == nil, // WO-519@v3: no list, not an empty one
+		payload.Roles == nil,
 	); err != nil {
 		return AgentSession{}, fmt.Errorf("upsert agent session: %w", err)
 	}

@@ -63,6 +63,8 @@
 - A session stored by an earlier version with an agent ID that the name rule
   refuses is shown without it, so it can join again, with the default roles,
   and read and send (hivebus/WO-516)
+- Roles or capabilities sent as an empty list are cleared; not sent at all, they
+  stay as they are (hivebus/WO-519)
 - A repository address with very many helper prefixes is read in a moment; it
   could hold `answer` for minutes (hivebus/WO-520)
 - The command `serve` names to close an artifact folder changes that folder
@@ -79,10 +81,15 @@
   such as `link/../artifacts` (hivebus/WO-488)
 - An `--expect-remote` that is not an address `ask` can compare is refused at
   once (hivebus/WO-489)
-- `ask` joins like `say`, `inbox` and `listen`: nothing is registered, sent or
+- An empty `--participant` or `--expect-participant` is refused instead of
+  leaving nobody joined or the name unchecked (hivebus/WO-519)
+- `ask` joins like `say`, `inbox` and `listen`: nothing is registered or
   acknowledged unless the server says whose session it is or that there is none,
-  joining again keeps the session's agent and roles, and two different names in
-  `--participant` and `--expect-participant` are refused first (hivebus/WO-519)
+  and two different names in `--participant` and `--expect-participant` are
+  refused first. With `--insecure` the question too is sent only after that; with
+  login on it is sent first. Joining a running session again keeps its agent and
+  roles; one that has expired or was replaced starts with the
+  default roles (hivebus/WO-519)
 - Writes made at the same moment no longer fail with "database is locked": two
   agents sending together could lose one message. A write that still cannot get
   its turn within 5 seconds is answered with status 503 and can be tried again,

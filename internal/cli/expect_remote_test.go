@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"io"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
 
 // WO-123: an expected remote that cannot be read is refused before anything is sent
@@ -17,6 +20,32 @@ func TestAnUnreadableExpectedRemoteIsRefused(t *testing.T) {
 		command.SetErr(&strings.Builder{})
 		if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "--expect-remote") {
 			t.Errorf("%s: %v", expected, err)
+		}
+	}
+}
+
+// WO-519@v1: a name to check given as nothing is refused, not left unchecked
+func TestAnExpectedParticipantOfNothingIsRefused(t *testing.T) {
+	for _, command := range []*cobra.Command{newInboxCommand(), newListenCommand()} {
+		command.SetArgs([]string{"--server", "http://127.0.0.1:1", "--insecure", "--session-id", "s", "--expect-participant", ""})
+		command.SetOut(io.Discard)
+		command.SetErr(io.Discard)
+		if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "--expect-participant") {
+			t.Errorf("%s: %v", command.Name(), err)
+		}
+	}
+}
+
+// WO-519@v1: every name flag given as nothing is refused
+func TestANameFlagOfNothingIsRefused(t *testing.T) {
+	for flag, commands := range map[string][]*cobra.Command{"participant": {newInboxCommand(), newListenCommand()}} {
+		for _, command := range commands {
+			command.SetArgs([]string{"--server", "http://127.0.0.1:1", "--insecure", "--session-id", "s", "--" + flag, ""})
+			command.SetOut(io.Discard)
+			command.SetErr(io.Discard)
+			if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "--"+flag+" was given") {
+				t.Errorf("%s --%s: %v", command.Name(), flag, err)
+			}
 		}
 	}
 }

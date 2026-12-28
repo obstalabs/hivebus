@@ -219,8 +219,9 @@ not point it at a folder from someone you do not trust with that.
 - With more replies waiting than one inbox read holds, a reply that was refused is not
   checked again. This can lose a good answer only if your own repository could not be read
   at that moment: ask again.
-- A session that an earlier version stored with an agent ID over 256 bytes is shown without
-  it, so joining that session again sets the default role.
+- A session that has expired, or was replaced, starts with the default roles when joined again.
+- A session that an earlier version stored with an agent ID over 256 bytes, or one the name
+  rule refuses, is shown without it, so joining that session again sets the default role.
 
 ---
 

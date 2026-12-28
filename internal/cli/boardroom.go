@@ -63,20 +63,23 @@ type boardroomOptions struct {
 	installationID string
 	participantID  string
 	expectedName   string // WO-519@v1: --expect-participant, checked without joining
-	from           string
-	to             string
-	operatorToken  string
-	workerToken    string
-	insecure       bool
-	messageID      string
-	ttl            time.Duration
-	leaseDuration  time.Duration
-	ack            bool
-	timeout        time.Duration
-	pollInterval   time.Duration
-	deadline       time.Time        // WO-445@v1: the end of listen's wait, which its calls are held to.
-	client         askHTTPDoer      // WO-519@v3: ask joins through its own client
-	now            func() time.Time // WO-519@v3: ask's clock sets its lease
+	// WO-519@v1: --expect-participant was set, also to nothing
+	expectedNameGiven bool
+	participantGiven  bool // WO-519@v1: the same for --participant
+	from              string
+	to                string
+	operatorToken     string
+	workerToken       string
+	insecure          bool
+	messageID         string
+	ttl               time.Duration
+	leaseDuration     time.Duration
+	ack               bool
+	timeout           time.Duration
+	pollInterval      time.Duration
+	deadline          time.Time        // WO-445@v1: the end of listen's wait, which its calls are held to.
+	client            askHTTPDoer      // WO-519@v3: ask joins through its own client
+	now               func() time.Time // WO-519@v3: ask's clock sets its lease
 }
 
 // WO-153: the send request body
@@ -238,6 +241,8 @@ func newInboxCommand() *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			options.expectedNameGiven = cmd.Flags().Changed("expect-participant") // WO-519@v1
+			options.participantGiven = cmd.Flags().Changed("participant")         // WO-519@v1
 			options.normalize()
 			return runBoardroomInbox(cmd.Context(), cmd.OutOrStdout(), options)
 		},
@@ -262,6 +267,8 @@ func newListenCommand() *cobra.Command {
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			options.expectedNameGiven = cmd.Flags().Changed("expect-participant") // WO-519@v1
+			options.participantGiven = cmd.Flags().Changed("participant")         // WO-519@v1
 			options.normalize()
 			return runBoardroomListen(cmd.Context(), cmd.OutOrStdout(), options)
 		},
@@ -909,6 +916,10 @@ func (options boardroomOptions) validateCommon() error {
 		return nameRefusal("session-id")
 	case options.participantID != "" && !model.ValidName(options.participantID): // WO-516@v1
 		return nameRefusal("participant")
+	case options.participantGiven && options.participantID == "": // WO-519@v1: nobody would be joined
+		return errors.New("--participant was given without a name")
+	case options.expectedNameGiven && options.expectedName == "": // WO-519@v1: nothing would be checked
+		return errors.New("--expect-participant was given without a name")
 	case options.participantID != "" && options.expectedName != "" && options.participantID != options.expectedName:
 		return errors.New("participant and expect-participant name different participants") // WO-519@v3
 	case options.expectedName != "" && !model.ValidName(options.expectedName): // WO-519@v1
