@@ -49,7 +49,7 @@ func TestInboxBatchHoldsTheOldestMessages(t *testing.T) {
 // WO-529@v1: the IDs the reader's inbox lists
 func inboxIDs(t *testing.T, st *Store, now time.Time, limit int) []string {
 	t.Helper()
-	_, records, err := st.PeekAgentInbox(context.Background(), "session-b", now, limit)
+	_, records, _, err := st.PeekAgentInbox(context.Background(), "session-b", now, limit)
 	if err != nil {
 		t.Fatal(err)
 	}

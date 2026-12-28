@@ -110,6 +110,9 @@ type boardroomInboxResponse struct {
 	Messages    []boardroomMessageRecord `json:"messages"`
 	MoreWaiting bool                     `json:"more_waiting"` // WO-492@v1
 	LeftOut     int                      `json:"-"`            // WO-516@v1: counted here, never taken from a server
+	// WO-530@v1: the server now says what it left out itself; that count is added to LeftOut once the check for an
+	// older server is done
+	ServerLeftOut int `json:"left_out"`
 }
 
 // WO-153: what inbox prints
@@ -423,6 +426,7 @@ func boardroomFetchAndMaybeAck(ctx context.Context, out io.Writer, options board
 	if full && response.LeftOut > 0 && len(response.Messages) == 0 {
 		return response, heldUpError{leftOut: response.LeftOut}
 	}
+	response.LeftOut += max(response.ServerLeftOut, 0) // WO-530@v1
 	for index := range response.Messages {
 		message := &response.Messages[index].Message
 		// WO-519@v1: a sender is known by name; the ID of their session is not printed, whatever the server sends

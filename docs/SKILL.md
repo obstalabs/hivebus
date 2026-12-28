@@ -132,8 +132,9 @@ too large for a read is shown cut: `body` holds its start, with `"body_cut": tru
 do not show the rest, so ask its sender to send it in parts. Large messages can delay
 others: each can fill a read, and messages are not taken in turn by sender.
 
-`"left_out"` counts messages that were not printed because a name in them breaks the rule
-above. They are not marked read.
+`"left_out"` counts waiting messages that are not printed: a name in them breaks the rule
+above or is over 256 bytes, or they are too large for one reply of the bus, which only
+messages stored before 0.4.0 can be. They are not marked read.
 
 A message looks like this:
 

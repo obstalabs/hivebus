@@ -49,6 +49,7 @@ type inboxResponse struct {
 	Session     store.AgentSession         `json:"session"`
 	Messages    []store.AgentMessageRecord `json:"messages"`
 	MoreWaiting bool                       `json:"more_waiting,omitempty"` // WO-492@v1: beyond this batch
+	LeftOut     int                        `json:"left_out,omitempty"`     // WO-530@v1: waiting, shown by no reply
 }
 
 // WO-20: names the session acknowledging the message
@@ -180,6 +181,8 @@ func (s *server) handleUpsertChannel(w http.ResponseWriter, r *http.Request) {
 
 	stored, err := s.store.UpsertChannel(r.Context(), channel)
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-530@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -211,10 +214,26 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 	sessionID := strings.TrimSpace(r.PathValue("sessionID"))
 	// WO-492@v1: one more than a batch tells whether more is waiting
-	session, messages, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), store.InboxBatch+1)
+	session, messages, rest, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), store.InboxBatch+1)
 	more := len(messages) > store.InboxBatch
 	if more {
 		messages = messages[:store.InboxBatch]
+	}
+	more = more || rest.More // WO-530@v1: the store stopped at the reply's size limit
+	// WO-530@v1: a session sets these to any length, and no reader of an inbox uses them
+	session.Capabilities, session.Roles = nil, nil
+	// WO-530@v2: an earlier version stored these at any length, and one such field made every reply too large to read
+	if len(session.HostAlias) > store.MaxIDBytes {
+		session.HostAlias = ""
+	}
+	// WO-530@v3: every other field a session row holds as free text, too
+	for _, field := range []*string{&session.AgentID, &session.ReplacesSessionID, &session.AnswerPublicKey} {
+		if len(*field) > store.MaxIDBytes {
+			*field = ""
+		}
+	}
+	if len(session.InstallationID) > store.MaxIDBytes {
+		session.InstallationID = ""
 	}
 	switch {
 	case errors.Is(err, store.ErrAgentSessionNotFound):
@@ -229,6 +248,7 @@ func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 			Session:     session,
 			Messages:    messages,
 			MoreWaiting: more,
+			LeftOut:     rest.LeftOut, // WO-530@v1
 		})
 	}
 }

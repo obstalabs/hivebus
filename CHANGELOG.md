@@ -47,6 +47,8 @@
 - `answer` refuses once, with `repo_status_unavailable`, when what it would say
   is over the size of an answer; it used to fail and read the repository again
   at every poll (hivebus/WO-95)
+- No field of a session stored by an earlier version makes a reply to a send or
+  an inbox read too large for a client to read (hivebus/WO-530)
 - A repository address with very many helper prefixes is read in a moment; it
   could hold `answer` for minutes (hivebus/WO-520)
 - A poll passes over a task record that cannot be decoded or does not validate,
@@ -118,6 +120,9 @@
   reported as `(unreadable address)` and matches none, as is an `http`, `https`,
   `ssh`, `file` or `git` address that holds `?` or `#` (hivebus/WO-478,
   hivebus/WO-520)
+- What an earlier version stored about a recipient's session no longer hides a
+  message sent now or makes the reply too large to read, and `left_out` counts
+  only messages the session may read (hivebus/WO-530)
 - With login off, the server now refuses requests that a browser marks as coming
   from a page, any page, requests that
   name another host, and connections that do not come from this machine, before
@@ -174,6 +179,17 @@
   and `target_session_id` are left out of what others read. `say`, `inbox` and
   `listen` fail when your session is under another name; a read that does not
   join checks this with `--expect-participant` (hivebus/WO-519)
+- One reply to a read of the inbox holds at most 16 MiB of messages, oldest
+  first, then `more_waiting`, and no longer carries a message's channel or
+  delivery history, or the session's capabilities and roles. A waiting message
+  too large for one reply, which only one stored by an earlier version can be,
+  or with a name over 256 bytes, is not shown: `inbox` and `listen` count it in
+  `left_out`, and it expires like any other. A channel's ID, display name and
+  list entries are limited to 256 bytes, its description to 4 KiB and each list
+  to 1024 entries; more is refused. `ask` can report `no_answer` while large
+  messages stored before the upgrade wait for the asker: run `inbox --ack` under
+  the asker's name until it no longer says `more_waiting`. Each run can clear
+  just one such message, shown cut, and marks it read (hivebus/WO-530)
 
 ## [0.3.6] - 2026-12-26
 

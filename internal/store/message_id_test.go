@@ -93,7 +93,7 @@ func TestPeekAgentInboxLeavesOutAnIDNoClientCanAcknowledge(t *testing.T) {
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 
 	for round := range 2 {
-		_, records, err := st.PeekAgentInbox(context.Background(), "session-b", now.Add(2*time.Second), 0)
+		_, records, _, err := st.PeekAgentInbox(context.Background(), "session-b", now.Add(2*time.Second), 0)
 		if err != nil {
 			t.Fatal(err)
 		}

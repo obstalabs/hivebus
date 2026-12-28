@@ -171,7 +171,7 @@ func TestPeekAgentInboxLeavesOutUnusableNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, records, err := st.PeekAgentInbox(context.Background(), "session-b", now.Add(2*time.Second), 0)
+	_, records, _, err := st.PeekAgentInbox(context.Background(), "session-b", now.Add(2*time.Second), 0)
 	if err != nil {
 		t.Fatal(err)
 	}

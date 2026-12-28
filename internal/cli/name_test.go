@@ -25,6 +25,7 @@ import (
 type olderBus struct {
 	*httptest.Server
 	messages []map[string]any
+	leftOut  int // WO-530@v1: what a newer server says it left out itself; this helper then stands in for one
 
 	mu        sync.Mutex
 	requests  int
@@ -49,6 +50,9 @@ func newOlderBus(t *testing.T, session map[string]any, messages ...map[string]an
 				records = append(records, map[string]any{"message": message})
 			}
 			reply["messages"] = records
+			if bus.leftOut != 0 {
+				reply["left_out"] = bus.leftOut // WO-530@v1
+			}
 		case strings.HasSuffix(r.URL.Path, "/deliver"):
 			parts := strings.Split(r.URL.Path, "/")
 			bus.delivered = append(bus.delivered, parts[len(parts)-2])
@@ -175,6 +179,35 @@ func TestListenTimeoutCountsWhatItLeftOut(t *testing.T) {
 		"--ack", "--timeout", "0s")
 	if err != nil || printed.Status != "timeout" || printed.LeftOut != 5 || len(bus.delivered) != 0 {
 		t.Fatalf("err %v, delivered %v, printed %s", err, bus.delivered, raw)
+	}
+}
+
+// WO-530@v1: the server's own count is printed, added to the client's, with or without messages; below zero is nothing
+func TestTalkCountsWhatTheServerLeftOut(t *testing.T) {
+	honest := olderMessage("good", "", "agent/a", "agent/b", "")
+	for name, test := range map[string]struct {
+		messages []map[string]any
+		server   int
+		want     int
+	}{
+		"server only":             {[]map[string]any{honest}, 3, 3},
+		"server and client":       {append(misnamedMessages(), honest), 3, 8},
+		"nothing to show":         {nil, 2, 2},
+		"a count below zero":      {[]map[string]any{honest}, -4, 0},
+		"below zero and a client": {misnamedMessages(), -4, 5},
+	} {
+		for command, build := range map[string]func() *cobra.Command{"listen": newListenCommand, "inbox": newInboxCommand} {
+			bus := newOlderBus(t, nil, test.messages...)
+			bus.leftOut = test.server
+			args := []string{"--server", bus.URL, "--insecure", "--session-id", "session-b", "--ack"}
+			if command == "listen" {
+				args = append(args, "--timeout", "0s")
+			}
+			raw, printed, err := runTalk(t, build(), args...)
+			if err != nil || printed.LeftOut != test.want {
+				t.Errorf("%s, %s: err %v, printed %s, want left_out %d", name, command, err, raw, test.want)
+			}
+		}
 	}
 }
 
