@@ -21,6 +21,9 @@ import (
 // WO-22: in-flight requests get ten seconds on shutdown
 const shutdownTimeout = 10 * time.Second
 
+// WO-522@v1: where earlier versions kept artifacts, whatever --db named
+var earlierArtifactsDir = filepath.Join(".", ".hivebus", "artifacts")
+
 // WO-22: runs the HTTP runtime
 func newServeCommand() *cobra.Command {
 	var listenAddr string
@@ -33,10 +36,19 @@ func newServeCommand() *cobra.Command {
 		Use:   "serve",
 		Short: "Run the v0 Hivebus HTTP runtime",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// WO-522@v1: SQLite reads "file:" and "?" as more than a name, and what it makes from them is not private
+			if strings.HasPrefix(dbPath, "file:") || strings.Contains(dbPath, "?") {
+				return fmt.Errorf(`--db takes the path of a file, not a "file:" address or a name with "?": %q`, dbPath)
+			}
+			// WO-522@v3: the event log is a file; SQLite keeps this name in memory and drops it on exit
+			if dbPath == ":memory:" {
+				return errors.New(`--db takes the path of a file, not ":memory:", which keeps nothing`)
+			}
 			if dbPath == "" {
 				dbPath = filepath.Join(".", ".hivebus", "events.db")
 			}
 			// WO-488@v1: artifacts sit next to the database, not in whatever folder `serve` was started in
+			var earlier []string // WO-522@v1: a folder an earlier version left, made private like the one in use
 			if artifactsDir == "" {
 				artifactsDir = filepath.Join(filepath.Dir(dbPath), "artifacts")
 				if note := leftBehind(artifactsDir); note != "" {
@@ -45,12 +57,9 @@ func newServeCommand() *cobra.Command {
 					}
 				}
 			}
-
-			// WO-487@v1: before anything is opened
-			for _, note := range keepPrivate(dbPath, artifactsDir) {
-				if _, err := fmt.Fprintln(cmd.ErrOrStderr(), note); err != nil {
-					return err
-				}
+			// WO-522@v2: whichever folder is in use
+			if folder, found := earlierFolder(artifactsDir); found {
+				earlier = append(earlier, folder)
 			}
 
 			return runServe(
@@ -61,6 +70,15 @@ func newServeCommand() *cobra.Command {
 				artifactsDir,
 				tokensFile,
 				authDisabled,
+				// WO-522@v4: once the database has opened
+				func() error {
+					for _, note := range keepPrivate(dbPath, append(earlier, artifactsDir)...) {
+						if _, err := fmt.Fprintln(cmd.ErrOrStderr(), note); err != nil {
+							return err
+						}
+					}
+					return nil
+				},
 			)
 		},
 	}
@@ -78,7 +96,7 @@ func newServeCommand() *cobra.Command {
 // WO-488@v1: says where artifacts stayed for a user whose folder was in the current directory. It is not read from
 // there unless --artifacts-dir names it.
 func leftBehind(folder string) string {
-	old := filepath.Join(".", ".hivebus", "artifacts")
+	old := earlierArtifactsDir
 	oldInfo, err := os.Stat(old)
 	if err != nil || !oldInfo.IsDir() {
 		return ""
@@ -95,6 +113,22 @@ func leftBehind(folder string) string {
 		"to keep using it, pass --artifacts-dir.", newPath, oldPath)
 }
 
+// WO-522@v2: the folder an earlier version kept artifacts in, when it is not the one in use. It and the folder above it
+// must be ordinary folders: through a link planted there, keeping it private would change what the link points to.
+func earlierFolder(inUse string) (string, bool) {
+	for _, path := range []string{filepath.Dir(earlierArtifactsDir), earlierArtifactsDir} {
+		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
+			return "", false
+		}
+	}
+	old, oldErr := os.Stat(earlierArtifactsDir)
+	current, currentErr := os.Stat(inUse)
+	if oldErr == nil && currentErr == nil && os.SameFile(old, current) {
+		return "", false
+	}
+	return earlierArtifactsDir, true
+}
+
 // WO-22: runs the HTTP server over the event store
 func runServe(
 	ctx context.Context,
@@ -104,6 +138,7 @@ func runServe(
 	artifactsDir string,
 	tokensFile string,
 	authDisabled bool,
+	opened func() error,
 ) error {
 	st, err := store.Open(dbPath)
 	if err != nil {
@@ -115,6 +150,9 @@ func runServe(
 
 	artifacts, err := artifact.Open(artifactsDir)
 	if err != nil {
+		return err
+	}
+	if err := opened(); err != nil {
 		return err
 	}
 

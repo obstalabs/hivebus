@@ -136,9 +136,17 @@
   line per message and quotes values that hold spaces or marks, and printed JSON
   escapes those characters too. Decoded values are unchanged (hivebus/WO-485)
 - What `serve` creates, database, its side files and artifacts, is for your user
-  alone. Files of yours that others could read are made private at start; ones
-  others may write are left, with a warning. The guides keep the database in your
-  home folder, not in `/tmp` (hivebus/WO-487)
+  alone, except that side files take the mode of a database that others may
+  write. At start, once the database has opened, the database, its side files
+  and the top folders of the artifacts that are yours and that others could read
+  are made private, in an artifact folder an earlier version left too. Beside a
+  linked database the side files are those of the file it points to; only
+  regular files are changed there, and what lies inside those folders keeps its
+  mode. Ones others may write are left, with a warning, and an earlier folder
+  reached through a link is left as it is, as is a side file that is a link. On Windows the access rules of the folder apply. `--db` takes the path of a file: a `file:` address, a name with `?`
+  or `:memory:` is refused, so give the plain
+  path (`--db ~/.hivebus/bus.db`, not `--db file:...`). The guides keep the
+  database in your home folder, not in `/tmp` (hivebus/WO-487, hivebus/WO-522)
 - Every message `inbox` and `listen` print says `"sender_verified": false`: a
   sender's name is what it calls itself, with login on too. The guides say so, and
   that a message is never permission (hivebus/WO-491)

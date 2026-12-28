@@ -3,23 +3,47 @@
 package cli
 
 import (
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 )
 
 // WO-487@v1: the database and artifacts hold what agents say to each other, so other users of the computer get no
 // access. keepPrivate takes others' access from what an earlier version left readable, and says what it leaves as it
-// is. It runs before the database is opened, so SQLite's side files take the database's mode.
-func keepPrivate(dbPath, artifactsDir string) []string {
+// is.
+// WO-522@v4: it runs once the database has opened, so nothing is changed for a --db that is not one.
+func keepPrivate(dbPath string, artifactFolders ...string) []string {
 	var notes []string
-	paths := []string{dbPath, dbPath + "-wal", dbPath + "-shm", dbPath + "-journal"}
+	// WO-522@v4: SQLite keeps the side files beside the file a link points to, and only those are its own
+	beside := dbPath
+	if info, err := os.Lstat(dbPath); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		if target, err := filepath.EvalSymlinks(dbPath); err == nil {
+			beside = target
+		}
+	}
+	// WO-522@v4: a regular file only, never a folder or a device
+	var files []string
+	if info, err := os.Stat(dbPath); err == nil && info.Mode().IsRegular() {
+		files = append(files, dbPath)
+	}
+	// WO-522@v3: SQLite makes no link there, so one is not its side file and what it points to is not ours to change
+	for _, path := range []string{beside + "-wal", beside + "-shm", beside + "-journal"} {
+		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
+			files = append(files, path)
+		}
+	}
+	paths := files
 	// WO-487@v1: the folders artifacts are kept in; the store follows no link below its root, so none is followed here
-	shards, _ := os.ReadDir(artifactsDir)
-	for _, shard := range shards {
-		if shard.IsDir() && len(shard.Name()) == 2 {
-			paths = append(paths, filepath.Join(artifactsDir, shard.Name()))
+	for _, folder := range artifactFolders {
+		shards, _ := os.ReadDir(folder)
+		for _, shard := range shards {
+			// WO-522@v3: the store names a shard by the first two hexadecimal characters of a digest
+			if shard.IsDir() && isShardName(shard.Name()) {
+				paths = append(paths, filepath.Join(folder, shard.Name()))
+			}
 		}
 	}
 	for _, path := range paths {
@@ -28,6 +52,12 @@ func keepPrivate(dbPath, artifactsDir string) []string {
 		}
 	}
 	return notes
+}
+
+// WO-522@v3: two hexadecimal characters
+func isShardName(name string) bool {
+	_, err := hex.DecodeString(name)
+	return len(name) == 2 && err == nil && name == strings.ToLower(name)
 }
 
 // WO-487@v1: takes group and others' access from one file or folder of this user. One others may write may be shared
