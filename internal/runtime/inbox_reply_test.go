@@ -303,7 +303,7 @@ func TestInboxReplyStaysWithinItsBudget(t *testing.T) {
 				for number := range 40 {
 					bus.send(fmt.Sprintf("old%02d", number), "agent/sender", "", "hello")
 				}
-				bus.exec("UPDATE agent_messages SET sender_participant_id = ?", name)
+				bus.exec("UPDATE agent_messages SET channel_id = ?", name) // a refused sender name is only left empty
 				bus.send("new", "agent/sender", "", "hello")
 				if read := bus.read(); strings.Join(read.ids(), " ") != "new" || read.LeftOut != 40 || read.MoreWaiting {
 					t.Fatalf("%.20s: got %v, left out %d, more %t", name, read.ids(), read.LeftOut, read.MoreWaiting)

@@ -222,6 +222,7 @@ not point it at a folder from someone you do not trust with that.
 - A session that has expired, or was replaced, starts with the default roles when joined again.
 - A session that an earlier version stored with an agent ID over 256 bytes, or one the name
   rule refuses, is shown without it, so joining that session again sets the default role.
+  A session with an answer key is not joined again while it runs, and keeps its roles.
 
 ---
 

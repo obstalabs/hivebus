@@ -505,6 +505,11 @@ func (runner *answerRunner) handleMessage(ctx context.Context, record answerAgen
 		runner.logRefused(recordID, query.MessageID, "query_route_mismatch")
 		return runner.deliverIfPossible(ctx, recordID)
 	}
+	// WO-516@v3: a query queued by an asker whose name is now refused cannot be answered: no send would be taken
+	if !usableName(query.From) {
+		runner.logRefused(recordID, query.MessageID, "sender_name_outside_rule")
+		return runner.deliverIfPossible(ctx, recordID)
+	}
 
 	answer, refused, err := runner.buildAnswer(ctx, query, queryPayload)
 	if err != nil {

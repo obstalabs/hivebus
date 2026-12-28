@@ -668,9 +668,11 @@ func (s *Store) PeekAgentInbox(
 		// WO-516@v1: an earlier version stored names an agent could not type safely into a command
 		// WO-530@v1: or over the limit, which the clients leave out too
 		badID := !model.ValidMessageID(messageID)
-		unusable := badID || slices.ContainsFunc(names[:], func(name string) bool {
-			return name != "" && (len(name) > MaxIDBytes || !model.ValidName(name))
-		})
+		refused := func(name string) bool { return name != "" && (len(name) > MaxIDBytes || !model.ValidName(name)) }
+		// WO-516@v3: who sent it and which agent it reached only describe the message; refused, they are left empty
+		// where every record is read. The target and the channel decide who may read, so those still leave it out.
+		names[0], names[1], names[3] = "", "", ""
+		unusable := badID || slices.ContainsFunc(names[:], refused)
 		var record AgentMessageRecord
 		if names[4] != "" {
 			record, err = loadAgentMessageRecordTx(ctx, tx, messageID)
@@ -1116,6 +1118,12 @@ func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string)
 		return AgentMessageRecord{}, err
 	}
 	record.Message.DeliveredSessionID = ""
+	// WO-516@v3: a name an earlier version stored and the rule now refuses is shown to nobody
+	for _, name := range []*string{&record.Message.SenderParticipantID, &record.Message.TargetAgentID} {
+		if len(*name) > MaxIDBytes || (*name != "" && !model.ValidName(*name)) {
+			*name = ""
+		}
+	}
 	record.Message.CreatedAt = parseTime(createdAt)
 	record.Message.ExpiresAt = parseTime(expiresAt)
 	record.Message.State = model.DeliveryReceiptState(state)

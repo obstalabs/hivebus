@@ -81,8 +81,10 @@ bytes.
 
 A name or ID starts with a letter or digit and holds only letters, digits and
 `. _ - / : @`. The server refuses anything else when a session joins, a message is sent
-or a channel is created, and `inbox` and `listen` leave out a stored message that carries
-one, or one too large for a reply of the bus, counting it in `"left_out"`.
+or a channel is created. A stored message from a sender with such a name is shown with the
+name left empty and a `"sender_note"`; there is nobody to reply to by name. `inbox` and
+`listen` leave out a stored message whose target or channel carries such a name, or one too
+large for a reply of the bus, counting it in `"left_out"`.
 
 `inbox` and `listen` print no session ID of a sender, and the server gives a reader of a
 message none. Which session took a message is told only to that session. `say`, and `inbox`

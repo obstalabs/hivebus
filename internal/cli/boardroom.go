@@ -168,7 +168,8 @@ type boardroomAgentMessage struct {
 	MessageID             string        `json:"message_id"`
 	SenderSessionID       string        `json:"sender_session_id,omitempty"` // WO-519@v1: read, never printed
 	SenderParticipantID   string        `json:"sender_participant_id"`
-	SenderVerified        neverVerified `json:"sender_verified"` // WO-491@v1: printed with every message
+	SenderVerified        neverVerified `json:"sender_verified"`       // WO-491@v1: printed with every message
+	SenderNote            string        `json:"sender_note,omitempty"` // WO-516@v3: set here, never taken from a server
 	TargetParticipantID   string        `json:"target_participant_id"`
 	TargetAgentID         string        `json:"target_agent_id,omitempty"`
 	TargetAnswerPublicKey string        `json:"target_answer_public_key,omitempty"`

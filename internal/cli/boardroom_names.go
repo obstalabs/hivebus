@@ -24,6 +24,9 @@ func (e heldUpError) Error() string {
 		e.leftOut, model.NameRule, store.MaxIDBytes)
 }
 
+// WO-516@v3: said in place of a sender name the server holds back; there is nobody to reply to by name
+const senderNotShown = "the sender's name is not shown: it is outside the name rule"
+
 // WO-516@v1: says which flag, and what a name may hold
 func nameRefusal(flag string) error {
 	return fmt.Errorf("invalid --%s: %s", flag, model.NameRule)
@@ -34,6 +37,10 @@ func nameRefusal(flag string) error {
 func leaveOutMisnamed(response *boardroomInboxResponse) {
 	kept := response.Messages[:0]
 	for _, record := range response.Messages {
+		record.Message.SenderNote = ""
+		if record.Message.SenderParticipantID == "" {
+			record.Message.SenderNote = senderNotShown
+		}
 		if printableNames(record.Message) {
 			kept = append(kept, record)
 		}

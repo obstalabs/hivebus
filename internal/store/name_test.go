@@ -158,9 +158,9 @@ func TestPeekAgentInboxLeavesOutUnusableNames(t *testing.T) {
 	registerReader(t, st, now)
 
 	places := [][4]string{
-		{"$(id)", "agent/a", "", ""},
-		{"session-a", "x; touch pwned", "", ""},
-		{"session-a", "agent/a", "a b", ""},
+		{"session-a", "agent/a", "", "$(id)"},
+		{"session-a", "agent/a", "", "x; touch pwned"},
+		{"session-a", "agent/a", "", "a b"},
 		{"session-a", "agent/a", "", "--channel"},
 	}
 	for n := range defaultInboxLimit + 1 {

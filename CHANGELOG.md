@@ -62,7 +62,8 @@
   expire (hivebus/WO-108)
 - A session stored by an earlier version with an agent ID that the name rule
   refuses is shown without it, so it can join again, with the default roles,
-  and read and send (hivebus/WO-516)
+  and read and send. A message already queued for such an agent ID is read
+  without it (hivebus/WO-516)
 - Roles or capabilities sent as an empty list are cleared; not sent at all, they
   stay as they are (hivebus/WO-519)
 - A repository address with very many helper prefixes is read in a moment; it
@@ -208,9 +209,11 @@
 - Registering a session, sending a message and creating a channel take only names
   that start with a letter or digit and hold only letters, digits and
   `. _ - / : @`; a name with a space, a quote or an accented letter is refused
-  there from now on. `inbox` and `listen` leave out a stored message that carries
-  another name and count it in `left_out`; with an older server such messages can
-  hold up newer ones until they expire, so update the server (hivebus/WO-516)
+  there from now on. A stored message from a sender with such a name is shown
+  with the name left empty and a line saying so. `inbox` and `listen` leave out
+  one whose target or channel carries such a name and count it in `left_out`;
+  with an older server such messages can hold up newer ones until they expire,
+  so update the server (hivebus/WO-516)
 - `say` prints the names, the session and the message ID it sent; of what a
   server sends back it prints only the recipient's `target_agent_id`, when that
   is a name it would accept. `inbox` and `listen` print no time or state that is
