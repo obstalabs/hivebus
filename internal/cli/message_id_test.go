@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/obstalabs/hivebus/internal/artifact"
+	"github.com/obstalabs/hivebus/internal/model"
 	"github.com/obstalabs/hivebus/internal/runtime"
 	"github.com/obstalabs/hivebus/internal/store"
 )
@@ -138,6 +139,10 @@ func (d *deliveryFails) FetchInbox(context.Context, string) ([]answerAgentMessag
 		{Message: answerAgentMessage{MessageID: "first", Body: "not a query"}},
 		{Message: answerAgentMessage{MessageID: "second", Body: "not a query"}},
 	}, nil
+}
+
+func (d *deliveryFails) HeartbeatSession(context.Context, model.AgentSessionPayload) error {
+	return nil
 }
 
 func (d *deliveryFails) DeliverMessage(_ context.Context, messageID string, _ string) error {

@@ -19,9 +19,23 @@
 
 - `localhost`, `localhost.`, the 127.0.0.0/8 addresses and `::1` count as this
   machine, by one rule wherever hivebus asks that question (hivebus/WO-153)
+- Reading a repository for one answer may take 90 seconds, after which the query
+  is refused and `answer` logs why. A heartbeat that is due goes out before each
+  query. `answer` writes nothing into the repository, except that git sets the
+  time of a split index's shared file when it reads it. This is a change from
+  0.3.6, which was slow once and then fast: when a repository's files were copied
+  or restored, each answer reads them again until your own git saves its index.
+  In a large repository that can outlast the 5 seconds `ask` waits by default;
+  `answer` then logs how long the read took, and the asker needs a longer
+  `--timeout` (hivebus/WO-481)
+- The time an answer lives counts from when it is sent, and the next heartbeat
+  from when the last one was asked for (hivebus/WO-481)
 
 ### Fixed
 
+- `answer` refuses once, with `repo_status_unavailable`, when what it would say
+  is over the size of an answer; it used to fail and read the repository again
+  at every poll (hivebus/WO-95)
 - A poll passes over a task record that cannot be decoded or does not validate,
   that is stored under an ID other than its own, or whose message ID begins or
   ends with white space. Such a record used to fail the poll or be offered again
@@ -41,6 +55,24 @@
 
 ### Security
 
+- `answer` no longer runs programs that the repository it describes names in its
+  own configuration, and what it passes to git is limited to a short list of
+  environment variables; of the settings given through the environment, only
+  `safe.directory` entries remain. It reads the configuration first and refuses
+  where that repository defines a content filter of its own, or sets the `clean`
+  or `process` command of one of yours otherwise, whether or not a file needs
+  it; then git itself says what differs. It also refuses where `core.worktree`
+  points to another repository's files. A repository that hides untracked files
+  now reads dirty. git's file-system monitor is not used, so an answer in a
+  large repository that relies on it takes longer. A relative
+  `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `HOME` or `XDG_CONFIG_HOME` is taken
+  from the folder `answer` was started in. It does not hold against someone who
+  changes `.git` between the reading and the git call. git 2.26 or newer is
+  needed; tested with git 2.47 and newer. The likely cases of the refusal are
+  `git-crypt`, `nbstripout` and `git lfs install --local`, where the filter is
+  set in the repository only; set the same filter in your global git
+  configuration to be answered. This is known from their documentation and has
+  not been tried (hivebus/WO-481)
 - Remote addresses that `answer` reports and `ask` quotes no longer carry their
   user part or query, so `git@host:org/repo` now reads `host:org/repo`, and a
   password or token kept in an address is not sent on (hivebus/WO-478)

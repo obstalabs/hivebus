@@ -113,6 +113,10 @@ echo "which checkout is canonical and what is HEAD?" | hivebus ask \
   --session-id b1 --timeout 6s
 ```
 
+`answer` runs no program that the described repository names in its git configuration. Content
+filters from your own git configuration do run, inside that repository, and `dirty` depends on
+what they print there: see [how `dirty` is told](docs/guides/local-ask-answer.md#how-dirty-is-told).
+
 You get a signed answer back:
 
 ```text

@@ -35,6 +35,8 @@ const (
 	askSelfRegisterLease   = 24 * time.Hour // WO-108: local dogfood asker sessions should survive daily loops.
 	knownAnswerersDirMode  = 0o700          // WO-122: pin metadata is local trust state, not public discovery material.
 	knownAnswerersFileMode = 0o600          // WO-122: match known_hosts-style private trust files.
+	// WO-518@v1: the most a check reads the addressed repository for
+	askRepositoryTimeLimit = 5 * time.Second
 
 	askResponseStatusAnswered   = "answered"   // WO-109: a verified response is present.
 	askResponseStatusNoAnswer   = "no_answer"  // WO-109: delivery succeeded but no neuron answered.
@@ -60,6 +62,9 @@ var (
 	askSleep                    = time.Sleep
 
 	askDeferredFollowups = []string{"broadcast-query", "offband-query", "answer-caching"}
+
+	// WO-518@v1: git did not answer within the time limit
+	errAddressedRepositorySlow = errors.New("the addressed repository could not be read in time")
 )
 
 // WO-84: the settings of one ask
@@ -912,7 +917,13 @@ func validateLiveAskRepoStatusObservation(
 		return observationVerification{}, err
 	}
 
-	expectedGitDir, expectedDev, expectedIno, resolved := addressedRepoGitIdentity(context.Background(), addressedRepoID)
+	// WO-518@v1: reading the addressed repository is held to a time limit
+	ctx, cancel := context.WithTimeout(context.Background(), askRepositoryTimeLimit)
+	defer cancel()
+	expectedGitDir, expectedDev, expectedIno, resolved := addressedRepoGitIdentity(ctx, addressedRepoID)
+	if ctx.Err() != nil {
+		return observationVerification{}, errAddressedRepositorySlow
+	}
 	if !resolved {
 		return observationVerification{BindingLevel: askBindingLevelRepoID, RemoteCheck: remoteCheck}, nil
 	}
@@ -943,7 +954,14 @@ func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) 
 	expected := strings.TrimSpace(expectRemote)
 	explicit := expected != ""
 	if !explicit {
-		if origin, err := addressedRepoOrigin(context.Background(), addressedRepoID); err == nil {
+		// WO-518@v1
+		ctx, cancel := context.WithTimeout(context.Background(), askRepositoryTimeLimit)
+		defer cancel()
+		origin, err := addressedRepoOrigin(ctx, addressedRepoID)
+		if ctx.Err() != nil {
+			return "", errAddressedRepositorySlow
+		}
+		if err == nil {
 			expected = strings.TrimSpace(origin)
 		}
 	}

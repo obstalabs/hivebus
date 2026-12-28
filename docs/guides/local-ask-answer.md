@@ -185,6 +185,41 @@ out-of-band trust path.
 
 Other classes (`file_provenance`, etc.) are separate WOs and may not be built yet.
 
+### How `dirty` is told
+
+`answer` reads the repository's configuration, then asks `git status` in the repository
+itself, with the file-system monitor, hooks and every transport off. It refuses instead of
+answering where a tracked file needs a filter of the repository's. Two things differ from
+your own `git status`: a repository cannot hide its untracked files from it, and your own
+content filters run with only a few of your shell's variables, so:
+
+- A filter of yours that fails refuses the answer, and `answer` logs its name, unless the
+  name is not plain or is over 100 bytes.
+- A filter of yours whose `clean` or `process` command a repository's configuration sets
+  otherwise, to nothing included, refuses the answer if a tracked file uses it. `git status`
+  would run the repository's command, and `answer` does not.
+- A Python filter (3.11 or newer) does not load modules from the repository, unless its
+  own command or wrapper puts the repository or an empty entry into `PYTHONPATH`. Nor can
+  it import a module that lies next to its script; add this line to the script before
+  those imports:
+  `import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))`.
+  Python before 3.11 does not know this protection.
+- A filter that ends with success but prints something else than in your shell is not
+  noticed, and `dirty` is then wrong. Causes include: it needs a variable of your shell, or it
+  is a Python filter that goes on without a module it could not import.
+
+`answer` writes nothing into the repository (git sets the time of a split index's shared
+file when it reads it).
+
+A large repository whose files were copied or restored is read again for every answer until
+your own git saves its index. `answer` logs how long a read took when it outlasts the 5 seconds
+`ask` waits by default; give `ask` a `--timeout` above that time. Version 0.3.6 was slow once
+and then fast, so this is a change.
+
+`answer` limits git's time and what it reads from git, not the memory git itself uses, so do
+not point it at a folder from someone you do not trust with that. Someone who can change `.git`
+while `answer` reads it is not held back; they already act with your rights.
+
 ---
 
 ## Troubleshooting
@@ -198,6 +233,7 @@ Other classes (`file_provenance`, etc.) are separate WOs and may not be built ye
 | `delivered: true, answers: 0, response_status: unverified` | an answer arrived but failed signature/route/freshness | check the answerer's stable `--signing-key`; the answer is rejected on purpose |
 | `no live answerer` / `answers: 0, no_answer` | nobody is answering | start the `answer` loop for that `--to` agent first; this is not a failure |
 | `unsupported delivery_mode` (manual curl) | wrong value | use `queued_delivery`, not `queued` |
+| `your content filter 'x' failed` (answer's log) | the filter needs a variable of your shell or a module next to its script | see "How `dirty` is told" above |
 
 ---
 

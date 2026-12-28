@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -204,6 +203,8 @@ type answerRunner struct {
 	now        func() time.Time
 	logs       io.Writer
 	answered   map[string]struct{}
+	// WO-481@v1: when the session's lease was last renewed
+	lastHeartbeat time.Time
 }
 
 // WO-95: the answer loop's calls to a hivebus server
@@ -217,6 +218,11 @@ type answerHTTPTransport struct {
 // WO-95: reads repository facts from git
 type gitRepoStatusResolver struct {
 	runGit func(context.Context, string, ...string) (string, error)
+	// WO-481@v1: says whether the work tree differs; with neither set, git is never given the repository's
+	// configuration for it. With only runGit set, its `status` is used, as tests do.
+	dirty func(context.Context, string) (bool, error)
+	// WO-481@v1: how long reading the repository may take; answerRepositoryTimeLimit when zero
+	timeLimit time.Duration
 }
 
 // WO-95: runs a warm agent that answers read-only queries
@@ -333,7 +339,7 @@ func runAnswer(
 			workerToken:   options.workerToken,
 			client:        deps.httpClient(),
 		},
-		resolver:   gitRepoStatusResolver{},
+		resolver:   gitRepoStatusResolver{dirty: workTreeDirty},
 		privateKey: privateKey,
 		publicKey:  publicKey,
 		random:     deps.randomReader(),
@@ -342,7 +348,7 @@ func runAnswer(
 		answered:   make(map[string]struct{}),
 	}
 
-	signalCtx, stop := signalNotifyContext(ctx)
+	signalCtx, stop := answerSignalContext(ctx) // WO-518@v1
 	defer stop()
 
 	return runner.run(signalCtx, out)
@@ -398,12 +404,33 @@ func (runner *answerRunner) run(ctx context.Context, out io.Writer) error {
 
 // WO-95: registers the answerer's session
 func (runner *answerRunner) register(ctx context.Context) error {
-	return runner.transport.RegisterSession(ctx, runner.sessionPayload())
+	asked := runner.clock()()
+	return runner.leaseRenewed(asked, runner.transport.RegisterSession(ctx, runner.sessionPayload()))
+}
+
+// WO-481@v2: notes when the last renewal was asked for: the bus counts the lease from the request
+func (runner *answerRunner) leaseRenewed(asked time.Time, err error) error {
+	if err == nil {
+		runner.lastHeartbeat = asked
+	}
+	return err
+}
+
+// WO-481@v1: reading a repository can take answerRepositoryTimeLimit, and no heartbeat goes out during it; one that
+// has come due goes out before each message, so that slow repositories in one poll do not let the lease run out
+func (runner *answerRunner) heartbeatIfDue(ctx context.Context) {
+	if runner.clock()().Sub(runner.lastHeartbeat) < runner.options.heartbeatInterval {
+		return
+	}
+	if err := runner.heartbeat(ctx); err != nil {
+		runner.logf("answerer heartbeat error=%q", err)
+	}
 }
 
 // WO-95: keeps the session online
 func (runner *answerRunner) heartbeat(ctx context.Context) error {
-	return runner.transport.HeartbeatSession(ctx, runner.sessionPayload())
+	asked := runner.clock()()
+	return runner.leaseRenewed(asked, runner.transport.HeartbeatSession(ctx, runner.sessionPayload()))
 }
 
 // WO-95: what the answerer announces about itself when it registers
@@ -434,6 +461,7 @@ func (runner *answerRunner) pollOnce(ctx context.Context) error {
 		if ctx.Err() != nil {
 			break
 		}
+		runner.heartbeatIfDue(ctx) // WO-481@v1
 		if err := runner.handleMessage(ctx, record); err != nil {
 			failures = append(failures, err)
 		}
@@ -524,6 +552,7 @@ func (runner *answerRunner) buildAnswer(
 	refused := false
 	switch {
 	case isRepoStatusQuestionType(queryPayload.QuestionType):
+		asked := runner.clock()()
 		facts, err := runner.resolver.ResolveRepoStatus(ctx, repoStatusRequest{
 			AgentID:   runner.options.agentID,
 			Project:   runner.options.project,
@@ -531,8 +560,17 @@ func (runner *answerRunner) buildAnswer(
 			LeaseID:   runner.options.leaseID,
 			WorkOrder: runner.options.workOrder,
 		})
+		// WO-481@v2: an asker that waits its default has given up on such a read; whoever runs `answer` hears why
+		if took := runner.clock()().Sub(asked); took > defaultAskLiveTimeout {
+			runner.logf("answerer reading the repository took %s query_id=%s: the asker needs a longer --timeout",
+				took.Round(time.Second), query.MessageID)
+		}
+		// WO-481@v2: the answer lives from when it is sent, not from before the repository was read
+		expiresAt = runner.clock()().Add(runner.options.answerTTL).UTC()
 		if err != nil {
 			refused = true
+			// WO-481@v1: whoever runs `answer` sees why; the asker gets the fixed reason only.
+			runner.logf("answerer cannot describe the repository query_id=%q: %v", query.MessageID, err)
 			payload, err = marshalBoundedAnswerPayload(unsupportedAnswerPayload{
 				UnsupportedQueryClass: answerRepoStatusUnavailable,
 				QuestionType:          queryPayload.QuestionType,
@@ -1072,13 +1110,42 @@ func validateAnswerStatus(responseBody []byte) error {
 
 // WO-95: reads repository facts from git when asked
 func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, request repoStatusRequest) (repoStatusFacts, error) {
+	// WO-481@v1: one limit over everything read for this answer, submodules included
+	limit := resolver.timeLimit
+	if limit <= 0 {
+		limit = answerRepositoryTimeLimit
+	}
+	bounded, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+
+	facts, err := resolver.readRepoStatus(bounded, request)
+	if err == nil && bounded.Err() != nil {
+		facts, err = repoStatusFacts{}, bounded.Err() // WO-481@v3: the readings after the work tree are held to it too
+	}
+	if err != nil && bounded.Err() != nil && ctx.Err() == nil {
+		err = fmt.Errorf("the repository was not read within %s: %w", limit, err)
+	}
+	return facts, err
+}
+
+// WO-95: the facts themselves
+func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, request repoStatusRequest) (repoStatusFacts, error) {
 	repoPath, err := canonicalRepoPath(request.RepoPath)
 	if err != nil {
 		return repoStatusFacts{}, err
 	}
-	runGit := resolver.runGit
+	runGit, isDirty := resolver.runGit, resolver.dirty
 	if runGit == nil {
-		runGit = runGitCommand
+		runGit = runAnswerGit // WO-481@v1: the repository is not trusted
+		if isDirty == nil {
+			isDirty = workTreeDirty
+		}
+	}
+	if isDirty == nil {
+		isDirty = func(ctx context.Context, path string) (bool, error) {
+			status, err := runGit(ctx, path, "status", "--porcelain")
+			return strings.TrimSpace(status) != "", err
+		}
 	}
 
 	fullHead, err := runGit(ctx, repoPath, "rev-parse", "HEAD")
@@ -1101,7 +1168,7 @@ func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, req
 		remote = ""
 	}
 	remote = withoutUserPart(remote) // WO-478@v2: nothing downstream sees a password kept in the address.
-	status, err := runGit(ctx, repoPath, "status", "--porcelain")
+	dirty, err := isDirty(ctx, repoPath)
 	if err != nil {
 		return repoStatusFacts{}, err
 	}
@@ -1128,7 +1195,7 @@ func (resolver gitRepoStatusResolver) ResolveRepoStatus(ctx context.Context, req
 		AbsoluteGitDir:    absoluteGitDir,
 		GitDirDev:         gitDirDev,
 		GitDirIno:         gitDirIno,
-		Dirty:             strings.TrimSpace(status) != "",
+		Dirty:             dirty,
 		WorktreeRole:      worktreeRole,
 		LeaseID:           request.LeaseID,
 		WorkOrder:         request.WorkOrder,
@@ -1237,12 +1304,7 @@ func gitWorktreeRole(
 }
 
 // WO-95: runs git inside the named repository
+// WO-518@v1: guarded as the calls of `answer` are: the repository is one that was named, not one to trust
 func runGitCommand(ctx context.Context, repoPath string, args ...string) (string, error) {
-	command := exec.CommandContext(ctx, "git", append([]string{"-C", repoPath}, args...)...)
-	output, err := command.Output()
-	if err != nil {
-		return "", err
-	}
-
-	return string(output), nil
+	return runAnswerGit(ctx, repoPath, args...)
 }
