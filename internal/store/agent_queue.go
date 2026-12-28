@@ -586,17 +586,17 @@ func (s *Store) PeekAgentInbox(
 		limit = defaultInboxLimit
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
+	// WO-433@v2: a read takes no write lock, so senders cannot keep a reader waiting
+	if err := s.expireDueMessages(ctx, now); err != nil {
+		return AgentSession{}, nil, InboxRest{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return AgentSession{}, nil, InboxRest{}, fmt.Errorf("begin inbox transaction: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback()
 	}()
-
-	if err := expireQueuedAgentMessagesTx(ctx, tx, now); err != nil {
-		return AgentSession{}, nil, InboxRest{}, err
-	}
 
 	session, err := loadAgentSessionRow(tx.QueryRowContext(ctx, `
 		SELECT
@@ -629,7 +629,7 @@ func (s *Store) PeekAgentInbox(
 	// message is ever deleted, so a later one has the higher rowid.
 	rows, err := tx.QueryContext(ctx, `
 		SELECT rowid, message_id, sender_session_id, sender_participant_id, target_participant_id, target_agent_id,
-			channel_id
+			channel_id, expires_at
 		FROM agent_messages
 		WHERE target_participant_id = ? AND state = ?
 		ORDER BY rowid ASC
@@ -651,8 +651,13 @@ func (s *Store) PeekAgentInbox(
 		var row int64
 		var messageID string
 		var names [5]string // WO-516@v1
-		if err := rows.Scan(&row, &messageID, &names[0], &names[1], &names[2], &names[3], &names[4]); err != nil {
+		var expires string
+		if err := rows.Scan(&row, &messageID, &names[0], &names[1], &names[2], &names[3], &names[4], &expires); err != nil {
 			return AgentSession{}, nil, InboxRest{}, fmt.Errorf("scan queued inbox message: %w", err)
+		}
+		// WO-433@v2: what is overdue is not listed, whether or not it has been moved to expired yet
+		if due, err := time.Parse(time.RFC3339Nano, expires); err == nil && !due.After(now) {
+			continue
 		}
 		// WO-530@v2: the channel first, so that what a session may not read is not counted to it either
 		// WO-516@v1: an earlier version stored names an agent could not type safely into a command
@@ -900,6 +905,27 @@ func (s *Store) GetAgentMessage(
 	}
 
 	return record, nil
+}
+
+// WO-433@v2: expires what is due in a write of its own, and writes nothing when nothing is
+func (s *Store) expireDueMessages(ctx context.Context, now time.Time) error {
+	var due bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM agent_messages WHERE state = ? AND expires_at <= ?)`,
+		string(model.DeliveryReceiptQueued), formatTime(now)).Scan(&due); err != nil || !due {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin expiry transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+	if err := expireQueuedAgentMessagesTx(ctx, tx, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // WO-20: marks overdue queued messages as expired

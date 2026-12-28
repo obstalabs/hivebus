@@ -41,6 +41,12 @@ type promoteThreadResponse struct {
 	Snapshot  store.ThreadSnapshot `json:"snapshot"`
 }
 
+// WO-433@v2: a failure after a write of a request that writes more than once; part of it may be stored
+type partStored struct{ error }
+
+// WO-433@v2: errors.Is and errors.As see the failure itself
+func (failure partStored) Unwrap() error { return failure.error }
+
 // WO-54: only a verified diagnosis becomes a work order
 func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 	if s.workOrders == nil {
@@ -99,7 +105,7 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if recordErr := recordFailedPendingPromotion(r.Context(), s.store, pendingRecord, err, currentTime()); recordErr != nil {
-			writeError(w, http.StatusInternalServerError, recordErr)
+			writeError(w, http.StatusInternalServerError, partStored{recordErr})
 			return
 		}
 		writeError(w, http.StatusBadRequest, err)
@@ -127,14 +133,14 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 	draft.DiagnosisDigest = promotionPayloadSHA256(diagnosisEnvelope.Payload)
 
 	if err := s.store.RecordPromotionPending(r.Context(), pendingRecord); err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, partStored{err})
 		return
 	}
 
 	canonical, err := s.workOrders.CreateWorkOrder(r.Context(), draft)
 	if err != nil {
 		if recordErr := recordFailedPendingPromotion(r.Context(), s.store, pendingRecord, err, currentTime()); recordErr != nil {
-			writeError(w, http.StatusInternalServerError, recordErr)
+			writeError(w, http.StatusInternalServerError, partStored{recordErr})
 			return
 		}
 		writeError(w, http.StatusBadGateway, err)
@@ -144,7 +150,7 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 	workOrderEnvelope, err := buildWorkOrderEnvelope(threadID, request, draft, canonical, now.Add(1*time.Second))
 	if err != nil {
 		if recordErr := recordFailedPendingPromotion(r.Context(), s.store, pendingRecord, err, currentTime()); recordErr != nil {
-			writeError(w, http.StatusInternalServerError, recordErr)
+			writeError(w, http.StatusInternalServerError, partStored{recordErr})
 			return
 		}
 		writeError(w, http.StatusBadRequest, err)
@@ -158,17 +164,17 @@ func (s *server) handlePromoteThread(w http.ResponseWriter, r *http.Request) {
 		workOrderEnvelope,
 	); err != nil {
 		if recordErr := recordFailedPendingPromotion(r.Context(), s.store, pendingRecord, err, currentTime()); recordErr != nil {
-			writeError(w, http.StatusInternalServerError, recordErr)
+			writeError(w, http.StatusInternalServerError, partStored{recordErr})
 			return
 		}
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, partStored{err})
 		return
 	}
 
 	syncReceipts := s.runSyncHooks(r.Context(), draft, canonical, request.OptionalSyncTargets)
 	snapshot, err = s.store.LoadThread(r.Context(), threadID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusInternalServerError, partStored{err})
 		return
 	}
 

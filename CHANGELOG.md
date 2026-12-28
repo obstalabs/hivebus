@@ -61,10 +61,16 @@
   and read and send (hivebus/WO-516)
 - A repository address with very many helper prefixes is read in a moment; it
   could hold `answer` for minutes (hivebus/WO-520)
+- An inbox read never lists a message that is past its time (hivebus/WO-433)
 - `ask` joins like `say`, `inbox` and `listen`: nothing is registered, sent or
   acknowledged unless the server says whose session it is or that there is none,
   joining again keeps the session's agent and roles, and two different names in
   `--participant` and `--expect-participant` are refused first (hivebus/WO-519)
+- Writes made at the same moment no longer fail with "database is locked": two
+  agents sending together could lose one message. A write that still cannot get
+  its turn within 5 seconds is answered with status 503 and can be tried again,
+  and reading an inbox waits for writers only when an old message has to be
+  expired first (hivebus/WO-433)
 - A poll passes over a task record that cannot be decoded or does not validate,
   that is stored under an ID other than its own, or whose message ID begins or
   ends with white space. Such a record used to fail the poll or be offered again

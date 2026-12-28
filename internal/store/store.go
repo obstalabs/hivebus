@@ -68,7 +68,9 @@ func Open(path string) (*Store, error) {
 
 	db, err := sql.Open(
 		sqliteDriver,
-		path+"?_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
+		// WO-433@v2: a transaction takes the write lock when it begins and waits for it there. One that began as a
+		// reader and then wrote was refused at once when another had written, whatever the busy limit.
+		path+"?_txlock=immediate&_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
