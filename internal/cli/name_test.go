@@ -25,7 +25,8 @@ import (
 type olderBus struct {
 	*httptest.Server
 	messages []map[string]any
-	leftOut  int // WO-530@v1: what a newer server says it left out itself; this helper then stands in for one
+	leftOut  int            // WO-530@v1: what a newer server says it left out itself; this helper then stands in for one
+	sent     map[string]any // WO-516@v2: when set, the reply to a send
 
 	mu        sync.Mutex
 	requests  int
@@ -61,6 +62,9 @@ func newOlderBus(t *testing.T, session map[string]any, messages ...map[string]an
 			reply = map[string]any{"status": "queued", "message": map[string]any{
 				"message_id": "m1", "target_agent_id": "x; touch pwned",
 			}}
+			if bus.sent != nil {
+				reply = bus.sent // WO-516@v2
+			}
 		}
 		_ = json.NewEncoder(w).Encode(reply)
 	}))
@@ -275,5 +279,40 @@ func TestSayDoesNotPrintAnUnusableTargetAgentID(t *testing.T) {
 	}
 	if strings.Contains(raw, "touch") {
 		t.Fatalf("printed %s", raw)
+	}
+}
+
+// WO-516@v2: say prints what it sent, not what the server sends back; inbox and listen print no time or state that a
+// server makes long
+func TestTalkPrintsNoFreeTextFromAServer(t *testing.T) {
+	hostile, long := "x; touch pwned", strings.Repeat("touch pwned ", 9_000)
+	message := olderMessage("good", "session-a", "agent/a", "agent/b", "")
+	message["created_at"], message["expires_at"], message["state"] = long, long, long
+	session := map[string]any{"session_id": "session-b", "participant_id": "agent/b"}
+	for _, field := range []string{"delivery_mode", "session_status", "lease_expires_at", "registered_at", "last_seen_at"} {
+		session[field] = long
+	}
+	bus := newOlderBus(t, session, message)
+	bus.sent = map[string]any{"status": long, "message": map[string]any{
+		"message_id": hostile, "sender_session_id": hostile, "sender_participant_id": hostile,
+		"target_participant_id": hostile, "target_agent_id": strings.Repeat("a", 100_000),
+	}}
+	common := []string{"--server", bus.URL, "--insecure", "--session-id", "session-b"}
+	raw, printed, err := runTalk(t, newSayCommand(), append(common, "--from", "agent/b", "--to", "agent/a", "hi")...)
+	if err != nil || printed.Status != "queued" || len(raw) > 1024 || strings.Contains(raw, "touch") ||
+		!strings.Contains(raw, `"message_id": "hbm-`) || !strings.Contains(raw, `"sender_session_id": "session-b"`) ||
+		!strings.Contains(raw, `"sender_participant_id": "agent/b"`) ||
+		!strings.Contains(raw, `"target_participant_id": "agent/a"`) {
+		t.Errorf("say: err %v, printed %.600s", err, raw)
+	}
+	for name, command := range map[string]func() *cobra.Command{"listen": newListenCommand, "inbox": newInboxCommand} {
+		args := common
+		if name == "listen" {
+			args = append(args, "--timeout", "0s")
+		}
+		raw, printed, err := runTalk(t, command(), args...)
+		if err != nil || len(printed.Messages) != 1 || len(raw) > boardroomMaxReadBytes || strings.Contains(raw, "touch") {
+			t.Errorf("%s: err %v, %d bytes: %.600s", name, err, len(raw), raw)
+		}
 	}
 }

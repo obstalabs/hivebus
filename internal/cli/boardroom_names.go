@@ -52,6 +52,25 @@ func leaveOutMisnamed(response *boardroomInboxResponse) {
 	}
 }
 
+// WO-516@v2: a time or a state is a few dozen bytes; a longer one is free text a server chose
+const printedWordLimit = 64
+
+// WO-516@v2: empties every time and state a server sends that is too long to be one
+func emptyLongWords(response *boardroomInboxResponse) {
+	session := &response.Session
+	words := []*string{&session.DeliveryMode, &session.SessionStatus, &session.LeaseExpiresAt, &session.RegisteredAt,
+		&session.LastSeenAt}
+	for index := range response.Messages {
+		message := &response.Messages[index].Message
+		words = append(words, &message.CreatedAt, &message.ExpiresAt, &message.State)
+	}
+	for _, word := range words {
+		if len(*word) > printedWordLimit {
+			*word = ""
+		}
+	}
+}
+
 // WO-521@v1: an older server bounds no name; one longer than this release stores is outside the rule too
 func usableName(name string) bool { return len(name) <= store.MaxIDBytes && model.ValidName(name) }
 

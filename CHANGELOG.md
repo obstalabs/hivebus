@@ -49,6 +49,9 @@
   at every poll (hivebus/WO-95)
 - No field of a session stored by an earlier version makes a reply to a send or
   an inbox read too large for a client to read (hivebus/WO-530)
+- A session stored by an earlier version with an agent ID that the name rule
+  refuses is shown without it, so it can join again, with the default roles,
+  and read and send (hivebus/WO-516)
 - A repository address with very many helper prefixes is read in a moment; it
   could hold `answer` for minutes (hivebus/WO-520)
 - A poll passes over a task record that cannot be decoded or does not validate,
@@ -172,6 +175,10 @@
   there from now on. `inbox` and `listen` leave out a stored message that carries
   another name and count it in `left_out`; with an older server such messages can
   hold up newer ones until they expire, so update the server (hivebus/WO-516)
+- `say` prints the names, the session and the message ID it sent; of what a
+  server sends back it prints only the recipient's `target_agent_id`, when that
+  is a name it would accept. `inbox` and `listen` print no time or state that is
+  longer than any real one (hivebus/WO-516)
 - A reader of a message is no longer given its sender's session ID, and `inbox`
   and `listen` print none. A sender is no longer given a session ID as the
   recipient's agent ID, and `ask` registers its name as its agent ID. Which

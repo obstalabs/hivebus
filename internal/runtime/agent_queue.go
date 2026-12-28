@@ -235,6 +235,10 @@ func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 	if len(session.InstallationID) > store.MaxIDBytes {
 		session.InstallationID = ""
 	}
+	// WO-516@v1: an earlier version took any agent ID; a client sends it back when it renews, and would be refused
+	if !model.ValidName(session.AgentID) {
+		session.AgentID = ""
+	}
 	switch {
 	case errors.Is(err, store.ErrAgentSessionNotFound):
 		writeError(w, http.StatusNotFound, err)

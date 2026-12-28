@@ -317,16 +317,17 @@ func runBoardroomSay(ctx context.Context, out io.Writer, options boardroomOption
 		return err
 	}
 	// WO-516@v1: an older server can return a name the target registered outside the rule; it is not printed
+	// WO-516@v2: the rest of what say prints is what it sent, whatever the reply says
 	targetAgentID := response.Message.TargetAgentID
-	if !model.ValidName(targetAgentID) {
+	if !usableName(targetAgentID) {
 		targetAgentID = ""
 	}
 	return writeJSON(out, boardroomSendOutput{
-		Status:              firstNonEmpty(response.Status, "queued"),
-		MessageID:           firstNonEmpty(response.Message.MessageID, messageID),
-		SenderSessionID:     firstNonEmpty(response.Message.SenderSessionID, options.sessionID),
-		SenderParticipantID: firstNonEmpty(response.Message.SenderParticipantID, options.from),
-		TargetParticipantID: firstNonEmpty(response.Message.TargetParticipantID, options.to),
+		Status:              "queued",
+		MessageID:           messageID,
+		SenderSessionID:     options.sessionID,
+		SenderParticipantID: options.from,
+		TargetParticipantID: options.to,
 		TargetAgentID:       targetAgentID, // WO-516@v1
 	})
 }
@@ -423,6 +424,7 @@ func boardroomFetchAndMaybeAck(ctx context.Context, out io.Writer, options board
 	// WO-516@v1: before anything is measured or acknowledged, so that only what can be printed counts
 	full := len(response.Messages) >= olderServerRead
 	leaveOutMisnamed(&response)
+	emptyLongWords(&response) // WO-516@v2
 	if full && response.LeftOut > 0 && len(response.Messages) == 0 {
 		return response, heldUpError{leftOut: response.LeftOut}
 	}
@@ -925,14 +927,4 @@ func boardroomTTLSeconds(ttl time.Duration) int {
 		return 1
 	}
 	return seconds
-}
-
-// WO-153: prefers the server's value over the local one
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return value
-		}
-	}
-	return ""
 }
