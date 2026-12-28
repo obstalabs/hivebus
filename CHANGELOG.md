@@ -75,6 +75,8 @@
   sent, whatever the length of the type (hivebus/WO-481)
 - A path such as `link/../project` is followed as the system reads it, for
   `--repo` (hivebus/WO-481)
+- The artifact folder that `serve` reports is the one it uses, also for a path
+  such as `link/../artifacts` (hivebus/WO-488)
 - `ask` joins like `say`, `inbox` and `listen`: nothing is registered, sent or
   acknowledged unless the server says whose session it is or that there is none,
   joining again keeps the session's agent and roles, and two different names in
