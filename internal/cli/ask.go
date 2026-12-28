@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -1110,7 +1111,7 @@ func verifyRepoStatusRemoteWithin(ctx context.Context, addressedRepoID, expectRe
 	// matches nothing.
 	signed, expected := withoutUserPart(signedRemote), withoutUserPart(expected)
 	// WO-520@v1: an address that could not be read is no repository
-	if signed != "" && signed != unreadableRemote && normalizeRemoteURL(expected) == normalizeRemoteURL(signed) {
+	if signed != "" && signed != unreadableRemote && expected != unreadableRemote && normalizeRemoteURL(expected) == normalizeRemoteURL(signed) {
 		return askRemoteCheckMatch, nil
 	}
 	if explicit {
@@ -1664,7 +1665,7 @@ func writeAskJSON(writer io.Writer, exchange askExchange) error {
 	if err != nil {
 		return fmt.Errorf("print answer: %w", err)
 	}
-	exchange.AnswerRedacted = changed || !bytes.Equal(safetext.JSON(encoded), encoded)
+	exchange.AnswerRedacted = changed || exchange.DirtyNotStated || !bytes.Equal(safetext.JSON(encoded), encoded)
 
 	return writeJSON(writer, exchange) // WO-485@v1
 }
@@ -1762,6 +1763,9 @@ func (options askOptions) validate() error {
 		return nameRefusal("from")
 	case options.useLiveDelivery() && options.sessionID != "" && !model.ValidName(options.sessionID):
 		return nameRefusal("session-id")
+	// WO-123: an expected remote that cannot be read is no anchor; refused here, before anything is sent
+	case options.expectRemote != "" && slices.Contains([]string{"", unreadableRemote}, withoutUserPart(options.expectRemote)):
+		return errors.New("--expect-remote is not a repository address that can be compared")
 	case options.questionType == "":
 		return errors.New("type is required")
 	case isRepoStatusQuestionType(options.questionType) && options.repoPath == "":

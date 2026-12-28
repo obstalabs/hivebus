@@ -77,6 +77,8 @@
   `--repo` (hivebus/WO-481)
 - The artifact folder that `serve` reports is the one it uses, also for a path
   such as `link/../artifacts` (hivebus/WO-488)
+- An `--expect-remote` that is not an address `ask` can compare is refused at
+  once (hivebus/WO-489)
 - `ask` joins like `say`, `inbox` and `listen`: nothing is registered, sent or
   acknowledged unless the server says whose session it is or that there is none,
   joining again keeps the session's agent and roles, and two different names in
@@ -138,8 +140,8 @@
   `answer` reports it, so rewrite rules of yours no longer refuse an honest
   answer or show up in its errors. A remote address that `ask` prints carries no
   user part; `answer_redacted` says when the printed answer was changed, for a
-  user part or for hidden characters printed as escapes, which then no longer
-  matches its signature (hivebus/WO-489, hivebus/WO-259)
+  user part, for `dirty`, or for hidden characters printed as escapes, and then
+  no longer matches its signature (hivebus/WO-489, hivebus/WO-259)
 - Remote addresses that `answer` reports and `ask` quotes no longer carry their
   user part or query, so `git@host:org/repo` now reads `host:org/repo`, and a
   password or token kept in an address is not sent on. An `@` in a path is part

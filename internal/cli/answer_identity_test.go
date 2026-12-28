@@ -71,7 +71,7 @@ func TestAskPrintsNoDirtyOfAnEarlierAnswer(t *testing.T) {
 		if name == "none" {
 			want = nil
 		}
-		if stated != want || shown.DirtyNotStated != (want != nil) || shown.AnswerRedacted {
+		if stated != want || shown.DirtyNotStated != (want != nil) || shown.AnswerRedacted != (want != nil) {
 			t.Errorf("%s: %s", name, out.String())
 		}
 	}
