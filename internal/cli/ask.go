@@ -107,6 +107,7 @@ type askExchange struct {
 	QueryPublicKey    string         `json:"query_public_key"`
 	AnswerPublicKey   string         `json:"answer_public_key"`
 	DeferredFollowups []string       `json:"deferred_followups"`
+	storedReply       string         // WO-108@v2: not printed
 }
 
 // observationVerification reports how far the asker's observation-context check got,
@@ -198,6 +199,7 @@ type askAnswerWaitResult struct {
 	VerificationError string
 	BindingLevel      string // WO-123: observation-context level that verified the found answer.
 	RemoteCheck       string // WO-123: remote-fingerprint check outcome for the found answer.
+	StoredID          string // WO-108@v2: the server's ID of the accepted reply, to acknowledge it
 }
 
 // WO-97: signed query envelope travels through the runtime send message contract.
@@ -261,28 +263,36 @@ func newAskCommand() *cobra.Command {
 			}
 
 			if normalizedOptions.useLiveDelivery() {
+				transport := askLiveTransport{
+					baseURL:       normalizedOptions.serverURL,
+					operatorToken: normalizedOptions.operatorToken,
+					workerToken:   normalizedOptions.workerToken,
+					client:        askHTTPClient,
+					now:           askNow,
+					sleep:         askSleep,
+					trustLog:      cmd.ErrOrStderr(),
+					registered:    make(map[string]struct{}),
+					ctx:           cmd.Context(), // WO-445@v1
+				}
 				exchange, err := buildLiveAskExchange(
 					normalizedOptions,
 					question,
 					askNow(),
 					askRandomReader,
-					askLiveTransport{
-						baseURL:       normalizedOptions.serverURL,
-						operatorToken: normalizedOptions.operatorToken,
-						workerToken:   normalizedOptions.workerToken,
-						client:        askHTTPClient,
-						now:           askNow,
-						sleep:         askSleep,
-						trustLog:      cmd.ErrOrStderr(),
-						registered:    make(map[string]struct{}),
-						ctx:           cmd.Context(), // WO-445@v1
-					},
+					transport,
 				)
 				if err != nil {
 					return err
 				}
 
-				return writeAskJSON(cmd.OutOrStdout(), exchange)
+				if err := writeAskJSON(cmd.OutOrStdout(), exchange); err != nil {
+					return err
+				}
+				// WO-108@v2: an accepted reply is acknowledged once it is printed, so it takes no room in a later read
+				if err := transport.acknowledge(exchange.storedReply, normalizedOptions.sessionID); err != nil {
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "ask: the reply was not acknowledged: %v\n", err)
+				}
+				return nil
 			}
 
 			exchange, err := buildAskExchange(normalizedOptions, question, askNow(), askRandomReader)
@@ -482,6 +492,7 @@ func buildLiveAskExchange(
 	}
 	if answerResult.Found {
 		exchange.Answer = answerResult.Answer
+		exchange.storedReply = answerResult.StoredID // WO-108@v2
 		exchange.Answers = 1
 		exchange.ResponseStatus = askResponseStatusAnswered
 		exchange.VerificationError = ""
@@ -735,12 +746,13 @@ func (transport askLiveTransport) awaitAnswer(
 	var verificationError string
 	looks := &repositoryBudget{parent: transport.ctx, left: askRepositoryTimeLimit} // WO-481@v3
 
+	after := "" // WO-108@v2: replies to other asks can fill a whole batch and stay until they expire
 	for attempt := 0; ; attempt++ {
-		answers, err := transport.fetchInboxAnswers(options.sessionID)
+		batch, err := transport.fetchInboxAnswers(options.sessionID, after)
 		if err != nil {
 			return askAnswerWaitResult{}, err
 		}
-		for _, answer := range answers {
+		for at, answer := range batch.answers {
 			if !isLiveAskAnswerCandidate(query, answer) {
 				continue
 			}
@@ -758,7 +770,15 @@ func (transport askLiveTransport) awaitAnswer(
 				Found:        true,
 				BindingLevel: verification.BindingLevel,
 				RemoteCheck:  verification.RemoteCheck,
+				StoredID:     batch.stored[at],
 			}, nil
+		}
+
+		// WO-108@v2: the next batch at once, within the wait. An older server gives the same one again.
+		if batch.more && batch.last != "" && batch.last != after && now().Before(deadline) {
+			after = batch.last
+			attempt--
+			continue
 		}
 
 		if !now().Before(deadline) || attempt+1 >= maxPolls {
@@ -801,20 +821,25 @@ func askMaxLivePolls(timeout time.Duration, pollInterval time.Duration) int {
 }
 
 // WO-94: looks for replies in the asker's inbox
-func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.Envelope, error) {
+// WO-108@v2: one batch, those stored after the message named
+func (transport askLiveTransport) fetchInboxAnswers(sessionID, after string) (askInboxBatch, error) {
 	endpoint, err := askServerEndpoint(
 		transport.baseURL,
 		"/v0/agents/sessions/"+url.PathEscape(sessionID)+"/inbox",
 	)
 	if err != nil {
-		return nil, err
+		return askInboxBatch{}, err
+	}
+
+	if after != "" {
+		endpoint += "?" + url.Values{"after": {after}}.Encode()
 	}
 
 	ctx, cancel := transport.callContext() // WO-445@v1
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, err
+		return askInboxBatch{}, err
 	}
 	if strings.TrimSpace(transport.workerToken) != "" {
 		request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(transport.workerToken))
@@ -822,24 +847,85 @@ func (transport askLiveTransport) fetchInboxAnswers(sessionID string) ([]model.E
 
 	response, err := transport.httpClient().Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("poll live ask inbox: %w", err)
+		return askInboxBatch{}, fmt.Errorf("poll live ask inbox: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
 	body, err := readReply(response.Body) // WO-445@v1
 	if err != nil {
-		return nil, err
+		return askInboxBatch{}, err
 	}
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("poll live ask inbox failed: status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+		return askInboxBatch{}, fmt.Errorf("poll live ask inbox failed: status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 	}
 
+	return decodeAskInboxBatch(body)
+}
+
+// WO-108@v2: acknowledges the accepted reply; a server that names no message has none to acknowledge
+func (transport askLiveTransport) acknowledge(messageID, sessionID string) error {
+	if messageID == "" {
+		return nil
+	}
+	ctx := transport.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	options := boardroomOptions{serverURL: transport.baseURL, sessionID: sessionID,
+		workerToken: strings.TrimSpace(transport.workerToken), client: transport.httpClient()}
+	return boardroomDeliver(ctx, options, messageID)
+}
+
+// WO-108@v2: the replies of one read, where each came from, and whether more wait behind them
+type askInboxBatch struct {
+	answers []model.Envelope
+	stored  []string // for each reply, the server's ID of the message it came in; empty when not named
+	last    string
+	more    bool
+}
+
+// WO-108@v2: reads the replies as before, and notes the server's message IDs where the reply has them
+func decodeAskInboxBatch(body []byte) (askInboxBatch, error) {
 	answers, err := decodeAskInboxAnswers(body)
 	if err != nil {
-		return nil, err
+		return askInboxBatch{}, err
 	}
-
-	return answers, nil
+	batch := askInboxBatch{answers: answers, stored: make([]string, len(answers))}
+	var page struct {
+		Messages    []json.RawMessage `json:"messages"`
+		MoreWaiting bool              `json:"more_waiting"`
+	}
+	if json.Unmarshal(body, &page) != nil {
+		return batch, nil
+	}
+	batch.more = page.MoreWaiting
+	// WO-108@v2: replies are read record by record, so that each keeps the ID of its own record
+	var replies []model.Envelope
+	var stored []string
+	for _, raw := range page.Messages {
+		var record struct {
+			Message struct {
+				MessageID string `json:"message_id"`
+			} `json:"message"`
+		}
+		if json.Unmarshal(raw, &record) != nil {
+			record.Message.MessageID = ""
+		}
+		if record.Message.MessageID != "" {
+			batch.last = record.Message.MessageID
+		}
+		inside, err := decodeAskInboxAnswersDepth(raw, 2, false)
+		if err != nil {
+			continue
+		}
+		for _, envelope := range inside {
+			replies, stored = append(replies, envelope), append(stored, record.Message.MessageID)
+		}
+	}
+	if len(page.Messages) > 0 {
+		batch.answers, batch.stored = replies, stored
+	}
+	return batch, nil
 }
 
 // WO-94: an answer must be signed and match the query

@@ -56,12 +56,18 @@
   also when the inbox is empty (hivebus/WO-481)
 - No field of a session stored by an earlier version makes a reply to a send or
   an inbox read too large for a client to read (hivebus/WO-530)
+- `ask` finds its answer however many older replies and messages wait in its
+  inbox, and acknowledges the reply it accepted once it has printed it. Replies
+  to other questions asked under the same name are left there until they
+  expire (hivebus/WO-108)
 - A session stored by an earlier version with an agent ID that the name rule
   refuses is shown without it, so it can join again, with the default roles,
   and read and send (hivebus/WO-516)
 - A repository address with very many helper prefixes is read in a moment; it
   could hold `answer` for minutes (hivebus/WO-520)
 - An inbox read never lists a message that is past its time (hivebus/WO-433)
+- `ask` marks read the record that held the reply it printed, also when another
+  waiting record uses the same message ID (hivebus/WO-108)
 - `ask` joins like `say`, `inbox` and `listen`: nothing is registered, sent or
   acknowledged unless the server says whose session it is or that there is none,
   joining again keeps the session's agent and roles, and two different names in

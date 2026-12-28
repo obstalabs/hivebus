@@ -1876,7 +1876,7 @@ func withAskHTTPHandler(t *testing.T, handler http.Handler) string {
 	t.Helper()
 
 	oldClient := askHTTPClient
-	askHTTPClient = handlerBackedClient(handler)
+	askHTTPClient = handlerBackedClient(acceptingAcknowledgements(handler))
 	t.Cleanup(func() {
 		askHTTPClient = oldClient
 	})

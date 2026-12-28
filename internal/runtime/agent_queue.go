@@ -214,7 +214,8 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 	sessionID := strings.TrimSpace(r.PathValue("sessionID"))
 	// WO-492@v1: one more than a batch tells whether more is waiting
-	session, messages, rest, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), store.InboxBatch+1)
+	session, messages, rest, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), store.InboxBatch+1,
+		r.URL.Query().Get("after")) // WO-108@v2
 	more := len(messages) > store.InboxBatch
 	if more {
 		messages = messages[:store.InboxBatch]

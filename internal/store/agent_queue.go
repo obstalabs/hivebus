@@ -561,11 +561,13 @@ type InboxRest struct {
 
 // WO-20: lists queued messages a session may see without acknowledging them
 // WO-530@v1: the messages take at most InboxReplyBytes, oldest first, without their channel and history
+// WO-108@v2: after names a message; only those stored after it are listed, so a reader can go past a full batch
 func (s *Store) PeekAgentInbox(
 	ctx context.Context,
 	sessionID string,
 	now time.Time,
 	limit int,
+	after ...string,
 ) (AgentSession, []AgentMessageRecord, InboxRest, error) {
 	if s == nil || s.db == nil {
 		return AgentSession{}, nil, InboxRest{}, errors.New("store is not initialized")
@@ -632,8 +634,9 @@ func (s *Store) PeekAgentInbox(
 			channel_id, expires_at
 		FROM agent_messages
 		WHERE target_participant_id = ? AND state = ?
+			AND rowid > COALESCE((SELECT rowid FROM agent_messages WHERE message_id = ?), 0)
 		ORDER BY rowid ASC
-	`, session.ParticipantID, string(model.DeliveryReceiptQueued))
+	`, session.ParticipantID, string(model.DeliveryReceiptQueued), strings.Join(after, ""))
 	if err != nil {
 		return AgentSession{}, nil, InboxRest{}, fmt.Errorf("query queued inbox messages: %w", err)
 	}
