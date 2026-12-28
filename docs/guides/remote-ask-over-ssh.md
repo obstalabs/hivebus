@@ -120,6 +120,8 @@ The remote worker is the warm answerer for its own checkout; the operator asks i
 > `--repo` against the operator's filesystem, so a local-looking path addresses the wrong
 > repo and the answer is rejected with `answer observed wrong repo: <remote> != <local>`.
 > The operator does not need a local clone — it only needs to name the remote path.
+> Write it without `..`: a path holding `..` that does not exist on the operator's own
+> computer is refused.
 
 ### fish
 

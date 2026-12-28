@@ -76,8 +76,20 @@
 - `ask` shows a refusal of a status question with its reason; it used to report
   it as unverified. A refusal of an unknown question type is cut to size and
   sent, whatever the length of the type (hivebus/WO-481)
+- `answer` reads which branch is checked out once and states the commit of that
+  branch, or for a detached HEAD the commit that same read held. In the reftable
+  format or with `HEAD` as a symbolic link, both come from one listing of git's.
+  Not covered are a bare repository, where git is asked in separate calls as in
+  0.3.6, and a linked worktree that was moved by hand. It refuses when the origin
+  address cannot be read, and reports one of which nothing can be shown as
+  unreadable; one made of line ends only still counts as none. `ask` reads your
+  own origin the same way (hivebus/WO-481)
+- In a linked worktree whose name ends in a no-break space, `answer` no longer
+  takes the git directory of its neighbour. A `--repo` that itself ends in one
+  is still cut, as below (hivebus/WO-481)
 - A path such as `link/../project` is followed as the system reads it, for
-  `--repo` (hivebus/WO-481)
+  `--repo`, and one the system cannot follow is refused. Spaces at the end of
+  `--repo` are still cut (hivebus/WO-481)
 - The artifact folder that `serve` reports is the one it uses, also for a path
   such as `link/../artifacts` (hivebus/WO-488)
 - An `--expect-remote` that is empty, or not an address `ask` can compare, is

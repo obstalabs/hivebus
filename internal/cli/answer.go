@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"time"
 
@@ -1167,14 +1168,19 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 		runGit = runAnswerGit // WO-481@v1: the repository is not trusted
 	}
 
-	fullHead, shortHead, branch, err := readHead(ctx, repoPath, runGit)
+	absoluteGitDir, err := runGit(ctx, repoPath, "rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return repoStatusFacts{}, err
 	}
-	if strings.TrimSpace(branch) == "" {
+	absoluteGitDir = strings.TrimRight(absoluteGitDir, "\r\n") // WO-95@v8: a folder name may end in a character TrimSpace cuts
+	fullHead, shortHead, branch, err := readHead(ctx, repoPath, absoluteGitDir, runGit)
+	if err != nil {
+		return repoStatusFacts{}, err
+	}
+	if branch == "" {
 		branch = "HEAD"
 	}
-	remote, err := runGit(ctx, repoPath, "config", "--get", "remote.origin.url")
+	remote, err := readOrigin(ctx, repoPath, runGit)
 	if err != nil {
 		// WO-95@v3: git ends with 1 when the setting is missing; after any other failure the origin is not known
 		var exit *exec.ExitError
@@ -1183,12 +1189,6 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 		}
 		remote = ""
 	}
-	remote = withoutUserPart(remote) // WO-478@v2: nothing downstream sees a password kept in the address.
-	absoluteGitDir, err := runGit(ctx, repoPath, "rev-parse", "--absolute-git-dir")
-	if err != nil {
-		return repoStatusFacts{}, err
-	}
-	absoluteGitDir = strings.TrimSpace(absoluteGitDir)
 	gitDirDev, gitDirIno := gitDirDeviceInode(absoluteGitDir)
 	worktreeRole, err := gitWorktreeRole(ctx, repoPath, runGit)
 	if err != nil {
@@ -1201,7 +1201,7 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 		RepoID:            repoPath,
 		CanonicalRepoPath: repoPath,
 		Remote:            strings.TrimSpace(remote),
-		Branch:            strings.TrimSpace(branch),
+		Branch:            branch, // WO-95@v7: as git stores it; a name may end in a character TrimSpace cuts
 		HeadShort:         strings.TrimSpace(shortHead),
 		HeadFull:          strings.TrimSpace(fullHead),
 		AbsoluteGitDir:    absoluteGitDir,
@@ -1213,73 +1213,237 @@ func (resolver gitRepoStatusResolver) readRepoStatus(ctx context.Context, reques
 	}, nil
 }
 
-// WO-95@v3: reads the commit and the branch of one moment: when the commit changes meanwhile, once more, then not at all
-func readHead(
+// WO-478@v2: the origin as it may be shown, read one way by the answerer and by the asker. Without its user part, so
+// nothing downstream sees a password kept in the address; a setting of which nothing can be shown is not an absent one.
+func readOrigin(
 	ctx context.Context,
 	repoPath string,
 	runGit func(context.Context, string, ...string) (string, error),
+) (string, error) {
+	raw, err := runGit(ctx, repoPath, "config", "--get", "remote.origin.url")
+	if err != nil {
+		return "", err
+	}
+	if raw = strings.TrimRight(raw, "\r\n"); raw == "" {
+		return "", nil
+	}
+	if shown := strings.TrimSpace(withoutUserPart(raw)); shown != "" {
+		return shown, nil
+	}
+	return unreadableRemote, nil
+}
+
+// WO-95@v5: far more than a ref name takes
+const headFileLimit = 4096
+
+// WO-95@v5: a commit ID as HEAD holds it
+var headCommit = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// WO-95@v7: a variable so that a test can replace HEAD between the look and the opening
+var openHeadFile = os.Open
+
+// WO-95@v5: what the HEAD file says, in one read: a branch ref or the commit itself. The repository is not trusted, so
+// only an ordinary file is read, and only so far. A symbolic link, the reftable stand-in (refs/heads/.invalid) and
+// anything else not plainly one of the two is left to git.
+func headFile(gitDir string) (ref, commit string, ok bool) {
+	path := filepath.Join(gitDir, "HEAD")
+	before, err := os.Lstat(path)
+	if err != nil || !before.Mode().IsRegular() {
+		return "", "", false
+	}
+	file, err := openHeadFile(path)
+	if err != nil {
+		return "", "", false
+	}
+	defer func() { _ = file.Close() }()
+	// WO-95@v7: the file opened must be the one looked at: a HEAD replaced meanwhile by a symbolic link would be
+	// read through it
+	if opened, err := file.Stat(); err != nil || !os.SameFile(before, opened) {
+		return "", "", false
+	}
+	data, err := io.ReadAll(io.LimitReader(file, headFileLimit+1))
+	if err != nil || len(data) > headFileLimit {
+		return "", "", false
+	}
+	line := strings.TrimRight(string(data), "\r\n")
+	if headCommit.MatchString(line) {
+		return "", line, true
+	}
+	name, found := strings.CutPrefix(line, "ref: ")
+	if !found || !strings.HasPrefix(name, "refs/") || strings.Contains(name, "..") || strings.Contains(name, "@{") ||
+		strings.Contains(name, "/.") || strings.ContainsFunc(name, func(r rune) bool {
+		return r <= ' ' || r == 0x7f || strings.ContainsRune(`~^:?*[\`, r)
+	}) {
+		return "", "", false
+	}
+	return name, "", true
+}
+
+// WO-95@v6: for each worktree `git worktree list` prints the commit together with its branch or "detached", read at one
+// time. The main worktree comes first (a submodule's under its git directory); a linked one, which has a "commondir"
+// file, is found by its folder. ok is false when the entry of this worktree cannot be told from the output.
+func listedHead(
+	ctx context.Context,
+	repoPath, gitDir string,
+	runGit func(context.Context, string, ...string) (string, error),
+) (ref, commit string, ok bool, err error) {
+	list, err := runGit(ctx, repoPath, "worktree", "list", "--porcelain")
+	if err != nil {
+		return "", "", false, err
+	}
+	var folder os.FileInfo
+	if _, err := os.Lstat(filepath.Join(gitDir, "commondir")); err == nil {
+		top, err := runGit(ctx, repoPath, "rev-parse", "--show-toplevel")
+		if err != nil {
+			return "", "", false, err
+		}
+		if folder, err = os.Stat(strings.TrimRight(top, "\r\n")); err != nil {
+			return "", "", false, nil
+		}
+	}
+	for _, entry := range strings.Split(list, "\n\n") {
+		lines := strings.Split(entry, "\n")
+		if folder != nil {
+			if listed, err := os.Stat(strings.TrimPrefix(lines[0], "worktree ")); err != nil || !os.SameFile(folder, listed) {
+				continue
+			}
+		}
+		if len(lines) < 3 {
+			break
+		}
+		commit, found := strings.CutPrefix(lines[1], "HEAD ")
+		ref, onBranch := strings.CutPrefix(lines[2], "branch ")
+		if !found || !headCommit.MatchString(commit) || (!onBranch && lines[2] != "detached") {
+			break
+		}
+		if !onBranch {
+			ref = ""
+		}
+		return ref, commit, true, nil
+	}
+	return "", "", false, nil
+}
+
+// WO-95@v4: the branch HEAD names is read once and that name is resolved to its commit, so the two belong
+// together whatever happens to HEAD meanwhile. A detached HEAD states no branch; if one has appeared by the time the
+// commit is read, it is read once more, then not at all.
+func readHead(
+	ctx context.Context,
+	repoPath, gitDir string,
+	runGit func(context.Context, string, ...string) (string, error),
 ) (full, short, branch string, err error) {
-	for range 2 {
-		if full, err = runGit(ctx, repoPath, "rev-parse", "HEAD"); err != nil {
-			return "", "", "", err
-		}
-		if branch, err = runGit(ctx, repoPath, "branch", "--show-current"); err != nil {
-			return "", "", "", err
-		}
-		after, err := runGit(ctx, repoPath, "rev-parse", "HEAD")
+	resolve := func(of, ref string) (string, string, string, error) {
+		full, err := runGit(ctx, repoPath, "rev-parse", "--verify", of+"^{commit}")
 		if err != nil {
 			return "", "", "", err
 		}
-		if after != full {
-			continue
+		short, err := runGit(ctx, repoPath, "rev-parse", "--short", strings.TrimSpace(full))
+		return full, short, strings.TrimPrefix(ref, "refs/heads/"), err
+	}
+	if ref, commit, ok := headFile(gitDir); ok {
+		if ref == "" {
+			return resolve(commit, "")
+		}
+		return resolve(ref, ref)
+	}
+	ref, commit, ok, err := listedHead(ctx, repoPath, gitDir, runGit)
+	if err != nil {
+		return "", "", "", err
+	}
+	if ok {
+		return resolve(commit, ref)
+	}
+	namedBranch := func() (string, error) {
+		ref, err := runGit(ctx, repoPath, "symbolic-ref", "-q", "HEAD")
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return "", nil // detached
+		}
+		return strings.TrimRight(ref, "\r\n"), err
+	}
+	for range 2 {
+		ref, err := namedBranch()
+		if err != nil {
+			return "", "", "", err
+		}
+		of := ref
+		if of == "" {
+			of = "HEAD"
+		}
+		if full, err = runGit(ctx, repoPath, "rev-parse", "--verify", of+"^{commit}"); err != nil {
+			return "", "", "", err
+		}
+		if ref == "" {
+			after, err := namedBranch()
+			if err != nil {
+				return "", "", "", err
+			}
+			if after != "" {
+				continue
+			}
 		}
 		short, err = runGit(ctx, repoPath, "rev-parse", "--short", strings.TrimSpace(full))
-		return full, short, branch, err
+		return full, short, strings.TrimPrefix(ref, "refs/heads/"), err
 	}
 	return "", "", "", errRepositoryChanged
 }
 
-// WO-95@v3: the path as the system reads it. "link/.." is the folder above what the link points to, so links are
-// followed before the text is cleaned. A path without "..", one that cannot be followed, and Windows, which reads
-// ".." by the text, are left as they are; of a path that does not exist yet, the part that does is followed.
-func physicalPath(path string) string {
-	separator := string(os.PathSeparator)
-	if separator != "/" || !strings.Contains(separator+path+separator, "/../") {
-		return path
-	}
-	full := path
-	if !filepath.IsAbs(full) {
-		dir, err := os.Getwd()
-		if err != nil {
-			return path
+// WO-95@v4: the path made absolute without rewriting it: joining by text would cancel "link/.." before the link is
+// followed. Windows reads ".." by the text itself.
+func absoluteAsWritten(path string) (string, error) {
+	if os.PathSeparator != '/' || filepath.IsAbs(path) {
+		if os.PathSeparator != '/' {
+			return filepath.Abs(path)
 		}
-		full = dir + separator + full
+		return path, nil
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	if path == "" {
+		return dir, nil
+	}
+	return dir + "/" + path, nil
+}
+
+// WO-95@v4: for a folder that may not exist yet. The system resolves what is there; only a missing tail with no ".."
+// in it is added to that. "link/.." where the link leads nowhere is refused. A path without ".." is left as it is.
+func physicalPath(path string) (string, error) {
+	if os.PathSeparator != '/' || !hasParentElement(path) {
+		return path, nil
+	}
+	full, err := absoluteAsWritten(path)
+	if err != nil {
+		return "", err
 	}
 	rest := ""
 	for {
 		resolved, err := filepath.EvalSymlinks(full)
 		if err == nil {
-			return filepath.Join(resolved, rest)
+			return filepath.Join(resolved, rest), nil
 		}
-		cut := strings.LastIndex(strings.TrimRight(full, separator), separator)
-		if cut <= 0 {
-			return path
+		trimmed := strings.TrimRight(full, "/")
+		cut := strings.LastIndex(trimmed, "/")
+		if cut <= 0 || trimmed[cut+1:] == ".." {
+			return "", fmt.Errorf("path %q cannot be resolved: %w", path, err)
 		}
-		rest, full = filepath.Join(strings.TrimRight(full, separator)[cut+1:], rest), full[:cut]
+		rest, full = filepath.Join(trimmed[cut+1:], rest), full[:cut]
 	}
 }
 
-// WO-95: resolves symlinks so paths compare reliably
+// WO-95@v4: whether a path holds a ".." element
+func hasParentElement(path string) bool {
+	return strings.Contains("/"+filepath.ToSlash(path)+"/", "/../")
+}
+
+// WO-95@v4: an existing repository as the system reads its path; a path the system refuses is refused
 func canonicalRepoPath(repoPath string) (string, error) {
-	absPath, err := filepath.Abs(physicalPath(strings.TrimSpace(repoPath)))
+	full, err := absoluteAsWritten(strings.TrimSpace(repoPath))
 	if err != nil {
 		return "", err
 	}
-	if resolved, err := filepath.EvalSymlinks(absPath); err == nil {
-		return resolved, nil
-	}
-
-	return absPath, nil
+	return filepath.EvalSymlinks(full)
 }
 
 // WO-119: identifies the git directory beyond its path
@@ -1355,15 +1519,8 @@ func gitWorktreeRole(
 	if !filepath.IsAbs(commonDir) {
 		commonDir = filepath.Join(repoPath, commonDir)
 	}
-	commonDir, err = canonicalRepoPath(commonDir)
-	if err != nil {
-		return "", err
-	}
-	defaultDir, err := canonicalRepoPath(filepath.Join(repoPath, ".git"))
-	if err != nil {
-		return "", err
-	}
-	if commonDir == defaultDir {
+	// WO-95@v4: git names these folders; one that does not resolve, as below a folder inside a worktree, stays as text
+	if canonicalPathForCompare(commonDir) == canonicalPathForCompare(filepath.Join(repoPath, ".git")) {
 		return "primary_worktree", nil
 	}
 

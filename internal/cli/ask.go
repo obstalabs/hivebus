@@ -995,7 +995,7 @@ func validateLiveAskRepoStatusObservation(
 	if strings.TrimSpace(addressedRepoPath) == "" {
 		return observationVerification{}, errors.New("repo_status addressed repo is required")
 	}
-	addressedRepoID, err := canonicalRepoPath(addressedRepoPath)
+	addressedRepoID, err := addressedRepoPathID(addressedRepoPath)
 	if err != nil {
 		return observationVerification{}, fmt.Errorf("resolve addressed repo: %w", err)
 	}
@@ -1005,9 +1005,7 @@ func validateLiveAskRepoStatusObservation(
 		return observationVerification{}, fmt.Errorf("repo_status payload must be json: %w", err)
 	}
 	// WO-95@v3: a refusal states nothing of the repository; its signature was checked, and it is shown with its reason
-	var refusal unsupportedAnswerPayload
-	if json.Unmarshal(answer.Payload, &refusal) == nil && refusal.UnsupportedQueryClass != "" &&
-		payload.RepoID == "" && payload.GitHeadSHA == "" {
+	if isRefusalPayload(answer.Payload) {
 		return observationVerification{}, nil
 	}
 	if payload.TrustClass != answerTrustClassToolAsserted {
@@ -1092,6 +1090,23 @@ func verifyRepoStatusRemote(addressedRepoID, expectRemote, signedRemote string) 
 	return verifyRepoStatusRemoteWithin(ctx, addressedRepoID, expectRemote, signedRemote)
 }
 
+// WO-95@v4: a refusal is a reply that holds the fields of a refusal and nothing else
+func isRefusalPayload(data []byte) bool {
+	var fields map[string]json.RawMessage
+	var refusal unsupportedAnswerPayload
+	if json.Unmarshal(data, &fields) != nil || json.Unmarshal(data, &refusal) != nil || refusal.UnsupportedQueryClass == "" {
+		return false
+	}
+	for name := range fields {
+		switch name {
+		case "unsupported_query_class", "question_type", "read_only", "answered_by", "observed_at", "expires_at", "nonce":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // WO-481@v2: the same check within a limit the caller already runs
 func verifyRepoStatusRemoteWithin(ctx context.Context, addressedRepoID, expectRemote, signedRemote string) (string, error) {
 	expected := strings.TrimSpace(expectRemote)
@@ -1116,6 +1131,10 @@ func verifyRepoStatusRemoteWithin(ctx context.Context, addressedRepoID, expectRe
 	if named != "" && signed != unreadableRemote && expected != unreadableRemote && normalizeRemoteURL(expected) == named {
 		return askRemoteCheckMatch, nil
 	}
+	if signed == unreadableRemote || expected == unreadableRemote {
+		return "", fmt.Errorf("answer observed wrong remote: a remote address cannot be read, so it cannot be compared "+
+			"(signed %q, expected %q)", signed, expected)
+	}
 	if explicit {
 		return "", fmt.Errorf("answer observed wrong remote: signed remote %q does not match --expect-remote %q", signed, expected)
 	}
@@ -1130,11 +1149,10 @@ func verifyRepoStatusRemoteWithin(ctx context.Context, addressedRepoID, expectRe
 // WO-489@v1: the setting as written, which is what `answer` reports. `git remote get-url` applies the asker's rewrite
 // rules, which refused honest answers and could put a password of the asker's into the error (also hivebus/WO-259).
 func addressedRepoOrigin(ctx context.Context, repoPath string) (string, error) {
-	origin, err := runGitCommand(ctx, repoPath, "config", "--get", "remote.origin.url")
+	origin, err := readOrigin(ctx, repoPath, runGitCommand)
 	if err != nil {
 		return "", err
 	}
-	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return "", errors.New("addressed repo has no origin remote")
 	}
@@ -1176,6 +1194,16 @@ func addressedRepoGitIdentity(ctx context.Context, repoPath string) (string, uin
 	dev, ino := gitDirDeviceInode(absoluteGitDir)
 
 	return absoluteGitDir, dev, ino, true
+}
+
+// WO-95@v4: the addressed repository may be on another computer, so a path that does not resolve here is used as
+// written, unless it holds "..": dropping that by the text could name another checkout.
+func addressedRepoPathID(path string) (string, error) {
+	canonical, err := canonicalRepoPath(path)
+	if err == nil || hasParentElement(path) {
+		return canonical, err
+	}
+	return filepath.Abs(strings.TrimSpace(path))
 }
 
 // WO-119: resolves a path for comparison, else returns the trimmed text

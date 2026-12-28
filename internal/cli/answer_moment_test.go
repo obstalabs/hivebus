@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,18 +18,24 @@ import (
 )
 
 // WO-95@v3: a repository whose checked out commit changes while it is read
-func movingGit(head *int, moves int) func(context.Context, string, ...string) (string, error) {
+func movingGit(onBranchFrom int) func(context.Context, string, ...string) (string, error) {
 	commits := []string{strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40),
-		strings.Repeat("d", 40), strings.Repeat("e", 40), strings.Repeat("f", 40)}
-	current := func() int { return min(*head, moves) }
+		strings.Repeat("d", 40)}
+	var asked int
 	return func(_ context.Context, repoPath string, args ...string) (string, error) {
 		switch strings.Join(args, " ") {
-		case "rev-parse HEAD":
-			sha := commits[current()]
-			*head++
-			return sha, nil
-		case "branch --show-current":
-			return "branch-" + commits[current()][:1], nil
+		case "symbolic-ref -q HEAD": // detached until the question numbered onBranchFrom; 0 is never on a branch
+			asked++
+			if onBranchFrom > 0 && asked >= onBranchFrom {
+				return "refs/heads/topic", nil
+			}
+			return "", exitOne()
+		case "worktree list --porcelain": // nothing to read: the older way is taken
+			return "", nil
+		case "rev-parse --verify HEAD^{commit}":
+			return commits[0], nil
+		case "rev-parse --verify refs/heads/topic^{commit}":
+			return commits[3], nil
 		case "config --get remote.origin.url":
 			return "host:org/repo", nil
 		case "rev-parse --absolute-git-dir":
@@ -39,34 +46,47 @@ func movingGit(head *int, moves int) func(context.Context, string, ...string) (s
 			return ".git", nil
 		}
 		if len(args) == 3 && args[1] == "--short" {
-			if args[2] == "HEAD" {
-				return commits[current()][:7], nil
-			}
 			return args[2][:7], nil
 		}
 		return "", errors.New("unexpected " + strings.Join(args, " "))
 	}
 }
 
-// WO-95@v3: the answer never joins the commit of one moment with the branch or short hash of another
+// WO-95: the error git ends with when there is nothing to report
+func exitOne() error {
+	return exec.Command("git", "config", "--file", os.DevNull, "--get", "no.such").Run()
+}
+
+// WO-95@v4: a detached HEAD that gains a branch meanwhile is read again, and after twice not at all
 func TestAStatusOfAMovingHeadIsOfOneMoment(t *testing.T) {
-	var head int
-	facts, err := gitRepoStatusResolver{runGit: movingGit(&head, 1)}.ResolveRepoStatus(context.Background(),
+	facts, err := gitRepoStatusResolver{runGit: movingGit(2)}.ResolveRepoStatus(context.Background(),
 		repoStatusRequest{RepoPath: t.TempDir()})
-	if err != nil || !strings.HasPrefix(facts.HeadFull, facts.HeadShort) || facts.Branch != "branch-"+facts.HeadFull[:1] {
+	if err != nil || facts.Branch != "topic" || !strings.HasPrefix(facts.HeadFull, facts.HeadShort) {
 		t.Errorf("one change: %v, %s %s %s", err, facts.HeadFull, facts.HeadShort, facts.Branch)
 	}
-	head = 0
-	if facts, err := (gitRepoStatusResolver{runGit: movingGit(&head, 5)}).ResolveRepoStatus(context.Background(),
-		repoStatusRequest{RepoPath: t.TempDir()}); err == nil {
-		t.Errorf("always changing: answered %s on %s", facts.HeadShort, facts.Branch)
+	if facts, err := (gitRepoStatusResolver{runGit: func() func(context.Context, string, ...string) (string, error) {
+		var asked int
+		inner := movingGit(0)
+		return func(ctx context.Context, repoPath string, args ...string) (string, error) {
+			if args[0] == "symbolic-ref" {
+				if asked++; asked%2 == 0 {
+					return "refs/heads/topic", nil
+				}
+				return "", exitOne()
+			}
+			if args[len(args)-1] == "HEAD^{commit}" {
+				return strings.Repeat("a", 40), nil
+			}
+			return inner(ctx, repoPath, args...)
+		}
+	}()}).ResolveRepoStatus(context.Background(), repoStatusRequest{RepoPath: t.TempDir()}); !errors.Is(err, errRepositoryChanged) {
+		t.Errorf("always changing: %v, answered %s on %s", err, facts.HeadShort, facts.Branch)
 	}
 }
 
 // WO-95@v3: only a missing setting means there is no origin; a read that failed is no answer
 func TestAnOriginThatCannotBeReadIsRefused(t *testing.T) {
-	var head int
-	moving := movingGit(&head, 0)
+	moving := movingGit(0)
 	resolver := gitRepoStatusResolver{runGit: func(ctx context.Context, repoPath string, args ...string) (string, error) {
 		if args[0] == "config" {
 			return "", errTooMuchOutput
@@ -104,10 +124,10 @@ func TestARepositoryPathIsResolvedBeforeItIsCleaned(t *testing.T) {
 		}
 	}
 	// the artifact folder, also before it exists
-	if got := physicalPath("link/../artifacts"); got != filepath.Join(base, "team", "artifacts") {
-		t.Errorf("artifacts: %s", got)
+	if got, err := physicalPath("link/../artifacts"); err != nil || got != filepath.Join(base, "team", "artifacts") {
+		t.Errorf("artifacts: %s, %v", got, err)
 	}
-	if got := physicalPath("plain/artifacts"); got != "plain/artifacts" {
+	if got, err := physicalPath("plain/artifacts"); err != nil || got != "plain/artifacts" {
 		t.Errorf("a path without \"..\" changed: %s", got)
 	}
 }

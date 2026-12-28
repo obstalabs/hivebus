@@ -57,7 +57,11 @@ func newServeCommand() *cobra.Command {
 					}
 				}
 			}
-			artifactsDir = physicalPath(artifactsDir) // WO-95@v3: what is reported is the folder that is used
+			resolved, err := physicalPath(artifactsDir) // WO-95@v3: what is reported is the folder that is used
+			if err != nil {
+				return fmt.Errorf("artifacts directory: %w", err)
+			}
+			artifactsDir = resolved
 			// WO-522@v2: whichever folder is in use
 			if folder, found := earlierFolder(artifactsDir); found {
 				earlier = append(earlier, folder)
