@@ -83,6 +83,11 @@ func NewHandlerWithOptions(
 	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/partial", withAuth(keys, RoleWorker, srv.handleLeasePartial))
 	mux.HandleFunc("POST /v0/workers/leases/{leaseID}/complete", withAuth(keys, RoleWorker, srv.handleLeaseComplete))
 
+	// WO-477: with login off, web pages and other host names are refused before any route runs.
+	if keys == nil {
+		return onlyThisMachine(mux)
+	}
+
 	return mux
 }
 
@@ -215,6 +220,17 @@ func isInputError(err error) bool {
 
 // WO-22: reports errors as JSON
 func writeError(w http.ResponseWriter, status int, err error) {
+	// WO-433@v2: a write that waited out the busy limit began nothing. Promotion writes more than once, so of it
+	// nothing is claimed.
+	if status == http.StatusInternalServerError && store.IsBusy(err) {
+		status = http.StatusServiceUnavailable
+		var part partStored
+		if errors.As(err, &part) {
+			err = errors.New("the bus is busy, try again")
+		} else {
+			err = errors.New("the bus is busy: nothing was stored, try again")
+		}
+	}
 	writeJSON(w, status, errorResponse{Error: err.Error()})
 }
 

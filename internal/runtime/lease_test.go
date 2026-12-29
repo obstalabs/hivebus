@@ -29,7 +29,7 @@ func TestLeaseRenewAndCompleteOverHTTP(t *testing.T) {
 		AcceptedEnvelope: accepted,
 		LeaseSeconds:     120,
 	})
-	claimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
+	claimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
 	claimReq.Header.Set("Content-Type", "application/json")
 	claimRec := httptest.NewRecorder()
 	handler.ServeHTTP(claimRec, claimReq)
@@ -46,7 +46,7 @@ func TestLeaseRenewAndCompleteOverHTTP(t *testing.T) {
 		WorkerID:     "worker.smokevm",
 		LeaseSeconds: 300,
 	})
-	renewReq := httptest.NewRequest(
+	renewReq := newLocalRequest(
 		http.MethodPost,
 		"/v0/workers/leases/"+claimResponse.Lease.LeaseID+"/renew",
 		bytes.NewReader(renewBody),
@@ -63,7 +63,7 @@ func TestLeaseRenewAndCompleteOverHTTP(t *testing.T) {
 		WorkerID:       "worker.smokevm",
 		ResultEnvelope: result,
 	})
-	completeReq := httptest.NewRequest(
+	completeReq := newLocalRequest(
 		http.MethodPost,
 		"/v0/workers/leases/"+claimResponse.Lease.LeaseID+"/complete",
 		bytes.NewReader(completeBody),
@@ -75,7 +75,7 @@ func TestLeaseRenewAndCompleteOverHTTP(t *testing.T) {
 		t.Fatalf("complete status = %d, body = %s", completeRec.Code, completeRec.Body.String())
 	}
 
-	threadReq := httptest.NewRequest(http.MethodGet, "/v0/threads/"+thread.ThreadID, nil)
+	threadReq := newLocalRequest(http.MethodGet, "/v0/threads/"+thread.ThreadID, nil)
 	threadRec := httptest.NewRecorder()
 	handler.ServeHTTP(threadRec, threadReq)
 	if threadRec.Code != http.StatusOK {
@@ -113,7 +113,7 @@ func TestLeaseCompleteRejectsDuplicateCompletion(t *testing.T) {
 		AcceptedEnvelope: accepted,
 		LeaseSeconds:     120,
 	})
-	claimReq := httptest.NewRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
+	claimReq := newLocalRequest(http.MethodPost, "/v0/workers/claim", bytes.NewReader(claimBody))
 	claimReq.Header.Set("Content-Type", "application/json")
 	claimRec := httptest.NewRecorder()
 	handler.ServeHTTP(claimRec, claimReq)
@@ -133,7 +133,7 @@ func TestLeaseCompleteRejectsDuplicateCompletion(t *testing.T) {
 	})
 	completePath := "/v0/workers/leases/" + claimResponse.Lease.LeaseID + "/complete"
 
-	firstCompleteReq := httptest.NewRequest(http.MethodPost, completePath, bytes.NewReader(completeBody))
+	firstCompleteReq := newLocalRequest(http.MethodPost, completePath, bytes.NewReader(completeBody))
 	firstCompleteReq.Header.Set("Content-Type", "application/json")
 	firstCompleteRec := httptest.NewRecorder()
 	handler.ServeHTTP(firstCompleteRec, firstCompleteReq)
@@ -141,7 +141,7 @@ func TestLeaseCompleteRejectsDuplicateCompletion(t *testing.T) {
 		t.Fatalf("first complete status = %d, body = %s", firstCompleteRec.Code, firstCompleteRec.Body.String())
 	}
 
-	secondCompleteReq := httptest.NewRequest(http.MethodPost, completePath, bytes.NewReader(completeBody))
+	secondCompleteReq := newLocalRequest(http.MethodPost, completePath, bytes.NewReader(completeBody))
 	secondCompleteReq.Header.Set("Content-Type", "application/json")
 	secondCompleteRec := httptest.NewRecorder()
 	handler.ServeHTTP(secondCompleteRec, secondCompleteReq)

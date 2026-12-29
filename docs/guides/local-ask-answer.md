@@ -15,7 +15,7 @@ delivered: true   answers: 1   response_status: answered
 with a signed answer whose `head` matches the target repo's real `git rev-parse --short HEAD`.
 
 `delivered: true / answers: 0 / response_status: no_answer` is **also a success** for
-the channel — it means the query was delivered but no agent answered (hivebus is the
+the channel — it means the query was delivered but no answer reached `ask` in time (hivebus is the
 ether, not the mind). It is NOT an error.
 
 ---
@@ -40,8 +40,7 @@ The answerer signs every answer. Use a **stable** 32-byte base64 seed so its pub
 key does not change across restarts. Generate it once and save it.
 
 ```sh
-mkdir -p ~/.hivebus
-head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed     # one time only
+sh -c 'umask 077; mkdir -p ~/.hivebus; head -c 32 /dev/urandom | base64 > ~/.hivebus/wl.seed'     # one time only
 ```
 
 The answerer publishes its public key in its session registration. The bus only
@@ -53,12 +52,11 @@ distributes that declared key; the asker decides whether to trust it.
 
 ```fish
 # --- terminal 1: the bus ---
-# WORKLEDGER_API_KEY is unset for serve so it does not try to reach workledger.
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db --artifacts-dir ~/.hivebus/art
 
 # --- terminal 2: the warm answerer (repo_status for THIS repo) ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
     --signing-key (cat ~/.hivebus/wl.seed) \
     --repo ~/dev/obstalabs-github/hivebus --project hivebus
@@ -67,6 +65,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 	echo "which checkout is canonical and what is HEAD?" | hivebus ask \
 	    --server http://127.0.0.1:7097 --insecure \
 	    --to workledger/agent --from architect/session --type repo_status \
+	    --repo ~/dev/obstalabs-github/hivebus \
 	    --session-id asker-1 --timeout 6s
 ```
 
@@ -79,11 +78,11 @@ not `$(cmd)`.
 
 ```bash
 # --- terminal 1: the bus ---
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db --artifacts-dir ~/.hivebus/art
 
 # --- terminal 2: the warm answerer ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
     --signing-key "$(cat ~/.hivebus/wl.seed)" \
     --repo ~/dev/obstalabs-github/hivebus --project hivebus
@@ -92,6 +91,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 echo "which checkout is canonical and what is HEAD?" | hivebus ask \
     --server http://127.0.0.1:7097 --insecure \
     --to workledger/agent --from architect/session --type repo_status \
+    --repo ~/dev/obstalabs-github/hivebus \
     --session-id asker-1 --timeout 6s
 ```
 
@@ -103,11 +103,11 @@ Identical to bash (the `VAR=$(...)` and `$(...)` forms are POSIX):
 
 ```sh
 # terminal 1
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db "$HOME/.hivebus/bus.db" --artifacts-dir "$HOME/.hivebus/art"
 
 # terminal 2
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent workledger/agent --session-id wl-1 \
     --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
     --repo "$HOME/dev/obstalabs-github/hivebus" --project hivebus
@@ -116,6 +116,7 @@ env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecu
 echo "which checkout is canonical and what is HEAD?" | hivebus ask \
     --server http://127.0.0.1:7097 --insecure \
     --to workledger/agent --from architect/session --type repo_status \
+    --repo "$HOME/dev/obstalabs-github/hivebus" \
     --session-id asker-1 --timeout 6s
 ```
 
@@ -125,6 +126,11 @@ echo "which checkout is canonical and what is HEAD?" | hivebus ask \
 
 Run one `answer` per repo you want queryable. Give each a distinct `--agent`,
 `--session-id`, `--repo`, and stable seed:
+
+```sh
+# its own stable seed, one time only
+sh -c 'umask 077; head -c 32 /dev/urandom | base64 > ~/.hivebus/wl-repo.seed'
+```
 
 ```sh
 # a second answerer for the workledger repo
@@ -180,10 +186,43 @@ out-of-band trust path.
 **conservative resolver**: it answers only known classes and returns
 `unsupported_query_class` for anything else (it never free-form guesses).
 
-- `repo_status` — canonical_repo_path, remote, branch, head, dirty, observed_at,
+- `repo_status` — canonical_repo_path, remote, branch, head, worktree role, observed_at,
   expires_at, signed, `trust_class: tool_asserted` (git read from disk at answer time).
 
 Other classes (`file_provenance`, etc.) are separate WOs and may not be built yet.
+
+### Give the answerer its own name
+
+A running `answer` takes every message sent to its name, plain text from `say` included, and
+marks it read without showing it. Do not use that name for `inbox` or `listen`.
+
+### What it does not tell
+
+A status answer does not say whether a repository has uncommitted changes. To know, ask the
+agent that works there, or run `git status` there. The answer is signed as `repo_identity`.
+`ask` of version 0.3.6 or earlier reports it as unverified, so upgrade both sides. An answerer
+of an earlier version still states `dirty`; `ask` prints `"not stated"` in its place and sets
+`dirty_not_stated`.
+
+`answer` reads the commit, branch, remote and git directory from the repository itself, with
+the file-system monitor, hooks and every transport off, and writes nothing into it. A remote
+that is a local path written `name@dir/path` is reported without `name@`, as a user part is;
+write `./` before such a path. git 2.22 or newer is needed.
+
+`answer` limits git's time and what it reads from git, not the memory git itself uses, so do
+not point it at a folder from someone you do not trust with that.
+
+### Limits of waiting
+
+- `ask` can take up to about 5 seconds more than `--timeout`, while it reads your own
+  repository to check a reply.
+- With more replies waiting than one inbox read holds, a reply that was refused is not
+  checked again. This can lose a good answer only if your own repository could not be read
+  at that moment: ask again.
+- A session that has expired, or was replaced, starts with the default roles when joined again.
+- A session that an earlier version stored with an agent ID over 256 bytes, or one the name
+  rule refuses, is shown without it, so joining that session again sets the default role.
+  A session with an answer key is not joined again while it runs, and keeps its roles.
 
 ---
 
@@ -191,12 +230,13 @@ Other classes (`file_provenance`, etc.) are separate WOs and may not be built ye
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `WORKLEDGER_API_KEY requires WORKLEDGER_URL or WORKLEDGER_HOST` | serve sees the workledger key | prefix with `env -u WORKLEDGER_API_KEY` (already in the commands above) |
+| `WORKLEDGER_API_KEY requires WORKLEDGER_URL or WORKLEDGER_HOST` | `serve` with login on has the key and no address of the ledger | set `WORKLEDGER_URL` or `WORKLEDGER_HOST`, or unset the key; with `--auth-disabled` it is not read |
 | `operator-token is required for live ask send` | missing `--insecure` against an auth-disabled server | add `--insecure` |
 | `agent session not found` (inbox) | the asker session was never registered | `--insecure` self-registers the asker; ensure `--session-id` is set |
 | `answer key mismatch for agent ... possible impersonation` | the bus offered a key different from the pinned key | verify the answerer identity; if rotation was intentional, remove that agent's line from `~/.hivebus/known_answerers` and ask again |
 | `delivered: true, answers: 0, response_status: unverified` | an answer arrived but failed signature/route/freshness | check the answerer's stable `--signing-key`; the answer is rejected on purpose |
-| `no live answerer` / `answers: 0, no_answer` | nobody is answering | start the `answer` loop for that `--to` agent first; this is not a failure |
+| `delivered: true, answers: 0, response_status: no_answer` | no answer reached `ask` in time | a success of the channel; start the `answer` loop for that `--to` agent and ask again |
+| `answer public key for agent ... is not available from bus session record` | no live session of that agent on the bus | start its `answer` loop first |
 | `unsupported delivery_mode` (manual curl) | wrong value | use `queued_delivery`, not `queued` |
 
 ---

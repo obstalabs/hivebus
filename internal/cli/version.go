@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"runtime/debug"
 
+	"github.com/obstalabs/hivebus/internal/safetext"
 	"github.com/spf13/cobra"
 )
 
@@ -66,8 +68,23 @@ func newVersionCommand() *cobra.Command {
 
 // WO-1: shared indented JSON output
 func writeJSON(w io.Writer, value any) error {
-	encoder := json.NewEncoder(w)
-	encoder.SetIndent("", "  ")
+	printed, err := encodeJSON(value)
+	if err != nil {
+		return err
+	}
 
-	return encoder.Encode(value)
+	_, err = w.Write(printed)
+	return err
+}
+
+// WO-492@v1: exactly what writeJSON writes, so that its size can be measured before it is written
+func encodeJSON(value any) ([]byte, error) {
+	var encoded bytes.Buffer
+	encoder := json.NewEncoder(&encoded)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+
+	return safetext.JSON(encoded.Bytes()), nil // WO-485@v1: nothing hidden reaches the terminal
 }

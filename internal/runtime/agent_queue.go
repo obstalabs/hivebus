@@ -45,9 +45,11 @@ type upsertChannelResponse struct {
 
 // WO-20: a session's pending messages
 type inboxResponse struct {
-	Status   string                     `json:"status"`
-	Session  store.AgentSession         `json:"session"`
-	Messages []store.AgentMessageRecord `json:"messages"`
+	Status      string                     `json:"status"`
+	Session     store.AgentSession         `json:"session"`
+	Messages    []store.AgentMessageRecord `json:"messages"`
+	MoreWaiting bool                       `json:"more_waiting,omitempty"` // WO-492@v1: beyond this batch
+	LeftOut     int                        `json:"left_out,omitempty"`     // WO-530@v1: waiting, shown by no reply
 }
 
 // WO-20: names the session acknowledging the message
@@ -77,6 +79,8 @@ func (s *server) handleRegisterAgentSession(w http.ResponseWriter, r *http.Reque
 		currentTime(),
 	)
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-492@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -104,6 +108,8 @@ func (s *server) handleHeartbeatAgentSession(w http.ResponseWriter, r *http.Requ
 		currentTime(),
 	)
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-492@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -139,6 +145,8 @@ func (s *server) handleSendAgentMessage(w http.ResponseWriter, r *http.Request) 
 		TTL:                 ttl,
 	}, currentTime())
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-492@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case errors.Is(err, store.ErrChannelNotFound):
 		writeError(w, http.StatusNotFound, err)
 	case err != nil && isInputError(err):
@@ -173,6 +181,8 @@ func (s *server) handleUpsertChannel(w http.ResponseWriter, r *http.Request) {
 
 	stored, err := s.store.UpsertChannel(r.Context(), channel)
 	switch {
+	case errors.Is(err, store.ErrTooLarge): // WO-530@v1
+		writeError(w, http.StatusRequestEntityTooLarge, err)
 	case err != nil && isInputError(err):
 		writeError(w, http.StatusBadRequest, err)
 	case err != nil:
@@ -203,8 +213,33 @@ func (s *server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 // WO-20: shows waiting messages without consuming them
 func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 	sessionID := strings.TrimSpace(r.PathValue("sessionID"))
-	limit := 0
-	session, messages, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), limit)
+	// WO-492@v1: one more than a batch tells whether more is waiting
+	session, messages, rest, err := s.store.PeekAgentInbox(r.Context(), sessionID, currentTime(), store.InboxBatch+1,
+		r.URL.Query().Get("after")) // WO-108@v2
+	more := len(messages) > store.InboxBatch
+	if more {
+		messages = messages[:store.InboxBatch]
+	}
+	more = more || rest.More // WO-530@v1: the store stopped at the reply's size limit
+	// WO-530@v1: a session sets these to any length, and no reader of an inbox uses them
+	session.Capabilities, session.Roles = nil, nil
+	// WO-530@v2: an earlier version stored these at any length, and one such field made every reply too large to read
+	if len(session.HostAlias) > store.MaxIDBytes {
+		session.HostAlias = ""
+	}
+	// WO-530@v3: every other field a session row holds as free text, too
+	for _, field := range []*string{&session.AgentID, &session.ReplacesSessionID, &session.AnswerPublicKey} {
+		if len(*field) > store.MaxIDBytes {
+			*field = ""
+		}
+	}
+	if len(session.InstallationID) > store.MaxIDBytes {
+		session.InstallationID = ""
+	}
+	// WO-516@v1: an earlier version took any agent ID; a client sends it back when it renews, and would be refused
+	if !model.ValidName(session.AgentID) {
+		session.AgentID = ""
+	}
 	switch {
 	case errors.Is(err, store.ErrAgentSessionNotFound):
 		writeError(w, http.StatusNotFound, err)
@@ -214,9 +249,11 @@ func (s *server) handlePeekAgentInbox(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err)
 	default:
 		writeJSON(w, http.StatusOK, inboxResponse{
-			Status:   "ok",
-			Session:  session,
-			Messages: messages,
+			Status:      "ok",
+			Session:     session,
+			Messages:    messages,
+			MoreWaiting: more,
+			LeftOut:     rest.LeftOut, // WO-530@v1
 		})
 	}
 }

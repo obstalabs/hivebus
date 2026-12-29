@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,6 +35,11 @@ var (
 // WO-22: the append-only SQLite event log behind every thread
 type Store struct {
 	db *sql.DB
+
+	// WO-464@v2: the records polls passed over and have written a line for
+	reported *reportedRecords
+	// WO-464@v2: writes one line to the server's error output
+	logf func(format string, args ...any)
 }
 
 // WO-22: a thread as replayed from its events
@@ -52,14 +58,19 @@ func Open(path string) (*Store, error) {
 
 	dir := filepath.Dir(path)
 	if dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil { // WO-487@v1: folders made here are the user's alone
 			return nil, fmt.Errorf("create db dir: %w", err)
 		}
+	}
+	if err := createPrivate(path); err != nil {
+		return nil, fmt.Errorf("create db: %w", err)
 	}
 
 	db, err := sql.Open(
 		sqliteDriver,
-		path+"?_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
+		// WO-433@v2: a transaction takes the write lock when it begins and waits for it there. One that began as a
+		// reader and then wrote was refused at once when another had written, whatever the busy limit.
+		path+"?_txlock=immediate&_pragma=journal_mode(wal)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -70,7 +81,23 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 
-	return &Store{db: db}, nil
+	return &Store{db: db, reported: newReportedRecords(), logf: log.Printf}, nil
+}
+
+// WO-487@v1: a new database is private, and SQLite gives its side files the same mode. An existing one is not opened
+// here and keeps its mode; a name SQLite reads as more than a path is left to SQLite.
+func createPrivate(path string) error {
+	if path == ":memory:" || strings.HasPrefix(path, "file:") || strings.Contains(path, "?") {
+		return nil
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	return file.Close()
 }
 
 // WO-22: releases the database handle

@@ -34,6 +34,11 @@ func (s *Store) CreateIntake(
 	if err := validateReferencedArtifacts(artifacts, initialTask.ArtifactIDs); err != nil {
 		return ThreadSnapshot{}, err
 	}
+	// WO-464@v2: both lists end up as records of one thread, so an ID in both would leave the thread unreadable;
+	// refused before anything is written
+	if err := refuseArtifactListedTwice(thread.Evidence, artifacts); err != nil {
+		return ThreadSnapshot{}, err
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -136,6 +141,21 @@ func validateReferencedArtifacts(artifacts []model.Artifact, referenced []string
 	for _, artifactID := range referenced {
 		if _, ok := available[strings.TrimSpace(artifactID)]; !ok {
 			return fmt.Errorf("initial task references unknown artifact %q", artifactID)
+		}
+	}
+
+	return nil
+}
+
+// WO-464@v2: an ID may be in the thread's evidence or in the artifacts, not in both
+func refuseArtifactListedTwice(evidence []model.Artifact, artifacts []model.Artifact) error {
+	listed := make(map[string]struct{}, len(evidence))
+	for _, artifact := range evidence {
+		listed[artifact.ArtifactID] = struct{}{}
+	}
+	for _, artifact := range artifacts {
+		if _, exists := listed[artifact.ArtifactID]; exists {
+			return fmt.Errorf("duplicate artifact %q: listed in both thread.evidence and artifacts", artifact.ArtifactID)
 		}
 	}
 

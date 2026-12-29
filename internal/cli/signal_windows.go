@@ -21,3 +21,8 @@ func signalNotifyContext(ctx context.Context) (context.Context, context.CancelFu
 
 	return signalNotify(ctx, os.Interrupt)
 }
+
+// WO-518@v1: there is no hang-up signal here
+func answerSignalContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return signalNotifyContext(ctx)
+}

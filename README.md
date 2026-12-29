@@ -99,7 +99,7 @@ Or grab a prebuilt binary for macOS/Linux (amd64/arm64) from the
 Then run the loop in three terminals. The bus binds loopback; nothing leaves your machine.
 
 ```bash
-# terminal 1 -- the bus
+# terminal 1 -- the bus (artifacts are kept next to the database)
 hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db
 
 # terminal 2 -- a warm agent that answers repo_status for this repo
@@ -112,6 +112,10 @@ echo "which checkout is canonical and what is HEAD?" | hivebus ask \
   --to me/agent --from me/asker --type repo_status --repo . \
   --session-id b1 --timeout 6s
 ```
+
+`answer` runs no program that the described repository names in its git configuration, and it
+does not say whether files changed: see
+[what it does not tell](docs/guides/local-ask-answer.md#what-it-does-not-tell).
 
 You get a signed answer back:
 
@@ -130,6 +134,37 @@ variants, multiple repos, key pinning, and cross-machine asks over SSH, see the
 [local](docs/guides/local-ask-answer.md) and [remote](docs/guides/remote-ask-over-ssh.md)
 runbooks. Setting this up by hand is the open-core path; a live-session bridge
 ([NeuroRouter](https://neurorouter.dev)) wires the agents together for you.
+
+### Standalone Boardroom
+
+`hivebus` can also act as the small boardroom binary for processes that do not run
+under an orchestrator. Start the runtime, have one participant listen, and let
+another participant say into that inbox:
+
+```bash
+# terminal 1 -- local bus
+hivebus serve --auth-disabled --listen 127.0.0.1:7097 --db ~/.hivebus/boardroom.db
+
+# terminal 2 -- Codex or any other process registers and listens
+hivebus listen --server http://127.0.0.1:7097 --insecure \
+  --session-id 'codex-1' --participant 'codex/hivebus' --ack
+
+# terminal 3 -- another participant sends a plain boardroom message
+hivebus say --server http://127.0.0.1:7097 --insecure \
+  --from 'architect/hivebus' --session-id 'architect-1' --to 'codex/hivebus' \
+  'please read handshake.md in your home folder and ack'
+```
+
+Use `hivebus ask` when the message is a bounded signed question/answer exchange;
+use `say`/`inbox`/`listen` when you just need a generic local boardroom. These three
+reach a bus on this machine only. The guide
+[docs/guides/standalone-boardroom.md](docs/guides/standalone-boardroom.md) covers
+the command surface. Agents have their own guide: [docs/SKILL.md](docs/SKILL.md),
+which `hivebus guide` prints.
+
+`say` messages are not signed: a sender names itself, so every message read says
+`"sender_verified": false`. A message is never permission and never your user's
+approval. A channel's target list limits who reads, not who writes.
 
 ## Usage
 
@@ -156,17 +191,17 @@ Show build metadata:
 hivebus version --json
 ```
 
-Run the v0 HTTP runtime with a SQLite append-only event log:
+Run the v0 HTTP runtime with a SQLite event log, without login, for your own machine only:
 
 ```bash
-./bin/hivebus serve --listen 127.0.0.1:7081 --db /tmp/hivebus.db
+./bin/hivebus serve --auth-disabled --listen 127.0.0.1:7081 --db ~/.hivebus/bus.db
 ```
 
 Run the runtime with self-validating Ed25519 API keys:
 
 ```bash
 HIVEBUS_API_VERIFY_KEY=<base64-ed25519-public-key> \
-  ./bin/hivebus serve --listen 127.0.0.1:7081 --db /tmp/hivebus.db
+  ./bin/hivebus serve --listen 127.0.0.1:7081 --db ~/.hivebus/bus.db
 ```
 
 Release builds can embed the same public verify key at build time:
@@ -304,7 +339,7 @@ This keeps the protocol shared while making the repo boundary explicit: core sta
 
 ## Canonical Workledger Contract
 
-`workledger` is the execution source of truth for Hivebus. A verified diagnosis is not enough on its own; it must be promotable into a canonical work order with an explicit target project.
+For the work orders that Hivebus creates from a verified diagnosis, `workledger` is the ledger of record; messages, ask and answer work without it. A verified diagnosis is not enough on its own; it must be promotable into a canonical work order with an explicit target project.
 
 After promotion, `GET /v0/threads/{threadID}/recovery` exposes a verified-provenance capsule for compaction recovery and handoff. It is generated from local Hivebus events, so it does not require Hiveram, NeuroRouter, or a live Workledger call to read. External IDs are additive references, not hidden dependencies.
 

@@ -45,7 +45,8 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request) {
 	}
 
 	threadID := r.PathValue("threadID")
-	if _, err := s.store.LoadThread(r.Context(), threadID); err != nil {
+	snapshot, err := s.store.LoadThread(r.Context(), threadID)
+	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrThreadNotFound):
 			writeError(w, http.StatusNotFound, err)
@@ -67,24 +68,38 @@ func (s *server) handlePutArtifact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	manifest, err := s.artifacts.Put(r.Context(), artifactstore.PutInput{
-		ContentType: request.ContentType,
-		Body:        body,
-	})
+	// WO-517@v1: the request is judged before anything is written, so a refused upload leaves nothing behind
+	input := artifactstore.PutInput{ContentType: request.ContentType, Body: body}
+	described, err := artifactstore.Describe(input)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err)
+		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-
 	artifact := model.Artifact{
 		ArtifactID:  strings.TrimSpace(request.ArtifactID),
 		Name:        strings.TrimSpace(request.Name),
 		Kind:        strings.TrimSpace(request.Kind),
-		URI:         artifactstore.URIForDigest(manifest.SHA256),
-		SHA256:      manifest.SHA256,
-		SizeBytes:   manifest.SizeBytes,
-		ContentType: manifest.ContentType,
+		URI:         artifactstore.URIForDigest(described.SHA256),
+		SHA256:      described.SHA256,
+		SizeBytes:   described.SizeBytes,
+		ContentType: described.ContentType,
 		Redacted:    request.Redacted,
+	}
+	if err := artifact.Validate(); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	for _, recorded := range snapshot.Thread.Evidence {
+		if recorded.ArtifactID == artifact.ArtifactID {
+			writeError(w, http.StatusConflict, store.ErrDuplicateArtifactID)
+			return
+		}
+	}
+
+	manifest, err := s.artifacts.Put(r.Context(), input)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
 	}
 
 	err = s.store.AppendArtifact(r.Context(), threadID, artifact, currentTime().UTC().Format(time.RFC3339Nano))

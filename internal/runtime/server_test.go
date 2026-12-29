@@ -27,7 +27,7 @@ func TestThreadLifecycleOverHTTP(t *testing.T) {
 		t.Fatalf("Marshal(thread) error = %v", err)
 	}
 
-	createReq := httptest.NewRequest(http.MethodPost, "/v0/threads", bytes.NewReader(threadBody))
+	createReq := newLocalRequest(http.MethodPost, "/v0/threads", bytes.NewReader(threadBody))
 	createReq.Header.Set("Content-Type", "application/json")
 	createRec := httptest.NewRecorder()
 	handler.ServeHTTP(createRec, createReq)
@@ -41,7 +41,7 @@ func TestThreadLifecycleOverHTTP(t *testing.T) {
 		t.Fatalf("Marshal(envelope) error = %v", err)
 	}
 
-	appendReq := httptest.NewRequest(
+	appendReq := newLocalRequest(
 		http.MethodPost,
 		"/v0/threads/"+thread.ThreadID+"/messages",
 		bytes.NewReader(envelopeBody),
@@ -53,7 +53,7 @@ func TestThreadLifecycleOverHTTP(t *testing.T) {
 		t.Fatalf("POST /v0/threads/{id}/messages status = %d, body = %s", appendRec.Code, appendRec.Body.String())
 	}
 
-	getReq := httptest.NewRequest(http.MethodGet, "/v0/threads/"+thread.ThreadID, nil)
+	getReq := newLocalRequest(http.MethodGet, "/v0/threads/"+thread.ThreadID, nil)
 	getRec := httptest.NewRecorder()
 	handler.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {
@@ -92,7 +92,7 @@ func TestAppendEnvelopeRejectsThreadPathMismatch(t *testing.T) {
 		t.Fatalf("Marshal(envelope) error = %v", err)
 	}
 
-	req := httptest.NewRequest(
+	req := newLocalRequest(
 		http.MethodPost,
 		"/v0/threads/"+thread.ThreadID+"/messages",
 		bytes.NewReader(body),
@@ -113,7 +113,7 @@ func TestHealthzReportsStoreAvailability(t *testing.T) {
 	st := openTestStore(t)
 	handler := NewHandler(st, openTestArtifactStore(t), nil)
 
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req := newLocalRequest(http.MethodGet, "/healthz", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,9 @@ import (
 
 // WO-20: one inbox read returns a bounded batch
 const defaultInboxLimit = 32
+
+// WO-492@v1: that batch, for a caller that asks for one more to learn whether more is waiting
+const InboxBatch = defaultInboxLimit
 
 // WO-20: callers tell a missing session or message apart from a finished one
 var (
@@ -100,6 +104,14 @@ func (s *Store) UpsertChannel(
 		return model.Channel{}, errors.New("store is not initialized")
 	}
 	if err := channel.Validate(); err != nil {
+		return model.Channel{}, err
+	}
+	// WO-530@v1
+	if err := channelWithinLimits(channel); err != nil {
+		return model.Channel{}, err
+	}
+	// WO-516@v1: names follow one rule where they are stored
+	if err := namesKeepRule(channelNames(channel)...); err != nil {
 		return model.Channel{}, err
 	}
 	if ctx == nil {
@@ -218,7 +230,25 @@ func (s *Store) RegisterAgentSession(
 	if s == nil || s.db == nil {
 		return AgentSession{}, errors.New("store is not initialized")
 	}
+	// WO-492@v1: these are stored and printed with messages; the key too, whose line breaks decoding skips
+	if err := withinLimit(MaxIDBytes,
+		sizedField{"agent_id", payload.AgentID}, sizedField{"installation_id", payload.InstallationID},
+		sizedField{"session_id", payload.SessionID}, sizedField{"participant_id", payload.ParticipantID},
+		sizedField{"host_alias", payload.HostAlias},
+		sizedField{"replaces_session_id", payload.ReplacesSessionID},
+		sizedField{"answer_public_key", payload.AnswerPublicKey},
+	); err != nil {
+		return AgentSession{}, err
+	}
 	if err := payload.Validate(eventType); err != nil {
+		return AgentSession{}, err
+	}
+	// WO-516@v1: agents copy these into commands
+	if err := namesKeepRule(
+		sizedField{"agent_id", payload.AgentID}, sizedField{"session_id", payload.SessionID},
+		sizedField{"participant_id", payload.ParticipantID},
+		sizedField{"replaces_session_id", payload.ReplacesSessionID},
+	); err != nil {
 		return AgentSession{}, err
 	}
 	if ctx == nil {
@@ -281,8 +311,13 @@ func (s *Store) RegisterAgentSession(
 			agent_id = excluded.agent_id,
 			installation_id = excluded.installation_id,
 			participant_id = excluded.participant_id,
-			capabilities_json = excluded.capabilities_json,
-			roles_json = excluded.roles_json,
+			-- WO-519@v3: a renewal by the same participant that sends no list keeps what is stored; an empty list clears
+			capabilities_json = CASE
+				WHEN ? AND agent_sessions.participant_id = excluded.participant_id
+				THEN agent_sessions.capabilities_json ELSE excluded.capabilities_json END,
+			roles_json = CASE
+				WHEN ? AND agent_sessions.participant_id = excluded.participant_id
+				THEN agent_sessions.roles_json ELSE excluded.roles_json END,
 			answer_public_key = excluded.answer_public_key,
 			delivery_mode = excluded.delivery_mode,
 			session_status = excluded.session_status,
@@ -309,6 +344,8 @@ func (s *Store) RegisterAgentSession(
 		payload.ReplacesSessionID,
 		formatTime(at),
 		formatTime(at),
+		payload.Capabilities == nil, // WO-519@v3: no list, not an empty one
+		payload.Roles == nil,
 	); err != nil {
 		return AgentSession{}, fmt.Errorf("upsert agent session: %w", err)
 	}
@@ -355,6 +392,11 @@ func (s *Store) QueueAgentMessage(
 	if strings.TrimSpace(input.MessageID) == "" {
 		return AgentMessageRecord{}, errors.New("message_id is required")
 	}
+	// WO-483@v1: what could not be acknowledged is refused where it would be stored.
+	if !model.ValidMessageID(input.MessageID) {
+		return AgentMessageRecord{}, fmt.Errorf(
+			"invalid message_id: use 1 to %d of A-Z a-z 0-9 . _ : - (a lone . or .. is refused)", model.MaxMessageIDLength)
+	}
 	if strings.TrimSpace(input.SenderSessionID) == "" {
 		return AgentMessageRecord{}, errors.New("sender_session_id is required")
 	}
@@ -366,6 +408,22 @@ func (s *Store) QueueAgentMessage(
 	}
 	if strings.TrimSpace(input.Body) == "" {
 		return AgentMessageRecord{}, errors.New("body is required")
+	}
+	// WO-492@v1: what one message may hold, checked where it is stored
+	names := []sizedField{ // WO-516@v1: bounded in size, then held to the name rule
+		{"sender_session_id", input.SenderSessionID},
+		{"sender_participant_id", input.SenderParticipantID},
+		{"target_participant_id", input.TargetParticipantID},
+		{"channel_id", input.ChannelID},
+	}
+	if err := withinLimit(MaxIDBytes, names...); err != nil {
+		return AgentMessageRecord{}, err
+	}
+	if err := namesKeepRule(names...); err != nil { // WO-516@v1
+		return AgentMessageRecord{}, err
+	}
+	if err := withinLimit(MaxMessageBodyBytes, sizedField{"body", input.Body}); err != nil {
+		return AgentMessageRecord{}, err
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -419,6 +477,14 @@ func (s *Store) QueueAgentMessage(
 		targetAgentID = ""
 	case err != nil:
 		return AgentMessageRecord{}, fmt.Errorf("lookup target agent session: %w", err)
+	}
+	// WO-530@v3: the reply to a send carries the key, which an earlier version stored at any length
+	if len(targetAnswerPublicKey) > MaxIDBytes {
+		targetAnswerPublicKey = ""
+	}
+	// WO-530@v2: an earlier version registered agent IDs that the inbox leaves a message out for
+	if len(targetAgentID) > MaxIDBytes || !model.ValidName(targetAgentID) {
+		targetAgentID = ""
 	}
 
 	if _, err := tx.ExecContext(ctx, `
@@ -477,6 +543,7 @@ func (s *Store) QueueAgentMessage(
 		return AgentMessageRecord{}, err
 	}
 	record.Message.TargetAnswerPublicKey = targetAnswerPublicKey
+	record.Message.SenderSessionID = input.SenderSessionID // WO-519@v1: the reply to a send goes to the sender itself
 
 	if err := tx.Commit(); err != nil {
 		return AgentMessageRecord{}, fmt.Errorf("commit queue agent message transaction: %w", err)
@@ -485,24 +552,36 @@ func (s *Store) QueueAgentMessage(
 	return record, nil
 }
 
+// WO-530@v1: what one read of an inbox did not return
+type InboxRest struct {
+	// LeftOut counts the waiting messages which no reply shows: a name outside the rule or over the limit, an ID no
+	// client can acknowledge, or a message larger than a whole reply.
+	LeftOut int
+	// More says that the reply stopped at its size limit and messages wait behind it.
+	More bool
+}
+
 // WO-20: lists queued messages a session may see without acknowledging them
+// WO-530@v1: the messages take at most InboxReplyBytes, oldest first, without their channel and history
+// WO-108@v2: after names a message; only those stored after it are listed, so a reader can go past a full batch
 func (s *Store) PeekAgentInbox(
 	ctx context.Context,
 	sessionID string,
 	now time.Time,
 	limit int,
-) (AgentSession, []AgentMessageRecord, error) {
+	after ...string,
+) (AgentSession, []AgentMessageRecord, InboxRest, error) {
 	if s == nil || s.db == nil {
-		return AgentSession{}, nil, errors.New("store is not initialized")
+		return AgentSession{}, nil, InboxRest{}, errors.New("store is not initialized")
 	}
 	if strings.TrimSpace(sessionID) == "" {
-		return AgentSession{}, nil, errors.New("session_id is required")
+		return AgentSession{}, nil, InboxRest{}, errors.New("session_id is required")
 	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if err := s.ensureAgentSessionAnswerPublicKeyColumn(ctx); err != nil {
-		return AgentSession{}, nil, err
+		return AgentSession{}, nil, InboxRest{}, err
 	}
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -511,17 +590,17 @@ func (s *Store) PeekAgentInbox(
 		limit = defaultInboxLimit
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
+	// WO-433@v2: a read takes no write lock, so senders cannot keep a reader waiting
+	if err := s.expireDueMessages(ctx, now); err != nil {
+		return AgentSession{}, nil, InboxRest{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return AgentSession{}, nil, fmt.Errorf("begin inbox transaction: %w", err)
+		return AgentSession{}, nil, InboxRest{}, fmt.Errorf("begin inbox transaction: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback()
 	}()
-
-	if err := expireQueuedAgentMessagesTx(ctx, tx, now); err != nil {
-		return AgentSession{}, nil, err
-	}
 
 	session, err := loadAgentSessionRow(tx.QueryRowContext(ctx, `
 		SELECT
@@ -543,52 +622,119 @@ func (s *Store) PeekAgentInbox(
 		WHERE session_id = ?
 	`, sessionID))
 	if err != nil {
-		return AgentSession{}, nil, err
+		return AgentSession{}, nil, InboxRest{}, err
 	}
 	if session.SessionStatus != model.AgentSessionOnline || !session.LeaseExpiresAt.After(now) {
-		return AgentSession{}, nil, ErrAgentSessionNotFound
+		return AgentSession{}, nil, InboxRest{}, ErrAgentSessionNotFound
 	}
 
+	// WO-516@v1: the names are read with the ID, so a message that will be left out takes none of the inbox's room
+	// WO-529@v1: in the order stored. created_at is text that drops trailing zeros, so it does not sort by time; no
+	// message is ever deleted, so a later one has the higher rowid.
 	rows, err := tx.QueryContext(ctx, `
-		SELECT message_id
+		SELECT rowid, message_id, sender_session_id, sender_participant_id, target_participant_id, target_agent_id,
+			channel_id, expires_at
 		FROM agent_messages
 		WHERE target_participant_id = ? AND state = ?
-		ORDER BY created_at ASC
-	`, session.ParticipantID, string(model.DeliveryReceiptQueued))
+			AND rowid > COALESCE((SELECT rowid FROM agent_messages WHERE message_id = ?), 0)
+		ORDER BY rowid ASC
+	`, session.ParticipantID, string(model.DeliveryReceiptQueued), strings.Join(after, ""))
 	if err != nil {
-		return AgentSession{}, nil, fmt.Errorf("query queued inbox messages: %w", err)
+		return AgentSession{}, nil, InboxRest{}, fmt.Errorf("query queued inbox messages: %w", err)
 	}
 	defer func() {
 		_ = rows.Close()
 	}()
 
 	records := make([]AgentMessageRecord, 0, limit)
+	var rest InboxRest    // WO-530@v1
+	size := 0             // WO-530@v1: of the records kept, as written
+	var skipped []int64   // WO-483@v1: said after the transaction
+	var misnamed []int64  // WO-516@v1: the same, for names outside the rule
+	var oversized []int64 // WO-530@v1: the same, for messages no reply can hold
 	for rows.Next() {
+		var row int64
 		var messageID string
-		if err := rows.Scan(&messageID); err != nil {
-			return AgentSession{}, nil, fmt.Errorf("scan queued inbox message: %w", err)
+		var names [5]string // WO-516@v1
+		var expires string
+		if err := rows.Scan(&row, &messageID, &names[0], &names[1], &names[2], &names[3], &names[4], &expires); err != nil {
+			return AgentSession{}, nil, InboxRest{}, fmt.Errorf("scan queued inbox message: %w", err)
 		}
-		record, err := loadAgentMessageRecordTx(ctx, tx, messageID)
-		if err != nil {
-			return AgentSession{}, nil, err
-		}
-		if !channelAllowsSession(record.Channel, session) {
+		// WO-433@v2: what is overdue is not listed, whether or not it has been moved to expired yet
+		if due, err := time.Parse(time.RFC3339Nano, expires); err == nil && !due.After(now) {
 			continue
 		}
+		// WO-530@v2: the channel first, so that what a session may not read is not counted to it either
+		// WO-516@v1: an earlier version stored names an agent could not type safely into a command
+		// WO-530@v1: or over the limit, which the clients leave out too
+		badID := !model.ValidMessageID(messageID)
+		refused := func(name string) bool { return name != "" && (len(name) > MaxIDBytes || !model.ValidName(name)) }
+		// WO-516@v3: who sent it and which agent it reached only describe the message; refused, they are left empty
+		// where every record is read. The target and the channel decide who may read, so those still leave it out.
+		names[0], names[1], names[3] = "", "", ""
+		unusable := badID || slices.ContainsFunc(names[:], refused)
+		var record AgentMessageRecord
+		if names[4] != "" {
+			record, err = loadAgentMessageRecordTx(ctx, tx, messageID)
+			switch {
+			case err == nil && !channelAllowsSession(record.Channel, session):
+				continue
+			case err != nil && !unusable: // an unusable one is left out below, readable channel or not
+				return AgentSession{}, nil, InboxRest{}, err
+			}
+		}
+		if badID {
+			skipped = append(skipped, row)
+			continue
+		}
+		if unusable {
+			misnamed = append(misnamed, row)
+			continue
+		}
+		if names[4] == "" {
+			if record, err = loadAgentMessageRecordTx(ctx, tx, messageID); err != nil {
+				return AgentSession{}, nil, InboxRest{}, err
+			}
+		}
+		// WO-530@v1: channel_id stays in the message; the channel's texts and lists and the history stay out
+		record.Channel, record.Events = nil, []AgentMessageEvent{}
+		added, err := replySize(record)
+		if err != nil {
+			return AgentSession{}, nil, InboxRest{}, err
+		}
+		if added > InboxReplyBytes {
+			oversized = append(oversized, row) // stored before bodies were bounded; it expires like any other
+			continue
+		}
+		if size+added > InboxReplyBytes {
+			rest.More = true
+			break
+		}
+		size += added
 		records = append(records, record)
 		if len(records) >= limit {
 			break
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return AgentSession{}, nil, fmt.Errorf("iterate queued inbox messages: %w", err)
+		return AgentSession{}, nil, InboxRest{}, fmt.Errorf("iterate queued inbox messages: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
-		return AgentSession{}, nil, fmt.Errorf("commit inbox transaction: %w", err)
+		return AgentSession{}, nil, InboxRest{}, fmt.Errorf("commit inbox transaction: %w", err)
 	}
+	for _, row := range skipped { // WO-483@v1: one line for each, the first time it is met
+		s.sayNameless(row)
+	}
+	for _, row := range misnamed { // WO-516@v1
+		s.sayMisnamed(row)
+	}
+	for _, row := range oversized { // WO-530@v1
+		s.sayLeftOut(row, "is larger than one reply may be")
+	}
+	rest.LeftOut = len(skipped) + len(misnamed) + len(oversized) // WO-530@v1
 
-	return session, records, nil
+	return session, records, rest, nil
 }
 
 // WO-20: delivery is acknowledged explicitly, once, by an eligible session
@@ -706,12 +852,23 @@ func (s *Store) DeliverAgentMessage(
 	if err != nil {
 		return AgentMessageRecord{}, err
 	}
+	giveDeliverer(&record, session.SessionID) // WO-519@v1
 
 	if err := tx.Commit(); err != nil {
 		return AgentMessageRecord{}, fmt.Errorf("commit deliver agent message transaction: %w", err)
 	}
 
 	return record, nil
+}
+
+// WO-519@v1: the answer to an acknowledgement goes to the session that acknowledged, which is told its own ID
+func giveDeliverer(record *AgentMessageRecord, sessionID string) {
+	record.Message.DeliveredSessionID = sessionID
+	for index := range record.Events {
+		if record.Events[index].State == model.DeliveryReceiptDelivered {
+			record.Events[index].TargetSessionID = sessionID
+		}
+	}
 }
 
 // WO-20: reads one message with its history after expiring overdue ones
@@ -755,6 +912,27 @@ func (s *Store) GetAgentMessage(
 	}
 
 	return record, nil
+}
+
+// WO-433@v2: expires what is due in a write of its own, and writes nothing when nothing is
+func (s *Store) expireDueMessages(ctx context.Context, now time.Time) error {
+	var due bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM agent_messages WHERE state = ? AND expires_at <= ?)`,
+		string(model.DeliveryReceiptQueued), formatTime(now)).Scan(&due); err != nil || !due {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin expiry transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+	if err := expireQueuedAgentMessagesTx(ctx, tx, now); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // WO-20: marks overdue queued messages as expired
@@ -870,6 +1048,22 @@ func loadAgentSessionRow(row *sql.Row) (AgentSession, error) {
 	return session, nil
 }
 
+// WO-519@v2: an agent ID that is a session's ID, registered before or after, is told to nobody
+func withholdSessionAsAgentTx(ctx context.Context, tx *sql.Tx, message *AgentMessage) error {
+	if message.TargetAgentID == "" {
+		return nil
+	}
+	var isSession bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM agent_sessions WHERE session_id = ?)`,
+		message.TargetAgentID).Scan(&isSession); err != nil {
+		return fmt.Errorf("check target agent id: %w", err)
+	}
+	if isSession {
+		message.TargetAgentID = ""
+	}
+	return nil
+}
+
 // WO-20: assembles a message and its events inside the caller's transaction
 func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string) (AgentMessageRecord, error) {
 	var record AgentMessageRecord
@@ -914,6 +1108,21 @@ func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string)
 			return AgentMessageRecord{}, ErrAgentMessageNotFound
 		}
 		return AgentMessageRecord{}, fmt.Errorf("scan agent message: %w", err)
+	}
+	// WO-519@v1: every record read from here may reach a reader, so session IDs are held back here: the sender's unless
+	// the message states it, and always the recipient's, which only the one who took the message is told
+	// WO-519@v2: the sender's is now held back always, whatever the message states
+	record.Message.SenderSessionID = ""
+	// WO-519@v2: `ask` before 0.4.0 registers its session ID as its agent ID, so such an agent ID is held back too
+	if err := withholdSessionAsAgentTx(ctx, tx, &record.Message); err != nil {
+		return AgentMessageRecord{}, err
+	}
+	record.Message.DeliveredSessionID = ""
+	// WO-516@v3: a name an earlier version stored and the rule now refuses is shown to nobody
+	for _, name := range []*string{&record.Message.SenderParticipantID, &record.Message.TargetAgentID} {
+		if len(*name) > MaxIDBytes || (*name != "" && !model.ValidName(*name)) {
+			*name = ""
+		}
 	}
 	record.Message.CreatedAt = parseTime(createdAt)
 	record.Message.ExpiresAt = parseTime(expiresAt)
@@ -973,6 +1182,7 @@ func loadAgentMessageRecordTx(ctx context.Context, tx *sql.Tx, messageID string)
 		event.EventAt = parseTime(eventAt)
 		event.State = model.DeliveryReceiptState(state)
 		event.ExpiresAt = parseTime(expires)
+		event.TargetSessionID = "" // WO-519@v1: the recipient's session ID, like DeliveredSessionID above
 		record.Events = append(record.Events, event)
 	}
 	if err := rows.Err(); err != nil {

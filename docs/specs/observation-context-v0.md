@@ -28,31 +28,30 @@ The dumb-channel boundary that governs what may and may not live in the core is
 
 When an answerer resolves a `repo_status` question, it emits a signed answer envelope whose
 payload is the `repoStatusAnswerPayload`
-(`internal/cli/answer.go:144`). The fields, as actually emitted:
+(`internal/cli/answer.go:157`). The fields, as actually emitted:
 
 | Field | JSON key | Source |
 |-------|----------|--------|
-| Question type | `question_type` | `answer.go:145` — echoes the asked type |
-| Read-only flag | `read_only` | `answer.go:146` — repo_status is always read-only |
-| Trust class | `trust_class` | `answer.go:147`, set to `tool_asserted` at `answer.go:642` |
-| Agent ID | `agent_id` | `answer.go:148` |
-| Project | `project` | `answer.go:149` |
-| Repo ID | `repo_id` | `answer.go:150` — the addressed worktree identity (WO-119) |
-| Canonical repo path | `canonical_repo_path` | `answer.go:151` |
-| Remote | `remote` | `answer.go:152` |
-| Branch | `branch` | `answer.go:153` |
-| Head SHA | `git_head_sha` | `answer.go:154` |
-| Head (short/full) | `head.short` / `head.full` | `answer.go:155`–`158` |
-| **Absolute git dir** | `absolute_git_dir` | `answer.go:159` — the observed `.git` directory (WO-119) |
-| **Git dir device** | `git_dir_dev` | `answer.go:160` — inode fingerprint (WO-119) |
-| **Git dir inode** | `git_dir_ino` | `answer.go:161` — inode fingerprint (WO-119) |
-| Dirty | `dirty` | `answer.go:162` |
-| Worktree role | `worktree_role` | `answer.go:163` |
-| Lease | `lease` | `answer.go:164` (omitempty) |
-| Work order | `wo` | `answer.go:165` (omitempty) |
-| Observed at | `observed_at` | `answer.go:166` |
-| Expires at | `expires_at` | `answer.go:167` |
-| Nonce | `nonce` | `answer.go:168` |
+| Question type | `question_type` | `answer.go:158` — `repo_identity`; an answerer of an earlier version echoes the asked type |
+| Read-only flag | `read_only` | `answer.go:159` — repo_status is always read-only |
+| Trust class | `trust_class` | `answer.go:160`, set to `tool_asserted` at `answer.go:724` |
+| Agent ID | `agent_id` | `answer.go:161` |
+| Project | `project` | `answer.go:162` |
+| Repo ID | `repo_id` | `answer.go:163` — the addressed worktree identity (WO-119) |
+| Canonical repo path | `canonical_repo_path` | `answer.go:164` |
+| Remote | `remote` | `answer.go:165` |
+| Branch | `branch` | `answer.go:166` |
+| Head SHA | `git_head_sha` | `answer.go:167` |
+| Head (short/full) | `head.short` / `head.full` | `answer.go:168`–`171` |
+| **Absolute git dir** | `absolute_git_dir` | `answer.go:172` — the observed `.git` directory (WO-119) |
+| **Git dir device** | `git_dir_dev` | `answer.go:173` — inode fingerprint (WO-119) |
+| **Git dir inode** | `git_dir_ino` | `answer.go:174` — inode fingerprint (WO-119) |
+| Worktree role | `worktree_role` | `answer.go:175` |
+| Lease | `lease` | `answer.go:176` (omitempty) |
+| Work order | `wo` | `answer.go:177` (omitempty) |
+| Observed at | `observed_at` | `answer.go:178` |
+| Expires at | `expires_at` | `answer.go:179` |
+| Nonce | `nonce` | `answer.go:180` |
 
 The three **bold** fields are the observation-context binding. They are read from disk at
 answer time, not from registration metadata: `absolute_git_dir` is produced by
@@ -79,7 +78,7 @@ The asker verifies a returned answer in a fixed order (`internal/cli/ask.go`,
 4. **Deadline** — if the envelope carries a deadline and it has passed, reject
    (`ask.go:819`).
 5. **Observation context** — `validateLiveAskRepoStatusObservation` (`ask.go:823`, defined
-   at `ask.go:826`), which returns the **binding level** that actually verified plus the
+   at `ask.go:970`), which returns the **binding level** that actually verified plus the
    **remote-fingerprint** outcome.
 
 Steps 3 and 5 are distinct: a bad signature fails at step 3 with a signature error; a
@@ -88,13 +87,14 @@ observation error. That distinction is the whole point.
 
 ### Step 5 in detail
 
-For a `repo_status` answer (`validateLiveAskRepoStatusObservation`, `ask.go:826`):
+For a `repo_status` answer (`validateLiveAskRepoStatusObservation`, `ask.go:970`):
 
 - The payload must parse as JSON (`ask.go:851`).
 - `trust_class` must equal `tool_asserted`, else reject (`ask.go:853`). See
   [Trust classes](#trust-classes).
 - `read_only` must be true (`ask.go:856`).
-- `question_type` must be `repo_status` (`ask.go:859`).
+- `question_type` must be `repo_identity`, or what an earlier answerer signs: `repo_status` or
+  `canonical_worktree_status` (`ask.go:1006`).
 - `repo_id` must be present and **must equal the addressed repo ID** — a mismatch is
   `answer observed wrong repo` (`ask.go:862`–`865`).
 - `git_head_sha` must be present and, if `head.full` is set, must equal it
@@ -160,7 +160,7 @@ domains; this document will be revised when that lands.
 launders into an inference:
 
 - `tool_asserted` — the value was read by a tool (here, git on disk). This is the only
-  class a `repo_status` answer may carry; the answerer sets it at `answer.go:642` and the
+  class a `repo_status` answer may carry; the answerer sets it at `answer.go:724` and the
   verifier rejects anything else at `ask.go:853`.
 - `model_inferred` — **specified, not emitted.** It is the reserved counterpart for answers
   that are a model's judgment rather than a tool reading. No resolver in `internal/cli`

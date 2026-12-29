@@ -82,8 +82,8 @@ dispatch guide. This runbook is the manual path that handoff automates.
 Start the bus on the operator, bound to loopback:
 
 ```sh
-# operator: the bus (WORKLEDGER_API_KEY unset so serve does not reach workledger)
-env -u WORKLEDGER_API_KEY hivebus serve --auth-disabled \
+# operator: the bus
+hivebus serve --auth-disabled \
     --listen 127.0.0.1:7097 --db ~/.hivebus/bus.db --artifacts-dir ~/.hivebus/art
 ```
 
@@ -94,9 +94,15 @@ Open the reverse tunnel so the remote can reach that loopback port as its own `l
 ssh -N -R 127.0.0.1:7097:127.0.0.1:7097 user@worker-vm
 ```
 
-Now `http://127.0.0.1:7097` on the **remote** is the operator's bus. Both binds are
-loopback-only; nothing listens on a public interface. (When `bulwark ssh` dispatches the
-worker it opens this same `-R` forward as part of dispatch; here we open it by hand.)
+Now `http://127.0.0.1:7097` on the **remote** is the operator's bus. `ssh` asks for loopback on both
+ends, but a remote server set to `GatewayPorts yes` listens on every address whatever you ask. Check
+on the remote with `ss -ltn` (or `netstat -an`): the line for port 7097 must show `127.0.0.1`, not
+`0.0.0.0` or `*`. And loopback is not private.
+**Anyone with an account on the remote machine, and any program running there, can reach
+this port**, and the bus runs without login, so they can use it as fully as you can:
+read inboxes and send under any name. Use only a remote machine that nobody else uses.
+(When `bulwark ssh` dispatches the worker it opens this same `-R` forward as part of
+dispatch; here we open it by hand.)
 
 > Keep the `ssh -R` session open in its own terminal for the duration. If it drops, asks fail
 > with a transport error (see [Failure modes](#failure-modes)) — distinct from `no_answer`.
@@ -114,12 +120,14 @@ The remote worker is the warm answerer for its own checkout; the operator asks i
 > `--repo` against the operator's filesystem, so a local-looking path addresses the wrong
 > repo and the answer is rejected with `answer observed wrong repo: <remote> != <local>`.
 > The operator does not need a local clone — it only needs to name the remote path.
+> Write it without `..`: a path holding `..` that does not exist on the operator's own
+> computer is refused.
 
 ### fish
 
 ```fish
 # --- remote (worker-vm): the warm answerer for THIS remote checkout ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
     --signing-key (cat ~/.hivebus/wl.seed) \
     --repo /home/worker/checkout-api --project checkout-api
@@ -137,7 +145,7 @@ echo "what repo status did you observe?" | hivebus ask \
 
 ```bash
 # --- remote (worker-vm): the warm answerer ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
     --signing-key "$(cat ~/.hivebus/wl.seed)" \
     --repo /home/worker/checkout-api --project checkout-api
@@ -154,7 +162,7 @@ echo "what repo status did you observe?" | hivebus ask \
 
 ```sh
 # --- remote (worker-vm): use the repo's absolute path on the remote ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent worker/remote --session-id remote-1 \
     --signing-key "$(cat "$HOME/.hivebus/wl.seed")" \
     --repo /home/worker/checkout-api --project checkout-api
@@ -185,7 +193,7 @@ expand against the remote's own `$HOME`.
 
 ```bash
 # --- operator: the warm answerer (its own repo, operator-local path) ---
-env -u WORKLEDGER_API_KEY hivebus answer --server http://127.0.0.1:7097 --insecure \
+hivebus answer --server http://127.0.0.1:7097 --insecure \
     --agent architect/operator --session-id operator-1 \
     --signing-key "$(cat ~/.hivebus/wl.seed)" \
     --repo /Users/operator/checkout-api --project checkout-api
@@ -245,8 +253,9 @@ and pin it explicitly with `--answer-public-key-file`.
   its own on this path — it would duplicate what SSH already provides on a channel the dispatch
   already opens. Confidentiality and the wire are SSH's job; message authenticity is the
   ed25519 signature's job.
-- **Loopback-only, both ends.** serve binds `127.0.0.1`; the `-R` forward binds `127.0.0.1` on
-  the remote. Nothing listens on a public interface; the tunnel is the only path in.
+- **Loopback on both ends, which is not private.** serve binds `127.0.0.1`; the `-R` forward
+  asks for `127.0.0.1` on the remote, which the remote's `GatewayPorts yes` overrides. Every program on
+  the remote machine can reach the forwarded port (see [the tunnel](#2-the-tunnel)).
 - **The binding level is named, never inflated.** Cross-machine, the asker cannot stat the
   remote `.git` inode, so it reports `repo_id_only` — the honest remote tier — not a same-host
   guarantee it cannot make.

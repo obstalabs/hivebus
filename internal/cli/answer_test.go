@@ -44,7 +44,6 @@ func TestAnswerRunnerAnswersRepoStatusOverHTTPContract(t *testing.T) {
 			AbsoluteGitDir:    "/repo/hivebus/.git",
 			GitDirDev:         11,
 			GitDirIno:         22,
-			Dirty:             true,
 			WorktreeRole:      "primary_worktree",
 			LeaseID:           "lease-1",
 			WorkOrder:         "hivebus/WO-95",
@@ -219,9 +218,6 @@ func TestAnswerRunnerAnswersRepoStatusOverHTTPContract(t *testing.T) {
 	if payload.GitDirDev != 11 || payload.GitDirIno != 22 {
 		t.Fatalf("git dir dev/ino = %d/%d, want 11/22", payload.GitDirDev, payload.GitDirIno)
 	}
-	if !payload.Dirty {
-		t.Fatal("dirty = false, want true")
-	}
 	if payload.ObservedAt != fixedAnswerTime() {
 		t.Fatalf("observed_at = %s, want fixed time", payload.ObservedAt)
 	}
@@ -342,9 +338,6 @@ func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	runGitTestCommand(t, repoPath, "add", "README.md")
 	runGitTestCommand(t, repoPath, "commit", "-m", "initial")
 	runGitTestCommand(t, repoPath, "remote", "add", "origin", "git@example.com:obstalabs/hivebus.git")
-	if err := os.WriteFile(filepath.Join(repoPath, "dirty.txt"), []byte("dirty\n"), 0o644); err != nil {
-		t.Fatalf("WriteFile(dirty) error = %v", err)
-	}
 
 	resolver := gitRepoStatusResolver{}
 	facts, err := resolver.ResolveRepoStatus(context.Background(), repoStatusRequest{
@@ -367,8 +360,9 @@ func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	if facts.RepoID != canonicalPath {
 		t.Fatalf("repo_id = %q, want %q", facts.RepoID, canonicalPath)
 	}
-	if facts.Remote != "git@example.com:obstalabs/hivebus.git" {
-		t.Fatalf("remote = %q, want origin URL", facts.Remote)
+	// WO-478@v2: the origin URL, without its user part.
+	if facts.Remote != "example.com:obstalabs/hivebus.git" {
+		t.Fatalf("remote = %q, want origin URL without its user part", facts.Remote)
 	}
 	if facts.Branch != "main" {
 		t.Fatalf("branch = %q, want main", facts.Branch)
@@ -383,9 +377,6 @@ func TestGitRepoStatusResolverReadsDiskAtAnswerTime(t *testing.T) {
 	expectedDev, expectedIno := gitDirDeviceInode(expectedGitDir)
 	if facts.GitDirDev != expectedDev || facts.GitDirIno != expectedIno {
 		t.Fatalf("git dir dev/ino = %d/%d, want %d/%d", facts.GitDirDev, facts.GitDirIno, expectedDev, expectedIno)
-	}
-	if !facts.Dirty {
-		t.Fatal("dirty = false, want true from untracked file")
 	}
 	if facts.WorktreeRole != "primary_worktree" {
 		t.Fatalf("worktree_role = %q, want primary_worktree", facts.WorktreeRole)
@@ -860,38 +851,6 @@ func TestRunGitTestCommandIgnoresGlobalGitHooks(t *testing.T) {
 
 	if got := runGitTestCommand(t, repoPath, "rev-parse", "--short", "HEAD"); got == "" {
 		t.Fatal("rev-parse --short HEAD returned empty SHA")
-	}
-}
-
-// WO-201: verify resolver git subprocesses ignore host global git config that hides untracked files.
-func TestGitRepoStatusResolverIgnoresGlobalGitConfig(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git not available")
-	}
-
-	globalConfig := filepath.Join(t.TempDir(), "global.gitconfig")
-	if err := os.WriteFile(globalConfig, []byte("[status]\n\tshowUntrackedFiles = no\n"), 0o644); err != nil {
-		t.Fatalf("WriteFile(global.gitconfig) error = %v", err)
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", globalConfig)
-
-	repoPath := initAskRepoStatusGitRepo(t, "repo")
-	if err := os.WriteFile(filepath.Join(repoPath, "untracked.txt"), []byte("dirty\n"), 0o644); err != nil {
-		t.Fatalf("WriteFile(untracked.txt) error = %v", err)
-	}
-
-	facts, err := gitRepoStatusResolver{}.ResolveRepoStatus(context.Background(), repoStatusRequest{
-		AgentID:   "workledger/agent",
-		Project:   "hivebus",
-		RepoPath:  repoPath,
-		LeaseID:   "lease-1",
-		WorkOrder: "hivebus/WO-95",
-	})
-	if err != nil {
-		t.Fatalf("ResolveRepoStatus() error = %v", err)
-	}
-	if !facts.Dirty {
-		t.Fatal("dirty = false, want true from untracked file despite global status.showUntrackedFiles=no")
 	}
 }
 

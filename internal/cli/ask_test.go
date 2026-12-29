@@ -24,7 +24,7 @@ func TestAskCommandBuildsSignedReadOnlyRoundTrip(t *testing.T) {
 	withDeterministicAskRuntime(t)
 
 	cmd := newAskCommand()
-	cmd.SetArgs([]string{"--to", "workledger/agent", "--from", "architect/agent", "--type", "canonical_repo"})
+	cmd.SetArgs([]string{"--offline", "--to", "workledger/agent", "--from", "architect/agent", "--type", "canonical_repo"})
 	cmd.SetIn(strings.NewReader("which workledger checkout is canonical and what's HEAD?\n"))
 
 	var output bytes.Buffer
@@ -55,14 +55,13 @@ func TestAskCommandBuildsSignedReadOnlyRoundTrip(t *testing.T) {
 	if exchange.Answer.Type != model.MessageTypeAnswer {
 		t.Fatalf("answer type = %q, want %q", exchange.Answer.Type, model.MessageTypeAnswer)
 	}
-	if !exchange.Delivered {
-		t.Fatal("delivered = false, want true")
+	// WO-490@v1: an offline sample says it is one: nothing was delivered or answered
+	if !exchange.Sample || exchange.Delivered || exchange.Answers != 0 {
+		t.Fatalf("sample = %v delivered = %v answers = %d, want a sample that was not delivered", exchange.Sample,
+			exchange.Delivered, exchange.Answers)
 	}
-	if exchange.Answers != 1 {
-		t.Fatalf("answers = %d, want 1", exchange.Answers)
-	}
-	if exchange.ResponseStatus != askResponseStatusAnswered {
-		t.Fatalf("response_status = %q, want %q", exchange.ResponseStatus, askResponseStatusAnswered)
+	if exchange.ResponseStatus != askResponseStatusSample {
+		t.Fatalf("response_status = %q, want %q", exchange.ResponseStatus, askResponseStatusSample)
 	}
 	if exchange.Answer.ReplyTo != exchange.Query.MessageID {
 		t.Fatalf("answer reply_to = %q, want %q", exchange.Answer.ReplyTo, exchange.Query.MessageID)
@@ -528,8 +527,9 @@ func TestAskCommandInsecureSelfRegistersSessionBeforeSend(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				t.Fatalf("Decode(register payload) error = %v", err)
 			}
-			if payload.AgentID != "asker-session" {
-				t.Fatalf("register agent_id = %q, want asker-session", payload.AgentID)
+			// WO-519@v2: the agent ID is shown to senders, so it is the asker's name and not its session ID
+			if payload.AgentID != "architect/agent" {
+				t.Fatalf("register agent_id = %q, want architect/agent", payload.AgentID)
 			}
 			if payload.InstallationID != "local" {
 				t.Fatalf("register installation_id = %q, want local", payload.InstallationID)
@@ -562,6 +562,11 @@ func TestAskCommandInsecureSelfRegistersSessionBeforeSend(t *testing.T) {
 			}
 			writeJSONResponse(t, w, askSendAgentMessageResponse{Status: "queued"})
 		case r.Method == http.MethodGet && r.URL.Path == "/v0/agents/sessions/asker-session/inbox":
+			// WO-519@v3: before its query the asker reads to join
+			if sentQuery.MessageID == "" {
+				readBeforeTheQuery(t, w, len(requestOrder) > 0)
+				return
+			}
 			requestOrder = append(requestOrder, "inbox")
 			answer := signLiveAskAnswer(
 				t,
@@ -807,6 +812,7 @@ func TestAskCommandInsecureLiveAskAuthorizationHeaders(t *testing.T) {
 
 			answerPublicKey, answerPrivateKey := deterministicAskSigningKey(25)
 			var sentQuery model.Envelope
+			var joined bool
 
 			serverURL := withAskHTTPHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch {
@@ -814,6 +820,7 @@ func TestAskCommandInsecureLiveAskAuthorizationHeaders(t *testing.T) {
 					if got := r.Header.Get("Authorization"); got != test.wantInboxAuthorization {
 						t.Fatalf("register Authorization = %q, want %q", got, test.wantInboxAuthorization)
 					}
+					joined = true
 					writeJSONResponse(t, w, map[string]string{"status": "registered"})
 				case r.Method == http.MethodPost && r.URL.Path == "/v0/agents/messages/send":
 					if got := r.Header.Get("Authorization"); got != test.wantSendAuthorization {
@@ -830,6 +837,10 @@ func TestAskCommandInsecureLiveAskAuthorizationHeaders(t *testing.T) {
 				case r.Method == http.MethodGet && r.URL.Path == "/v0/agents/sessions/asker-session/inbox":
 					if got := r.Header.Get("Authorization"); got != test.wantInboxAuthorization {
 						t.Fatalf("inbox Authorization = %q, want %q", got, test.wantInboxAuthorization)
+					}
+					if sentQuery.MessageID == "" {
+						readBeforeTheQuery(t, w, joined)
+						return
 					}
 					answer := signLiveAskAnswer(
 						t,
@@ -1865,7 +1876,7 @@ func withAskHTTPHandler(t *testing.T, handler http.Handler) string {
 	t.Helper()
 
 	oldClient := askHTTPClient
-	askHTTPClient = handlerBackedClient(handler)
+	askHTTPClient = handlerBackedClient(acceptingAcknowledgements(handler))
 	t.Cleanup(func() {
 		askHTTPClient = oldClient
 	})
