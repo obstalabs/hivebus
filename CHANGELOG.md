@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 ### Added
 
 - `hivebus say`, `inbox` and `listen` send and read plain text messages between

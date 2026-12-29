@@ -16,7 +16,7 @@ fix before public disclosure.
 ## Supported versions
 
 Hivebus is pre-1.0 and evolves quickly. Security fixes target the **latest minor release**
-(currently the `v0.3.x` line) and `main`. Older tags are not maintained — upgrade to the latest
+(currently the `v0.4.x` line) and `main`. Older tags are not maintained — upgrade to the latest
 release.
 
 ## What the signature does and does not cover
